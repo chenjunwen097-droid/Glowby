@@ -1,0 +1,77 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LaunchSplashOverlay } from '../components';
+import { AccessGateModal } from './AccessGateModal';
+import { AppKeyboardProvider } from './AppKeyboardProvider';
+import { AuthProvider } from './AuthProvider';
+import { ConflictOverlaySlot } from './ConflictOverlaySlot';
+import { CoupleProvider } from './CoupleProvider';
+import { DollProvider } from './DollProvider';
+import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
+import { PushProvider } from './PushProvider';
+import { ThemeProvider } from './ThemeProvider';
+
+/**
+ * Canonical root provider mount order (`spec.md` §2.1).
+ */
+export const ROOT_PROVIDER_ORDER = [
+  'GestureHandlerRootView',
+  'SafeAreaProvider',
+  'AppKeyboardProvider',
+  'AuthProvider',
+  'PushProvider',
+  'ThemeProvider',
+  'DollProvider',
+  'CoupleProvider',
+  'GlobalRealtimeProvider',
+] as const;
+
+export interface AppProvidersProps {
+  children: ReactNode;
+}
+
+export function AppProviders({ children }: AppProvidersProps) {
+  const [splashVisible, setSplashVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSplashVisible(false);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <AppKeyboardProvider>
+          <AuthProvider>
+            <PushProvider>
+              <ThemeProvider>
+                <DollProvider>
+                  <CoupleProvider>
+                    <GlobalRealtimeProvider>
+                      <ConflictOverlaySlot />
+                      {children}
+                      <AccessGateModal />
+                      <LaunchSplashOverlay visible={splashVisible} />
+                    </GlobalRealtimeProvider>
+                  </CoupleProvider>
+                </DollProvider>
+              </ThemeProvider>
+            </PushProvider>
+          </AuthProvider>
+        </AppKeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});
