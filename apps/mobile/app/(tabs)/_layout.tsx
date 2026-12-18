@@ -1,9 +1,15 @@
 import { Tabs } from 'expo-router';
+import { FloatingTabBar } from '../../src/components';
 
 export default function TabsLayout() {
-  // TODO(M1): Replace with custom FloatingTabBar (Surface L2 capsule)
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
+    <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: 'transparent' },
+      }}
+    >
       <Tabs.Screen name="index" options={{ title: '首页' }} />
       <Tabs.Screen name="explore" options={{ title: '探索' }} />
       <Tabs.Screen name="messages" options={{ title: '消息' }} />
