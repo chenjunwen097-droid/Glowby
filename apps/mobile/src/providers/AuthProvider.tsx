@@ -37,6 +37,7 @@ export interface AuthContextValue {
   signIn: (user: UserProfile, tokens: AuthTokens, couple?: CoupleInfo | null) => Promise<void>;
   signOut: () => Promise<void>;
   setCouple: (couple: CoupleInfo | null) => void;
+  updateProfile: (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -109,6 +110,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setGatePrompt(null);
   }, [guestSandbox]);
 
+  const updateProfile = useCallback(
+    (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => {
+      setUser((prev) => (prev ? { ...prev, ...patch } : null));
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -121,8 +129,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       signIn,
       signOut,
       setCouple,
+      updateProfile,
     }),
-    [user, couple, tier, guestSandbox, gatePrompt, requestAccess, dismissGate, signIn, signOut],
+    [
+      user,
+      couple,
+      tier,
+      guestSandbox,
+      gatePrompt,
+      requestAccess,
+      dismissGate,
+      signIn,
+      signOut,
+      updateProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

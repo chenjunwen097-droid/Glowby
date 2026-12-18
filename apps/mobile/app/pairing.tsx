@@ -1,0 +1,378 @@
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { isValidInviteCode } from '../src/auth/authValidation';
+import { GlassSurface, Screen } from '../src/components';
+import { useAuth } from '../src/providers';
+import {
+  canBindNewPartner,
+  cancelUnbind,
+  getCooldownRemainingDays,
+  initiateUnbind,
+  releaseCooldownEarly,
+} from '../src/state/pairing';
+import { useThemeTokens } from '../src/theme';
+
+function generateSixDigitCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+export default function PairingScreen() {
+  const tokens = useThemeTokens();
+  const router = useRouter();
+  const { user, tier, couple, setCouple } = useAuth();
+
+  const [myInviteCode, setMyInviteCode] = useState<string | null>(null);
+  const [partnerCode, setPartnerCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [confirmUnbindOpen, setConfirmUnbindOpen] = useState(false);
+  const [confirmEarlyReleaseOpen, setConfirmEarlyReleaseOpen] = useState(false);
+  const [myConsent, setMyConsent] = useState(false);
+  const [partnerConsent, setPartnerConsent] = useState(false);
+
+  const cooldown = couple?.cooldown ?? null;
+  const bindCheck = canBindNewPartner(cooldown);
+
+  if (tier === 'guest') {
+    return (
+      <Screen safeAreaBottom>
+        <View style={styles.scroll}>
+          <Pressable onPress={() => router.back()} style={styles.backRow}>
+            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
+          </Pressable>
+          <GlassSurface level="L2" contentStyle={styles.card}>
+            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>登录后即可伴侣配对</Text>
+            <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+              访客模式下暂不支持生成或绑定 6 位邀请码。
+            </Text>
+            <Pressable
+              onPress={() => router.replace('/(auth)/login?next=%2Fpairing' as never)}
+              style={styles.ctaWrap}
+            >
+              <LinearGradient
+                colors={tokens.ctaGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.ctaBtn}
+              >
+                <Text style={styles.ctaText}>去登录</Text>
+              </LinearGradient>
+            </Pressable>
+          </GlassSurface>
+        </View>
+      </Screen>
+    );
+  }
+
+  const handleConfirmPair = () => {
+    if (!bindCheck.allowed) {
+      setError('当前处于关系绑定或冷静期中，请先释放原关系');
+      return;
+    }
+    if (!isValidInviteCode(partnerCode)) {
+      setError('请输入有效的 6 位数字邀请码');
+      return;
+    }
+    setError(null);
+    setCouple({
+      id: `couple-${partnerCode.trim()}`,
+      partnerId: 'partner-mock',
+      partnerNickname: 'TA',
+      partnerAvatarUrl: null,
+      myMonitoringConsentAt: null,
+      partnerMonitoringConsentAt: null,
+      cooldown: {
+        status: 'active',
+        unlinkedAt: null,
+        purgeAfterAt: null,
+        initiatedByUserId: null,
+      },
+    });
+  };
+
+  const handleInitiateUnbind = () => {
+    if (!couple || !user) return;
+    setCouple({
+      ...couple,
+      cooldown: initiateUnbind(user.id),
+    });
+    setConfirmUnbindOpen(false);
+  };
+
+  const handleRestoreRelation = () => {
+    if (!couple) return;
+    const nextCooldown = cancelUnbind(couple.cooldown, { myConsent, partnerConsent });
+    if (nextCooldown.status !== 'active') {
+      setError('需要双方均同意撤回解绑后才可恢复关系');
+      return;
+    }
+    setError(null);
+    setMyConsent(false);
+    setPartnerConsent(false);
+    setCouple({
+      ...couple,
+      cooldown: nextCooldown,
+    });
+  };
+
+  const handleConfirmEarlyRelease = () => {
+    if (!couple) return;
+    const released = releaseCooldownEarly(couple.cooldown, true);
+    if (released.status === 'released') {
+      setCouple(null);
+    }
+    setConfirmEarlyReleaseOpen(false);
+  };
+
+  return (
+    <Screen safeAreaBottom>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Pressable onPress={() => router.back()} style={styles.backRow}>
+          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
+        </Pressable>
+
+        <Text style={[styles.heading, { color: tokens.textPrimary }]}>伴侣配对与冷静期</Text>
+
+        {!couple || cooldown?.status === 'released' ? (
+          <GlassSurface level="L2" contentStyle={styles.card}>
+            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>邀请 TA 加入 TimeMate</Text>
+            <Pressable
+              onPress={() => setMyInviteCode(generateSixDigitCode())}
+              style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
+            >
+              <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
+                生成我的 6 位邀请码
+              </Text>
+            </Pressable>
+            {myInviteCode ? (
+              <View style={styles.codeBox}>
+                <Text style={[styles.generatedCode, { color: tokens.textPrimary }]}>
+                  {myInviteCode}
+                </Text>
+                <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+                  24 小时内有效，单次使用
+                </Text>
+              </View>
+            ) : null}
+
+            <Text style={[styles.label, { color: tokens.textSecondary }]}>输入 TA 的 6 位邀请码</Text>
+            <TextInput
+              value={partnerCode}
+              onChangeText={setPartnerCode}
+              placeholder="6 位数字邀请码"
+              placeholderTextColor={tokens.textSecondary}
+              keyboardType="number-pad"
+              maxLength={6}
+              style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
+            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable onPress={handleConfirmPair} style={styles.ctaWrap}>
+              <LinearGradient
+                colors={tokens.ctaGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.ctaBtn}
+              >
+                <Text style={styles.ctaText}>确认配对</Text>
+              </LinearGradient>
+            </Pressable>
+          </GlassSurface>
+        ) : cooldown?.status === 'cooling_down' ? (
+          <GlassSurface level="L2" contentStyle={styles.card}>
+            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
+              30 天解绑冷静期（剩余 {getCooldownRemainingDays(cooldown)} 天）
+            </Text>
+            <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+              双人空间当前处于只读冻结宽限期。双方均同意可撤回恢复；若需提前与新人配对，必须先确认提前结束冷静期并释放原关系。
+            </Text>
+
+            <Pressable
+              onPress={() => setMyConsent((v) => !v)}
+              style={[styles.consentRow, { borderColor: tokens.l1Border }]}
+            >
+              <Text style={[styles.consentText, { color: tokens.textPrimary }]}>
+                {myConsent ? '☑' : '☐'} 我同意撤回解绑
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setPartnerConsent((v) => !v)}
+              style={[styles.consentRow, { borderColor: tokens.l1Border }]}
+            >
+              <Text style={[styles.consentText, { color: tokens.textPrimary }]}>
+                {partnerConsent ? '☑' : '☐'} 对方同意撤回解绑（演示开关）
+              </Text>
+            </Pressable>
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <Pressable onPress={handleRestoreRelation} style={styles.ctaWrap}>
+              <LinearGradient
+                colors={tokens.ctaGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.ctaBtn}
+              >
+                <Text style={styles.ctaText}>恢复伴侣关系</Text>
+              </LinearGradient>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setConfirmEarlyReleaseOpen(true)}
+              style={[styles.dangerBtn, { borderColor: '#F28B82' }]}
+            >
+              <Text style={styles.dangerText}>提前结束冷静期并释放关系</Text>
+            </Pressable>
+          </GlassSurface>
+        ) : (
+          <GlassSurface level="L2" contentStyle={styles.card}>
+            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
+              当前伴侣：{couple.partnerNickname}
+            </Text>
+            <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+              发起解绑后将进入 30 天解绑冷静期，期间双人空间只读冻结，双方同意可撤回。
+            </Text>
+            <Pressable
+              onPress={() => setConfirmUnbindOpen(true)}
+              style={[styles.dangerBtn, { borderColor: '#F28B82' }]}
+            >
+              <Text style={styles.dangerText}>解除伴侣绑定</Text>
+            </Pressable>
+          </GlassSurface>
+        )}
+      </ScrollView>
+
+      {/* Opaque Confirmation Modal: Initiate Unbind */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={confirmUnbindOpen}
+        onRequestClose={() => setConfirmUnbindOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <GlassSurface level="L2" opaque borderRadius={24} style={styles.modalOuter} contentStyle={styles.modalCard}>
+            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>确认解除伴侣绑定？</Text>
+            <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+              进入 30 天解绑冷静期后，双人空间将变为只读；满 30 天后共享数据将被清理。
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setConfirmUnbindOpen(false)}
+                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+              >
+                <Text style={{ color: tokens.textSecondary }}>取消</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleInitiateUnbind}
+                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
+              >
+                <Text style={styles.dangerText}>确认解绑</Text>
+              </Pressable>
+            </View>
+          </GlassSurface>
+        </View>
+      </Modal>
+
+      {/* Opaque Double-Confirmation Modal: Early Cooldown Release */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={confirmEarlyReleaseOpen}
+        onRequestClose={() => setConfirmEarlyReleaseOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <GlassSurface level="L2" opaque borderRadius={24} style={styles.modalOuter} contentStyle={styles.modalCard}>
+            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+              二次确认：提前结束冷静期？
+            </Text>
+            <Text style={[styles.hint, { color: tokens.textSecondary }]}>
+              提前释放原关系后不可撤回，之后你可以立即使用新邀请码配对。
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setConfirmEarlyReleaseOpen(false)}
+                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+              >
+                <Text style={{ color: tokens.textSecondary }}>再想想</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleConfirmEarlyRelease}
+                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
+              >
+                <Text style={styles.dangerText}>确认释放</Text>
+              </Pressable>
+            </View>
+          </GlassSurface>
+        </View>
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 16 },
+  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
+  backText: { fontSize: 15, fontWeight: '600' },
+  heading: { fontSize: 24, fontWeight: '700' },
+  card: { padding: 20, gap: 12 },
+  cardTitle: { fontSize: 17, fontWeight: '700' },
+  label: { fontSize: 13, fontWeight: '500', marginTop: 4 },
+  hint: { fontSize: 13, lineHeight: 19 },
+  secondaryBtn: {
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: { fontSize: 14, fontWeight: '600' },
+  codeBox: { alignItems: 'center', paddingVertical: 8, gap: 4 },
+  generatedCode: { fontSize: 28, fontWeight: '700', letterSpacing: 6 },
+  input: {
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontSize: 15,
+  },
+  error: { color: '#F28B82', fontSize: 13 },
+  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
+  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
+  consentRow: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  consentText: { fontSize: 14 },
+  dangerBtn: {
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  dangerText: { color: '#F28B82', fontSize: 14, fontWeight: '600' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(10,6,3,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  modalOuter: { width: '100%', maxWidth: 340 },
+  modalCard: { padding: 22, gap: 12 },
+  modalTitle: { fontSize: 17, fontWeight: '700' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  modalBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
