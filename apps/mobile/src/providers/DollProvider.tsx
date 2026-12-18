@@ -1,0 +1,99 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { DollLightState } from '../theme/tokens';
+import { useAuth } from './AuthProvider';
+
+export interface DollContextValue {
+  myState: DollLightState;
+  partnerState: DollLightState;
+  dndEnabled: boolean;
+  brightnessPercent: number;
+  setMyState: (state: DollLightState) => void;
+  setPartnerState: (state: DollLightState) => void;
+  setDndEnabled: (enabled: boolean) => void;
+  setBrightnessPercent: (percent: number) => void;
+}
+
+const DollContext = createContext<DollContextValue | null>(null);
+
+export interface DollProviderProps {
+  children: ReactNode;
+}
+
+export function DollProvider({ children }: DollProviderProps) {
+  const { user, tier, guestSandbox } = useAuth();
+  const [myState, setMyStateRaw] = useState<DollLightState>('idle');
+  const [partnerState, setPartnerState] = useState<DollLightState>('lost');
+  const [dndEnabled, setDndEnabled] = useState(false);
+  const [brightnessPercent, setBrightnessPercentRaw] = useState(80);
+  const [sandboxTick, setSandboxTick] = useState(0);
+
+  // Reset authenticated doll state whenever the active user changes so guest/prior state never leaks.
+  useEffect(() => {
+    setMyStateRaw('idle');
+    setPartnerState('lost');
+    setDndEnabled(false);
+    setBrightnessPercentRaw(80);
+  }, [user?.id]);
+
+  const setMyState = useCallback(
+    (next: DollLightState) => {
+      if (tier === 'guest') {
+        guestSandbox.setDollState(next);
+        setSandboxTick((t) => t + 1);
+        return;
+      }
+      setMyStateRaw(next);
+    },
+    [tier, guestSandbox],
+  );
+
+  const setBrightnessPercent = useCallback((percent: number) => {
+    const clamped = Math.max(10, Math.min(100, Math.round(percent)));
+    setBrightnessPercentRaw(clamped);
+  }, []);
+
+  const effectiveMyState = useMemo(
+    () => (tier === 'guest' ? guestSandbox.getSnapshot().dollState : myState),
+    [tier, guestSandbox, myState, sandboxTick],
+  );
+  const effectivePartnerState: DollLightState = tier === 'paired' ? partnerState : 'lost';
+
+  const value = useMemo<DollContextValue>(
+    () => ({
+      myState: effectiveMyState,
+      partnerState: effectivePartnerState,
+      dndEnabled,
+      brightnessPercent,
+      setMyState,
+      setPartnerState,
+      setDndEnabled,
+      setBrightnessPercent,
+    }),
+    [
+      effectiveMyState,
+      effectivePartnerState,
+      dndEnabled,
+      brightnessPercent,
+      setMyState,
+      setBrightnessPercent,
+    ],
+  );
+
+  return <DollContext.Provider value={value}>{children}</DollContext.Provider>;
+}
+
+export function useDoll(): DollContextValue {
+  const ctx = useContext(DollContext);
+  if (!ctx) {
+    throw new Error('useDoll must be used inside DollProvider');
+  }
+  return ctx;
+}
