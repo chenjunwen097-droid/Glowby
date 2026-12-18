@@ -1,40 +1,266 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { shouldShowGuestDisclaimer } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
-import { useThemeTokens } from '../../src/theme';
+import { useAuth, useCouple } from '../../src/providers';
+import { getCooldownRemainingDays } from '../../src/state/pairing';
+import { useTheme, useThemeTokens } from '../../src/theme';
 
 export default function ProfileScreen() {
   const tokens = useThemeTokens();
+  const { mode, toggleMode } = useTheme();
+  const router = useRouter();
+  const { user, tier, requestAccess, signOut } = useAuth();
+  const { couple, unbindCooldown } = useCouple();
+  const [inlineHint, setInlineHint] = useState<string | null>(null);
 
-  // TODO(FE-03): Implement Profile card, visitor-only disclaimer, bind/unbind, and settings list
+  const isGuest = tier === 'guest';
+  const showDisclaimer = shouldShowGuestDisclaimer(tier);
+  const avatarLetter = (user?.nickname?.trim()?.[0] ?? '访').toUpperCase();
+
+  const pairingStatusLabel =
+    tier === 'guest'
+      ? '访客体验'
+      : tier === 'unpaired'
+        ? '未配对'
+        : unbindCooldown?.status === 'cooling_down'
+          ? `冷静期剩 ${getCooldownRemainingDays(unbindCooldown)} 天`
+          : '已配对';
+
+  const handleProfileCardPress = () => {
+    if (isGuest) {
+      router.push('/(auth)/login' as never);
+      return;
+    }
+    router.push('/profile/edit' as never);
+  };
+
+  const handlePairingPress = () => {
+    if (isGuest) {
+      requestAccess('pair_manage', '/pairing');
+      return;
+    }
+    router.push('/pairing' as never);
+  };
+
+  const handleMaMaiSettingsPress = () => {
+    const decision = requestAccess('mamai_preferences', '/profile/mamai-settings');
+    if (decision.outcome === 'allow') {
+      setInlineHint('麦麦守护与偏好功能将在 FE-13 接入');
+    }
+  };
+
+  const handleAccountPress = () => {
+    if (isGuest) {
+      requestAccess('profile_edit', '/profile/account');
+      return;
+    }
+    router.push('/profile/account' as never);
+  };
+
+  const handleDollConnectPress = () => {
+    const decision = requestAccess('doll_connect', '/doll/connect');
+    if (decision.outcome === 'allow' || decision.outcome === 'sandbox') {
+      setInlineHint('连接玩偶入口将在 FE-10 接入');
+    }
+  };
+
   return (
     <Screen>
-      <View style={styles.container}>
-        <GlassSurface level="L1" contentStyle={styles.card}>
-          <Text style={[styles.title, { color: tokens.textPrimary }]}>我的</Text>
-          <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-            Profile Skeleton (FE-01)
-          </Text>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        {/* 1. Profile Card (Surface L2) */}
+        <Pressable onPress={handleProfileCardPress}>
+          <GlassSurface level="L2" contentStyle={styles.profileCard}>
+            <View style={[styles.avatarBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
+              <Text style={[styles.avatarLetter, { color: tokens.textAccent }]}>{avatarLetter}</Text>
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={[styles.nickname, { color: tokens.textPrimary }]}>
+                {user ? user.nickname : '访客体验中'}
+              </Text>
+              <Text style={[styles.email, { color: tokens.textSecondary }]}>
+                {user ? user.email : '点击登录或注册账号'}
+              </Text>
+            </View>
+            <View style={[styles.statusPill, { borderColor: tokens.l1Border }]}>
+              <Text style={[styles.statusPillText, { color: tokens.textAccent }]}>
+                {pairingStatusLabel}
+              </Text>
+            </View>
+          </GlassSurface>
+        </Pressable>
+
+        {/* 2. Guest-only disclaimer (strictly forbidden when signed in) */}
+        {showDisclaimer ? (
+          <GlassSurface level="L1" contentStyle={styles.disclaimerCard}>
+            <Text style={[styles.disclaimerText, { color: tokens.textSecondary }]}>
+              访客本地体验的数据不会保存，注册后也不会迁移。
+            </Text>
+          </GlassSurface>
+        ) : null}
+
+        {/* 3. Partner bind / unbind card */}
+        <Pressable onPress={handlePairingPress}>
+          <GlassSurface level="L2" contentStyle={styles.bindCard}>
+            <View style={styles.bindTextWrap}>
+              <Text style={[styles.bindTitle, { color: tokens.textPrimary }]}>
+                {couple
+                  ? unbindCooldown?.status === 'cooling_down'
+                    ? `解绑冷静期（剩 ${getCooldownRemainingDays(unbindCooldown)} 天）`
+                    : `已与 ${couple.partnerNickname} 连结`
+                  : '伴侣配对'}
+              </Text>
+              <Text style={[styles.bindSub, { color: tokens.textSecondary }]}>
+                {couple
+                  ? unbindCooldown?.status === 'cooling_down'
+                    ? '点击管理解绑冷静期与撤回'
+                    : '点击解除伴侣绑定（进入 30 天冷静期）'
+                  : '输入或生成 6 位邀请码配对'}
+              </Text>
+            </View>
+            <Text style={[styles.chevron, { color: tokens.textAccent }]}>
+              {couple
+                ? unbindCooldown?.status === 'cooling_down'
+                  ? '管理解绑冷静期'
+                  : '解除伴侣绑定'
+                : '输入 6 位邀请码配对'}
+            </Text>
+          </GlassSurface>
+        </Pressable>
+
+        {/* 4. Brand quote */}
+        <Text style={[styles.quote, { color: tokens.textSecondary }]}>
+          ♡ “能好好表达，也能安心沉默。”
+        </Text>
+
+        {/* 5. Product Settings (Surface L1) */}
+        <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>产品设置</Text>
+        <GlassSurface level="L1" contentStyle={styles.settingsList}>
+          <Pressable onPress={toggleMode} style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}>
+            <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>外观主题切换</Text>
+            <Text style={[styles.settingValue, { color: tokens.textAccent }]}>
+              {mode === 'dark' ? '深夜暖灯' : '晨光暖白'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleMaMaiSettingsPress}
+            style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}
+          >
+            <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>麦麦守护与偏好</Text>
+            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleAccountPress}
+            style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}
+          >
+            <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>账号与安全</Text>
+            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+          </Pressable>
+
+          <Pressable onPress={handleDollConnectPress} style={styles.settingRowLast}>
+            <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>连接玩偶</Text>
+            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+          </Pressable>
         </GlassSurface>
-      </View>
+
+        {inlineHint ? (
+          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
+        ) : null}
+
+        {/* 6. Bottom auth button */}
+        <Pressable
+          onPress={() => {
+            if (isGuest) {
+              router.push('/(auth)/login' as never);
+            } else {
+              void signOut();
+            }
+          }}
+          style={[styles.bottomBtn, { borderColor: tokens.l1Border }]}
+        >
+          <Text style={[styles.bottomBtnText, { color: tokens.textPrimary }]}>
+            {isGuest ? '登录 / 注册' : '退出登录'}
+          </Text>
+        </Pressable>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
+  scroll: {
     paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 112,
+    gap: 14,
   },
-  card: {
-    padding: 20,
-    gap: 6,
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 18,
+    gap: 14,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
+  avatarBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  subtitle: {
+  avatarLetter: { fontSize: 18, fontWeight: '700' },
+  profileInfo: { flex: 1, gap: 3 },
+  nickname: { fontSize: 17, fontWeight: '700' },
+  email: { fontSize: 12 },
+  statusPill: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusPillText: { fontSize: 11, fontWeight: '600' },
+  disclaimerCard: { paddingHorizontal: 16, paddingVertical: 12 },
+  disclaimerText: { fontSize: 12, lineHeight: 18 },
+  bindCard: {
+    padding: 18,
+    gap: 8,
+  },
+  bindTextWrap: { gap: 4 },
+  bindTitle: { fontSize: 15, fontWeight: '600' },
+  bindSub: { fontSize: 12 },
+  chevron: { fontSize: 13, fontWeight: '600' },
+  quote: {
+    textAlign: 'center',
     fontSize: 13,
+    paddingVertical: 4,
   },
+  sectionTitle: { fontSize: 12, fontWeight: '600', marginLeft: 4 },
+  settingsList: { paddingHorizontal: 16 },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  settingRowLast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+  },
+  settingLabel: { fontSize: 15, fontWeight: '500' },
+  settingValue: { fontSize: 13 },
+  inlineHint: { fontSize: 12, textAlign: 'center' },
+  bottomBtn: {
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  bottomBtnText: { fontSize: 14, fontWeight: '600' },
 });
