@@ -12,3 +12,9 @@ export {
 } from './GlobalRealtimeProvider';
 export { AccessGateModal } from './AccessGateModal';
 export { ConflictOverlaySlot, type ConflictOverlaySlotProps } from './ConflictOverlaySlot';
+export {
+  StatusCardProvider,
+  useStatusCards,
+  type StatusCardContextValue,
+  type StatusCardDraft,
+} from './StatusCardProvider';

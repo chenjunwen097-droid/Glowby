@@ -17,6 +17,7 @@ export interface GuestSandboxSnapshot {
 export interface GuestSandboxStore {
   getSnapshot: () => GuestSandboxSnapshot;
   setDemoStatusCard: (input: { emotion: EmotionKey; note: string }) => void;
+  clearDemoStatusCard: () => void;
   setDollState: (state: DollLightState) => void;
   markWelcomeCapsuleOpened: () => void;
   reset: () => void;
@@ -49,6 +50,12 @@ export function createGuestSandboxStore(): GuestSandboxStore {
           note: note.slice(0, 120),
           createdAt: new Date().toISOString(),
         },
+      };
+    },
+    clearDemoStatusCard: () => {
+      snapshot = {
+        ...snapshot,
+        statusCard: null,
       };
     },
     setDollState: (dollState) => {
