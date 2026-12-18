@@ -1,0 +1,12 @@
+# Replace placeholders with actual GitHub/GitLab handles before pushing
+# Frontend & 3D owner
+/apps/mobile/ @frontend-dev
+
+# Backend, Infra & AI Harness owner
+/apps/api/ @backend-dev
+/infra/ @backend-dev
+
+# Shared Contracts & Architecture (require both to review)
+/spec.md @frontend-dev @backend-dev
+/GLOSSARY.md @frontend-dev @backend-dev
+/docs/adr/ @frontend-dev @backend-dev

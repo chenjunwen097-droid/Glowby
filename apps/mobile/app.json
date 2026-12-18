@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TimeMate",
+    "slug": "timemate",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "timemate",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/brand-cutout.png",
+    "android": {
+      "package": "com.timemate.app",
+      "softwareKeyboardLayoutMode": "resize",
+      "usesCleartextTraffic": false
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

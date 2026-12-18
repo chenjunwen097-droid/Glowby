@@ -1,0 +1,46 @@
+# Secrets & Signing Certificates (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+google-services.json
+
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Expo / React Native
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.tsbuildinfo
+*.apk
+*.aab
+apps/mobile/android/
+apps/mobile/ios/
+
+# Local Infra & Runtime Data
+pgdata/
+minio_data/
+redis_data/
+*.log
+*.sqlite3
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

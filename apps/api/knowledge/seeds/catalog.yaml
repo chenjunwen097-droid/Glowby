@@ -1,0 +1,604 @@
+version: 1
+cards:
+  # === A. Classic Relationship & Attachment Theory Cards (20) ===
+  - id: theory-01-gottman-four-horsemen
+    category: theory
+    title: 识别升级冲突的四种伤人沟通模式与温和转向
+    source_work: John Gottman《幸福的婚姻》沟通研究
+    region: west
+    work_type: book
+    conflict_tags: [criticism_defensiveness, stonewalling, soft_startup, silence_delay]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 把批评人格、轻蔑讽刺、防卫反击、筑墙回避拆解为可替代的具体沟通动作，避免贴标签。
+
+  - id: theory-02-gottman-soft-startup
+    category: theory
+    title: 温和开场：从指责对方人格转向描述特定情境下的自我感受
+    source_work: John Gottman《幸福的婚姻》柔和开场原则
+    region: west
+    work_type: book
+    conflict_tags: [soft_startup, criticism_defensiveness, text_tone, forced_compliance]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 对话前3分钟决定走向，以“我在这件事里的感受”代替“你总是/你从来”。
+
+  - id: theory-03-gottman-repair-attempts
+    category: theory
+    title: 修复尝试：识别争执中笨拙的示好信号并顺势接住
+    source_work: John Gottman 伴侣关系实验室研究
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [repair_attempt, icebreaking, apology_repair, late_night_argument]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 伴侣在摩擦中发出的小幽默、递台阶或确认句常常生硬却珍贵，看见它能避免冲突升级。
+
+  - id: theory-04-gottman-bids-for-connection
+    category: theory
+    title: 情感联结邀请：看见异地琐事分享背后的“转向彼此”
+    source_work: John Gottman 情感账户与联结邀请理论
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [bid_for_connection, asymmetric_sharing, gratitude, positive_mirroring]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 异地恋人发来的猫片、晚饭或吐槽都是想靠近的小信号，轻量接住就能攒下安全感。
+
+  - id: theory-05-gottman-dreams-within-conflict
+    category: theory
+    title: 僵局背后的深层渴望：反复争执同一件事时各自守护的价值
+    source_work: John Gottman《幸福的婚姻》僵局对话模型
+    region: west
+    work_type: book
+    conflict_tags: [hidden_dream, past_grievances, future_uncertainty, family_pressure]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 表面争谁花钱或回不回消息，底下往往护着自由、被重视或安全感，听见愿望才能松动僵局。
+
+  - id: theory-06-gottman-flooding-and-soothing
+    category: theory
+    title: 情绪淹没与自我安抚：约定带回归时间的暂停休息
+    source_work: John Gottman 生理唤醒与自我安抚研究
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [emotional_flooding, cooldown, late_night_argument, stonewalling]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 情绪过载时大脑听不进任何解释，带着明确回来时间暂歇20分钟比硬聊更保护关系。
+
+  - id: theory-07-eft-pursue-withdraw-cycle
+    category: theory
+    title: 追逃互动循环：把“一个紧逼、一个退缩”看作共同面对的模式
+    source_work: Sue Johnson《抱紧我》情绪取向伴侣视角
+    region: west
+    work_type: book
+    conflict_tags: [pursue_withdraw, stonewalling, anxious_protest, avoidant_space]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 追问者怕失去联系，退缩者怕把事搞砸，双方不是敌人，而是卡进同一套恶性互动节奏。
+
+  - id: theory-08-eft-primary-vs-secondary-emotion
+    category: theory
+    title: 表层情绪与深层脆弱：愤怒和挑剔底下未说出口的不安
+    source_work: Sue Johnson 情绪取向关系整理框架
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [primary_emotion, sarcasm, reverse_speech, comparing_couples]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 生气、指责或冷笑常是保护罩，掀开一层往往是“我怕自己对你没那么重要”的孤单。
+
+  - id: theory-09-eft-are-accessibility-responsiveness
+    category: theory
+    title: 安全感三问：你在吗、你在乎我吗、我需要时你会回应吗
+    source_work: Sue Johnson A.R.E. 关系连结框架
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [attachment_security, silence_delay, unannounced_disappearance, sick_at_distance]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 异地恋很多争执表面在算时间账，底层都在确认对方是否依然可达、在意且可靠。
+
+  - id: theory-10-nvc-observation-vs-evaluation
+    category: theory
+    title: 剥离事实与评判：从“你总是冷落我”回到具体发生了什么
+    source_work: Marshall Rosenberg《非暴力沟通》观察要素
+    region: west
+    work_type: book
+    conflict_tags: [soft_startup, mind_reading, text_tone, past_grievances]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 混合道德评判与“总是/从不”会立刻引发对方辩解，先对齐客观时间与事实能大幅降温。
+
+  - id: theory-11-nvc-feeling-vs-thought
+    category: theory
+    title: 区分真实感受与猜测念头：说出“我有点慌”而非替对方定罪
+    source_work: Marshall Rosenberg《非暴力沟通》感受区分
+    region: west
+    work_type: book
+    conflict_tags: [primary_emotion, mind_reading, sarcasm, jealousy]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: “我觉得你不在乎我”是对对方的推测，“我刚才有点失落和慌”才是对方接得住的真实感受。
+
+  - id: theory-12-nvc-need-to-actionable-request
+    category: theory
+    title: 把模糊抱怨转化为具体、可执行、可协商的小请求
+    source_work: Marshall Rosenberg《非暴力沟通》请求转化
+    region: west
+    work_type: book
+    conflict_tags: [expectation_gap, plan_cancellation, gift_expectation, asymmetric_sharing]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: “你要多陪我”让人无从下手，“今晚睡前能语音十分钟吗”才给对方留出答应或商量的余地。
+
+  - id: theory-13-attachment-anxious-protest-behavior
+    category: theory
+    title: 焦虑型抗议行为：连环追问和说反话背后的确认联结冲动
+    source_work: Amir Levine & Rachel Heller《Attached》关系依恋模式
+    region: west
+    work_type: book
+    conflict_tags: [anxious_protest, protest_behavior, silence_delay, reverse_speech]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 频繁查岗、发狠话拉黑往往是害怕断联的求救方式，直接表达“我想确认你还在”比反话更有效。
+
+  - id: theory-14-attachment-avoidant-deactivating
+    category: theory
+    title: 压力下需要独处空间并不等于爱消失的双人译码
+    source_work: 成人亲密依恋与压力应对研究
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [avoidant_space, exhausted_after_work, cooldown, stonewalling]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 有些人压力爆表时会本能退回壳里回血，约定“先报备休息多久再聊”能稳住双方心神。
+
+  - id: theory-15-attachment-earned-security
+    category: theory
+    title: 后天习得的踏实感：靠可预测的小承诺与透明状态慢慢重建信任
+    source_work: 成人依恋修复与日常守信研究
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [attachment_security, trust_repair, jealousy, unannounced_disappearance]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 安全感不是一次性发誓给的，而是“说好九点回就提前或准点打个招呼”的微积累。
+
+  - id: theory-16-perel-autonomy-and-closeness
+    category: theory
+    title: 亲密与独立张力：各自生长的生活圈与共同情感锚点的平衡
+    source_work: Esther Perel 伴侣亲密与个体边界访谈体系
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [autonomy_closeness, social_boundary, future_uncertainty, family_pressure]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 异地关系不需要用24小时绑在一起证明爱，各自有生活能量再回到彼此身边会更鲜活。
+
+  - id: theory-17-transactional-adult-ego-dialogue
+    category: theory
+    title: 识别“说教”与“赌气”，切回平等协商的大人对话姿态
+    source_work: Eric Berne 人际互动姿态分析框架
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [adult_ego, criticism_defensiveness, forced_compliance, advice_vs_empathy]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 一方像严厉家长训话，另一方就会退成委屈赌气的孩子；放平语调商量事情才谈得下去。
+
+  - id: theory-18-cognitive-mind-reading-distortion
+    category: theory
+    title: 亲密关系中的“读心术与灾难化”：用核实替代脑补恶意剧本
+    source_work: Aaron Beck《Love Is Never Enough》伴侣认知整理
+    region: west
+    work_type: book
+    conflict_tags: [mind_reading, text_tone, silence_delay, jealousy]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 屏幕那头留白时大脑会自动补齐最坏剧情，把猜测当成疑问句拿去核实往往瞬间松绑。
+
+  - id: theory-19-chapman-mismatch-care-currencies
+    category: theory
+    title: 爱意表达频道错位：看见对方用不同方式表达在意
+    source_work: Gary Chapman 伴侣关心表达差异观察
+    region: west
+    work_type: book
+    conflict_tags: [care_mismatch, gift_expectation, advice_vs_empathy, asymmetric_sharing]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 一方用攒钱买礼物或想办法解决表达爱，另一方只想要一句温柔抱抱，先看懂彼此的关心频道。
+
+  - id: theory-20-rusbult-accommodation-and-forgiveness
+    category: theory
+    title: 失望瞬间的建设性发声：不逃避、不冷漠也不硬碰硬
+    source_work: Caryl Rusbult 关系危机回应四象限研究
+    region: west
+    work_type: clinical_framework
+    conflict_tags: [repair_attempt, apology_repair, forced_compliance, implicit_sacrifice]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 伴侣让人失望时，退出威胁或冷眼忽视都会伤人，温和而坚定地把不适说出来才是长久之道。
+
+  # === B. Counselor Real-World Intervention & Playbook Cards (20) ===
+  - id: counselor-01-ldr-unannounced-disappearance
+    category: counselor
+    title: 对方忙工作失联数小时后只回“刚忙完”，委屈方降噪切入法
+    source_work: 异地恋日常咨询实务手册
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [unannounced_disappearance, silence_delay, anxious_protest, soft_startup]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 先接住自己等消息时的落空感，不用质问起手，表达“其实你忙之前提前说一声我会踏实很多”。
+
+  - id: counselor-02-cooldown-vs-stonewalling
+    category: counselor
+    title: 区分“需要喘口气”与“冷暴力”：带明确回归时间点的暂停
+    source_work: 伴侣冲突降温咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [cooldown, stonewalling, emotional_flooding, avoidant_space]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 真正保护关系的暂停会有归期与承诺（如一小时后回来谈），而不是让对方悬在黑洞里猜。
+
+  - id: counselor-03-sarcasm-and-reverse-speech
+    category: counselor
+    title: 拆解反话与阴阳怪气（“你忙吧不用管我”）：翻译心底没说出口的话
+    source_work: 亲密沟通咨询话术干预笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [sarcasm, reverse_speech, protest_behavior, primary_emotion]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 反话往往包裹着“想被留住却怕显得粘人”，帮说反话的人软化出口，也帮听的人绕开刺痛。
+
+  - id: counselor-04-plan-cancellation-disappointment
+    category: counselor
+    title: 异地见面或视频约定临时泡汤：先处理落空失落再聊客观原因
+    source_work: 异地期待落空干预实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [plan_cancellation, disappointment, expectation_gap, repair_attempt]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 改期时最忌只丢一句客观理由；先承认“我也期待好久了确实可惜”，再约下一次确定时间。
+
+  - id: counselor-05-jealousy-and-third-party-boundary
+    category: counselor
+    title: 异地社交边界与吃醋不安：不审讯、不贴标签的安全感表达
+    source_work: 伴侣信任与边界咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [jealousy, social_boundary, trust_repair, mind_reading]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 承认自己有点在意和酸溜溜并不丢人，把“你是不是暧昧”换成“我需要多一点了解会更安心”。
+
+  - id: counselor-06-asymmetric-sharing-desire
+    category: counselor
+    title: 分享欲不对称：一方长篇分享日常而另一方简短回应的减压契约
+    source_work: 异地日常对话节律咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [asymmetric_sharing, bid_for_connection, care_mismatch, exhausted_after_work]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 明确区分“随便丢给你看的日常”和“希望认真聊的事”，帮忙碌方卸下每条都必须长回复的负担。
+
+  - id: counselor-07-bringing-up-past-grievances
+    category: counselor
+    title: 争吵中反复“翻旧账”：看见当年那个还没被接住的委屈
+    source_work: 积怨清理与创伤修复咨询笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [past_grievances, hidden_dream, apology_repair, criticism_defensiveness]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 旧账不断回来不是人小气，而是当时急着翻篇没真正被听见；先对当年的委屈补一句看见。
+
+  - id: counselor-08-apology-without-but
+    category: counselor
+    title: 高质量道歉与修复：拿掉“我道歉，但你也有问题”里的转折词
+    source_work: 伴侣修复对话临床笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [apology_repair, repair_attempt, criticism_defensiveness, trust_repair]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 带“但是”的道歉等于二次辩解；先完整认领自己行为造成的刺痛，至于你的委屈放到下一轮谈。
+
+  - id: counselor-09-text-tone-misinterpretation
+    category: counselor
+    title: 纯文字聊天的语气误读：用确认体感替代按句号与字数定罪
+    source_work: 线上文字沟通摩擦咨询手册
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [text_tone, mind_reading, silence_delay, soft_startup]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 少了个波浪号或回了单个“好”字极易被脑补成不耐烦，发一句“听着好像有点累？”即可核实。
+
+  - id: counselor-10-exhausted-after-work-clash
+    category: counselor
+    title: 一方下班极度耗竭想放空 vs 另一方攒了一天话想倾诉的错峰缓冲
+    source_work: 职场异地伴侣作息协调咨询笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [exhausted_after_work, avoidant_space, asymmetric_sharing, cooldown]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 善用状态卡片先行预告“今天电量见底需放空半小时”，让放空不被误读成不想理人。
+
+  - id: counselor-11-advice-giving-vs-empathy-trap
+    category: counselor
+    title: “急着给解决方案 vs 只想要共情抱抱”：一秒对齐对话模式
+    source_work: 伴侣倾听风格差异干预手册
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [advice_vs_empathy, care_mismatch, primary_emotion, adult_ego]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 吐槽前加一句“我先只想被安慰十分钟，先别分析对错”，能让想帮忙的伴侣瞬间找准发力点。
+
+  - id: counselor-12-future-uncertainty-anxiety
+    category: counselor
+    title: 异地结束时间与未来规划不明朗的焦虑：拆解为近期可控的小节点
+    source_work: 异地恋长期规划咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [future_uncertainty, hidden_dream, autonomy_closeness, expectation_gap]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 谈“到底什么时候能在一起”容易互相压垮，把宏大未知拆成近三个月可一起推进的具体小步骤。
+
+  - id: counselor-13-financial-or-gift-expectation
+    category: counselor
+    title: 礼物、纪念日与付出感失衡：谈论“想要被挂念”而非明码标价索取
+    source_work: 亲密关系金钱观与仪式感咨询笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [gift_expectation, care_mismatch, implicit_sacrifice, expectation_gap]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 纪念日失落很少真在乎价格，而在乎“你是不是把我们的特别日子记在心上”，直接说出喜欢的仪式方式。
+
+  - id: counselor-14-family-pressure-spillover
+    category: counselor
+    title: 原生家庭催促或外部压力倒灌进情侣对话：建立“我们面对问题”的同盟
+    source_work: 伴侣外部压力隔离咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [family_pressure, external_stress, hidden_dream, forced_compliance]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 别把长辈的话原封不动当武器砸向伴侣，换成“我家里这阵子给我的压力有点大，我们怎么一起应对”。
+
+  - id: counselor-15-forced-compliance-resentment
+    category: counselor
+    title: 委曲求全后的隐性怨气：温和亮出底线避免讨好积怨爆发
+    source_work: 个人边界与顺从疲劳咨询笔记
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [forced_compliance, implicit_sacrifice, soft_startup, adult_ego]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 每次说“我都行”却在心里默默记账最终一定会委屈大爆发，早一点坦白小不情愿反而更安全。
+
+  - id: counselor-16-escalating-late-night-argument
+    category: counselor
+    title: 深夜情绪失控争吵的止损：生理疲惫期的封存与次日复盘约定
+    source_work: 夜间高冲突情绪急救咨询手册
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [late_night_argument, emotional_flooding, cooldown, repair_attempt]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 过了夜里12点大脑前额叶累垮，越聊越伤人；带着“明天中午一定继续聊、我不逃跑”去睡觉最稳妥。
+
+  - id: counselor-17-post-argument-awkward-icebreaking
+    category: counselor
+    title: 吵架第二天都想破冰却拉不下脸：低自尊风险的软着陆开场白
+    source_work: 争执后关系修复咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [icebreaking, repair_attempt, apology_repair, silence_delay]
+    applicable_skills: [mamai-chat, response-guidance]
+    seed_summary: 不必一上来就长篇检讨，发一条关心今天吃饭/天气的小锚点加一句“昨晚我语气也急了”最容易破冰。
+
+  - id: counselor-18-comparing-with-other-couples
+    category: counselor
+    title: “别人家对象都怎样”引发防御反击：把横向攀比转译为内心向往
+    source_work: 伴侣沟通去防御咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [comparing_couples, criticism_defensiveness, primary_emotion, care_mismatch]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance, conflict-mediation]
+    seed_summary: 一搬出“别人男朋友”对方就会立刻关门防御；直接说出“其实我也挺羡慕、挺希望我们能体验一次……”。
+
+  - id: counselor-19-sick-or-helpless-at-a-distance
+    category: counselor
+    title: 异地生病或受挫时的无力愧疚与被抛下感：有效的隔空陪伴抓手
+    source_work: 异地应急陪伴咨询手册
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [sick_at_distance, attachment_security, care_mismatch, bid_for_connection]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 照顾者因够不着而自责躲避，生病方因孤单而委屈；帮不能在身边的一方给出具体可做的安心动作。
+
+  - id: counselor-20-gratitude-and-positive-mirroring
+    category: counselor
+    title: 日常关系蓄水池：把微小照顾具体说出来，积累彼此抗风险底气
+    source_work: 积极关系维护咨询实务
+    region: general
+    work_type: clinical_framework
+    conflict_tags: [gratitude, positive_mirroring, bid_for_connection, attachment_security]
+    applicable_skills: [mamai-chat, response-guidance]
+    seed_summary: 别只在吵架时才认真说话；把“谢谢”升级成“谢谢你刚才忙完还记得叮嘱我”，能大幅垫厚情感缓冲垫。
+
+  # === C. Cross-Region & Cross-Genre Film Emotional Pattern Cards (20) ===
+  - id: film-01-before-midnight-west-indie
+    category: film
+    title: 《爱在午夜降临前》：隐性牺牲感累积与幽默把争吵拉回连接
+    source_work: 电影《爱在午夜降临前》(Before Midnight)
+    region: west
+    work_type: indie_film
+    conflict_tags: [implicit_sacrifice, forced_compliance, repair_attempt, criticism_defensiveness]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 长期积累的隐忍会在某个琐碎夜晚爆发，学会自嘲和承认“我想继续和你待在一起”才能跨过去。
+
+  - id: film-02-marriage-story-west-indie
+    category: film
+    title: 《婚姻故事》：在自我需求被长期吞没前趁早温和发声
+    source_work: 电影《婚姻故事》(Marriage Story)
+    region: west
+    work_type: indie_film
+    conflict_tags: [implicit_sacrifice, forced_compliance, hidden_dream, autonomy_closeness]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 一开始因为爱而不断让渡自己，日后积攒的委屈却会变成最尖锐的指责；早点说“这个对我也很重要”。
+
+  - id: film-03-eternal-sunshine-west-indie
+    category: film
+    title: 《暖暖内含光》：接纳亲密里的摩擦，区分性格差异与爱的消失
+    source_work: 电影《暖暖内含光》(Eternal Sunshine of the Spotless Mind)
+    region: west
+    work_type: indie_film
+    conflict_tags: [expectation_gap, care_mismatch, repair_attempt, pursue_withdraw]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 没有天生零摩擦的恋人，真正让人走下去的不是找一个完美的人，而是看清彼此缺点后仍愿意商量。
+
+  - id: film-04-her-west-indie
+    category: film
+    title: 《她》：纯声音与文字陪伴中的投射以及成长节奏时差
+    source_work: 电影《她》(Her)
+    region: west
+    work_type: indie_film
+    conflict_tags: [mind_reading, asymmetric_sharing, autonomy_closeness, future_uncertainty]
+    applicable_skills: [mamai-chat, private-vent-reflection]
+    seed_summary: 隔着屏幕和声音很容易爱上自己投射的完美回音；诚实看见彼此真实生活节奏的变化才走得稳。
+
+  - id: film-05-blue-valentine-west-indie
+    category: film
+    title: 《蓝色情人节》：一个用激烈情绪索要回应、一个用退缩躲避冲突
+    source_work: 电影《蓝色情人节》(Blue Valentine)
+    region: west
+    work_type: indie_film
+    conflict_tags: [pursue_withdraw, stonewalling, anxious_protest, avoidant_space]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 喧闹质问与沉默回避互相把对方推向极端，打破僵局需要有人先停下互相刺伤的惯性。
+
+  - id: film-06-normal-people-west-drama
+    category: film
+    title: 《正常人》：因怕给对方添麻烦而假装无所谓、替对方做决定的误解
+    source_work: 剧集电影质感样本《正常人》(Normal People)
+    region: west
+    work_type: indie_film
+    conflict_tags: [hesitation, forced_compliance, mind_reading, silence_delay]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 怕开口显得自己麻烦而故作大方，反而让对方以为你根本不需要他；把请求摊开给对方选择的权利。
+
+  - id: film-07-la-la-land-west-commercial
+    category: film
+    title: 《爱乐之城》：异地与个人职业上升期交汇时的陪伴张力
+    source_work: 电影《爱乐之城》(La La Land)
+    region: west
+    work_type: commercial_film
+    conflict_tags: [future_uncertainty, autonomy_closeness, plan_cancellation, exhausted_after_work]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 一边想全力支持对方逐梦，一边又在疲惫夜里切实感到孤单，这两种心情可以同时被坦诚说出来。
+
+  - id: film-08-about-time-west-commercial
+    category: film
+    title: 《时空恋旅人》：在平凡忙碌与压力里重新看见伴侣微小善意
+    source_work: 电影《时空恋旅人》(About Time)
+    region: west
+    work_type: commercial_film
+    conflict_tags: [gratitude, positive_mirroring, bid_for_connection, exhausted_after_work]
+    applicable_skills: [mamai-chat, response-guidance]
+    seed_summary: 异地和日常很容易把人磨得只盯着没做好的事，试着带着第二遍重看的心境去拾取对方留下的温柔细节。
+
+  - id: film-09-couples-therapy-west-documentary
+    category: film
+    title: 《伴侣治疗》：从指责对方停下来，听见自己话里的防卫与害怕
+    source_work: 纪录片《伴侣治疗》(Couples Therapy)
+    region: west
+    work_type: documentary
+    conflict_tags: [primary_emotion, criticism_defensiveness, past_grievances, repair_attempt]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 很多看起来在争论事实谁对谁错的架，停下来问一句“我真正害怕失去什么”就会立刻软下来。
+
+  - id: film-10-we-made-a-beautiful-bouquet-ea-commercial
+    category: film
+    title: 《花束般的恋爱》：为了不吵架而回避聊深层分歧的温和疏远
+    source_work: 电影《花束般的恋爱》(东亚·日本)
+    region: east_asia
+    work_type: commercial_film
+    conflict_tags: [asymmetric_sharing, future_uncertainty, expectation_gap, stonewalling]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 看似风平浪静从不红脸，有时只是悄悄把所有有点难聊的事都咽了回去；适度摊开小分歧反而保鲜。
+
+  - id: film-11-yi-yi-ea-auteur
+    category: film
+    title: 《一一》：人只能看到一半的事情——承认视角盲区、放下全知评判
+    source_work: 电影《一一》(东亚·华语)
+    region: east_asia
+    work_type: indie_film
+    conflict_tags: [perspective_blindspot, mind_reading, text_tone, past_grievances]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 隔着屏幕我们更只能看见对方生活切面的一半，承认自己看不到背面，会生出更多好奇与体谅。
+
+  - id: film-12-happy-together-ea-auteur
+    category: film
+    title: 《春光乍泄》：高浓度在乎里的反复试探消耗与稳定边界的重要性
+    source_work: 电影《春光乍泄》(东亚·华语)
+    region: east_asia
+    work_type: indie_film
+    conflict_tags: [anxious_protest, jealousy, trust_repair, pursue_withdraw]
+    applicable_skills: [mamai-chat, private-vent-reflection, conflict-mediation]
+    seed_summary: 越在乎越用刺痛对方的试探求证“你还会回来吗”，结果互相磨尽耐性；稳定可信的小承诺才是“重新开始”的底盘。
+
+  - id: film-13-b-myth-of-love-ea-commercial
+    category: film
+    title: 《爱情神话》：成年人关系里的体面、留白与不逼问的轻量推进
+    source_work: 电影《爱情神话》(东亚·华语)
+    region: east_asia
+    work_type: commercial_film
+    conflict_tags: [autonomy_closeness, soft_startup, icebreaking, text_tone]
+    applicable_skills: [mamai-chat, response-guidance]
+    seed_summary: 留几分松弛与幽默，不必每件事都非黑即白逼问到底，给彼此留一点体面台阶反而走得更近。
+
+  - id: film-14-in-the-mood-for-love-ea-auteur
+    category: film
+    title: 《花样年华》：欲言又止与替对方预演反应——给心里的话找个温和出口
+    source_work: 电影《花样年华》(东亚·华语)
+    region: east_asia
+    work_type: indie_film
+    conflict_tags: [hesitation, reverse_speech, mind_reading, forced_compliance]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 在脑海里替对方演练一百遍拒绝和尴尬，不如先拿出一小半真诚试着说出来看看。
+
+  - id: film-15-past-lives-ea-indie
+    category: film
+    title: 《过往人生》：远距离与人生选择交错下安放情绪、珍惜此刻在场
+    source_work: 电影《过往人生》(Past Lives)
+    region: east_asia
+    work_type: indie_film
+    conflict_tags: [future_uncertainty, attachment_security, bid_for_connection, autonomy_closeness]
+    applicable_skills: [mamai-chat, private-vent-reflection]
+    seed_summary: 带着跨越山海的选择诚实地面对内心的怀想与不安，最终落回此刻真正牵着手在场的那个人身上。
+
+  - id: film-16-still-walking-ea-auteur
+    category: film
+    title: 《步履不停》：东亚式慢半拍的关心与嘴硬心软——读懂唠叨里的在意
+    source_work: 电影《步履不停》(东亚·日本)
+    region: east_asia
+    work_type: indie_film
+    conflict_tags: [care_mismatch, family_pressure, sarcasm, gratitude]
+    applicable_skills: [mamai-chat, response-guidance]
+    seed_summary: 很多含蓄文化里成长的人习惯用叮嘱琐事、甚至略带笨拙的抱怨表达想念，看见那层外衣底下的心意。
+
+  - id: film-17-my-love-six-stories-global-documentary
+    category: film
+    title: 《挚爱如梦 / 亲爱的，不要跨过那条江》：争执后的小台阶与底线安全感
+    source_work: 纪录片《亲爱的，不要跨过那条江 / 挚爱如梦》
+    region: east_asia
+    work_type: documentary
+    conflict_tags: [icebreaking, repair_attempt, gratitude, attachment_security]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 白天拌完嘴依然一起扫雪牵手的小动作，靠的是“再小气恼也不会把底线安全感拿走”的笃定。
+
+  - id: film-18-a-separation-other-auteur
+    category: film
+    title: 《一次别离》：当双方都觉得自己全占理时，执着判对错如何推远彼此
+    source_work: 电影《一次别离》(A Separation, 伊朗)
+    region: other
+    work_type: indie_film
+    conflict_tags: [criticism_defensiveness, perspective_blindspot, family_pressure, primary_emotion]
+    applicable_skills: [mamai-chat, conflict-mediation]
+    seed_summary: 亲密冲突很少是一好一坏的法庭辩论，常常是两个受了委屈的人都在护着自尊，先听懂对方的难处才解得开。
+
+  - id: film-19-certified-copy-other-auteur
+    category: film
+    title: 《合法副本》：从争论事实真伪切换到接住对方那一刻的情感需要
+    source_work: 电影《合法副本》(Certified Copy, 伊朗导演×欧洲)
+    region: other
+    work_type: indie_film
+    conflict_tags: [advice_vs_empathy, primary_emotion, text_tone, care_mismatch]
+    applicable_skills: [mamai-chat, response-guidance, conflict-mediation]
+    seed_summary: 伴侣抱怨时常想要的不是“你说得符不符合客观记录”，而是此刻能不能有人顺着她的感受稳稳接住一下。
+
+  - id: film-20-the-eternal-memory-other-documentary
+    category: film
+    title: 《永恒的记忆》：面对脆弱与不确定时的共同在场——“我接得住你的不安”
+    source_work: 纪录片《永恒的记忆》(The Eternal Memory, 智利)
+    region: other
+    work_type: documentary
+    conflict_tags: [sick_at_distance, attachment_security, future_uncertainty, positive_mirroring]
+    applicable_skills: [mamai-chat, private-vent-reflection, response-guidance]
+    seed_summary: 在无法立刻解决的困难与漫长等待面前，不需要扮演全能英雄，只要稳稳说一句“别怕，我一直都在这儿”。

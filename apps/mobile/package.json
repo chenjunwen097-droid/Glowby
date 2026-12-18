@@ -1,0 +1,38 @@
+{
+  "name": "timemate-mobile",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
+  "private": true,
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "cross-env TZ=Asia/Shanghai jest"
+  },
+  "dependencies": {
+    "expo": "^58.0.0",
+    "expo-audio": "~58.0.0",
+    "expo-camera": "~58.0.0",
+    "expo-image-picker": "~58.0.0",
+    "expo-linear-gradient": "~58.0.0",
+    "expo-router": "~58.0.0",
+    "expo-secure-store": "~58.0.0",
+    "expo-status-bar": "~58.0.0",
+    "expo-video": "~58.0.0",
+    "react": "19.2.0",
+    "react-native": "0.88.0",
+    "react-native-gesture-handler": "~2.24.0",
+    "react-native-keyboard-controller": "^1.16.0",
+    "react-native-reanimated": "~3.17.0",
+    "react-native-safe-area-context": "~5.2.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.0",
+    "@types/three": "^0.187.0",
+    "cross-env": "^7.0.3",
+    "jest": "^29.7.0",
+    "jest-expo": "~58.0.0",
+    "typescript": "~5.7.0"
+  }
+}
