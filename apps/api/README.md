@@ -1,6 +1,28 @@
 # TimeMate 后端开发与协作操作手册
 
-欢迎加入 **TimeMate**！本手册面向负责 **后端、实时通信、AI 安全护栏与容器化部署（`apps/api/` & `infra/`）** 的同学。前端与 3D 体验由搭档在 `apps/mobile/` 独立推进，双方通过 `main` 分支与 API/WS 契约高效并行。
+欢迎加入 **TimeMate**！本手册面向负责 **后端、实时通信、AI 安全护栏与容器化部署（`apps/api/` & `infra/`）** 的同学。前端与 3D 体验由搭档（`@chenjunwen097-droid`）在 `apps/mobile/` 独立推进，双方通过 `main` 分支与 API/WS 契约高效并行。
+
+---
+
+## 零、仓库地址与拉取起步
+
+- **GitHub 仓库**：`https://github.com/chenjunwen097-droid/TimeMate`（私有仓库）
+- **前置动作**：请先请 `@chenjunwen097-droid` 在 GitHub 仓库 `Settings -> Collaborators -> Add people` 中将你的 GitHub 账号添加为协作者，并接受邮件/站内邀请。
+
+```powershell
+# 1. 克隆仓库到本地
+git clone https://github.com/chenjunwen097-droid/TimeMate.git
+cd TimeMate
+
+# 2. 确认你的 Git 提交身份
+git config user.name "你的名字"
+git config user.email "你的邮箱"
+
+# 3. 从 main 拉出首个后端开发分支（不要直接在 main 上写代码）
+git checkout -b feat/be-schema-auth
+```
+
+> 💡 首次进仓后，可顺手在 `.github/CODEOWNERS` 中把 `@backend-dev` 替换成你自己的 GitHub 用户名并随首个 PR 提交。
 
 ---
 
