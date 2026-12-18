@@ -6,8 +6,8 @@
 
 ## 零、仓库地址与拉取起步
 
-- **GitHub 仓库**：`https://github.com/chenjunwen097-droid/TimeMate`（私有仓库）
-- **前置动作**：请先请 `@chenjunwen097-droid` 在 GitHub 仓库 `Settings -> Collaborators -> Add people` 中将你的 GitHub 账号添加为协作者，并接受邮件/站内邀请。
+- **GitHub 仓库**：`https://github.com/chenjunwen097-droid/TimeMate`（公开仓库）
+- **协作者确认**：`@chenjunwen097-droid` 已向 `@EXUGEM` 发送协作者邀请，请在 GitHub 通知或邮箱接受邀请以获得分支推送权限。
 
 ```powershell
 # 1. 克隆仓库到本地
@@ -22,7 +22,7 @@ git config user.email "你的邮箱"
 git checkout -b feat/be-schema-auth
 ```
 
-> 💡 首次进仓后，可顺手在 `.github/CODEOWNERS` 中把 `@backend-dev` 替换成你自己的 GitHub 用户名并随首个 PR 提交。
+> 💡 `.github/CODEOWNERS` 已绑定 `@chenjunwen097-droid`（前端）与 `@EXUGEM`（后端）的模块所有权。
 
 ---
 
