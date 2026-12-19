@@ -119,10 +119,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         await config.tokenStorage.setTokens(nextTokens);
         return nextTokens;
       } catch (err) {
-        // Backend refresh concurrency: a second refresh inside the grace
-        // window gets 409 while the winner rotates tokens. That is not an
-        // auth failure — keep stored tokens and do not force logout.
-        if (!(err instanceof ApiError && err.status === 409)) {
+        // Only a definitive credential rejection (401) clears tokens and
+        // forces logout. Refresh 409 means a concurrent winner is rotating
+        // tokens; network failures and 5xx say nothing about credential
+        // validity — clearing there would log the user out for going
+        // through a tunnel (BUG-014).
+        if (err instanceof ApiError && err.status === 401) {
           await config.tokenStorage.clearTokens();
           config.onAuthExpired?.();
         }

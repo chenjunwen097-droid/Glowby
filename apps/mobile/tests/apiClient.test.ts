@@ -1,6 +1,7 @@
 import { expect, jest, test } from '@jest/globals';
 import type { AuthTokens } from '../src/contracts/api';
 import {
+  ApiError,
   createApiClient,
   createMemoryTokenStorage,
   type HttpTransport,
@@ -88,7 +89,7 @@ test('concurrent 401 responses share a single-flight refreshTokens call', async 
   expect((await storage.getTokens())?.accessToken).toBe('fresh-acc');
 });
 
-test('failed refresh clears tokens and notifies onAuthExpired once', async () => {
+test('refresh rejected with 401 clears tokens and notifies onAuthExpired once', async () => {
   const storage = createMemoryTokenStorage({
     accessToken: 'expired-acc',
     refreshToken: 'ref-bad',
@@ -100,7 +101,7 @@ test('failed refresh clears tokens and notifies onAuthExpired once', async () =>
     tokenStorage: storage,
     transport: async () => ({ status: 401, data: { detail: 'unauthorized' } }),
     refreshTokens: async () => {
-      throw new Error('refresh revoked');
+      throw new ApiError(401, 'refresh revoked');
     },
     onAuthExpired,
   });
@@ -114,4 +115,55 @@ test('failed refresh clears tokens and notifies onAuthExpired once', async () =>
 
   expect(await storage.getTokens()).toBeNull();
   expect(onAuthExpired).toHaveBeenCalledTimes(1);
+});
+
+test('refresh failing on network error keeps tokens and does not force logout', async () => {
+  const storage = createMemoryTokenStorage({
+    accessToken: 'expired-acc',
+    refreshToken: 'ref-1',
+  });
+  const onAuthExpired = jest.fn();
+
+  const client = createApiClient({
+    baseUrl: 'https://api.example.com',
+    tokenStorage: storage,
+    transport: async () => ({ status: 401, data: { detail: 'unauthorized' } }),
+    refreshTokens: async () => {
+      throw new TypeError('Network request failed');
+    },
+    onAuthExpired,
+  });
+
+  await expect(client.request({ method: 'GET', path: '/api/v1/me' })).rejects.toThrow(
+    'Network request failed',
+  );
+
+  expect(await storage.getTokens()).toEqual({
+    accessToken: 'expired-acc',
+    refreshToken: 'ref-1',
+  });
+  expect(onAuthExpired).not.toHaveBeenCalled();
+});
+
+test('refresh failing with server 503 keeps tokens and does not force logout', async () => {
+  const storage = createMemoryTokenStorage({
+    accessToken: 'expired-acc',
+    refreshToken: 'ref-1',
+  });
+  const onAuthExpired = jest.fn();
+
+  const client = createApiClient({
+    baseUrl: 'https://api.example.com',
+    tokenStorage: storage,
+    transport: async () => ({ status: 401, data: { detail: 'unauthorized' } }),
+    refreshTokens: async () => {
+      throw new ApiError(503, 'service unavailable');
+    },
+    onAuthExpired,
+  });
+
+  await expect(client.request({ method: 'GET', path: '/api/v1/me' })).rejects.toThrow();
+
+  expect(await storage.getTokens()).not.toBeNull();
+  expect(onAuthExpired).not.toHaveBeenCalled();
 });
