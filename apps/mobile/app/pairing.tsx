@@ -216,7 +216,7 @@ export default function PairingScreen() {
 
         {!couple || cooldown?.status === 'released' ? (
           <GlassSurface level="L2" contentStyle={styles.card}>
-            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>邀请 TA 加入 TimeMate</Text>
+            <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>邀请 TA 加入 Glowby</Text>
             <SecondaryButton
               label="生成我的 6 位邀请码"
               onPress={() => void handleGenerateInvite()}
@@ -237,8 +237,8 @@ export default function PairingScreen() {
                   label="分享邀请码"
                   onPress={() =>
                     void Share.share({
-                      title: 'TimeMate 邀请码',
-                      message: `来 TimeMate 和我配对吧，我的 6 位邀请码是 ${myInviteCode}（24 小时内有效，单次使用）`,
+                      title: 'Glowby 邀请码',
+                      message: `来 Glowby 和我配对吧，我的 6 位邀请码是 ${myInviteCode}（24 小时内有效，单次使用）`,
                     }).catch(() => {})
                   }
                 />

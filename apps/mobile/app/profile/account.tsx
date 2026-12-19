@@ -96,7 +96,7 @@ export default function AccountSecurityScreen() {
     try {
       const data = await client.exportAccount();
       await Share.share({
-        title: 'TimeMate 我的数据导出',
+        title: 'Glowby 我的数据导出',
         message: JSON.stringify(data, null, 2),
       });
       setNotice('数据已导出，可通过系统分享保存。');

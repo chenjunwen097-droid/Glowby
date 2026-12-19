@@ -197,7 +197,7 @@ export default function HomeScreen() {
         <View style={styles.headerRow}>
           <View style={styles.brandLeft}>
             <View>
-              <Text style={[styles.brandTitle, { color: tokens.textPrimary }]}>TimeMate</Text>
+              <Text style={[styles.brandTitle, { color: tokens.textPrimary }]}>Glowby</Text>
               <Text style={[styles.brandSub, { color: tokens.textSecondary }]}>
                 在意彼此，也照顾自己
               </Text>

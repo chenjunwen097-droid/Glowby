@@ -198,9 +198,9 @@ describe('AUDIT-06 JS 遮罩三段式', () => {
     expect(src).toContain('SPLASH_LOGO_SIZE = 120');
   });
 
-  test('字标 TimeMate 绝对定位不占位（Logo 起始与原生同为正中心）', () => {
+  test('字标 Glowby 绝对定位不占位（Logo 起始与原生同为正中心）', () => {
     const src = source();
-    expect(src).toContain('TimeMate');
+    expect(src).toContain('Glowby');
     const wordmarkBlock = src.match(/wordmarkWrap:\s*\{[^}]*\}/)?.[0] ?? '';
     expect(wordmarkBlock).toContain("position: 'absolute'");
   });
