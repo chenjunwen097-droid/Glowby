@@ -3,7 +3,10 @@ import {
   COMPOSER_PARAMS,
   classifyVoiceGesture,
   finalizeVoiceGesture,
+  formatRecordingSeconds,
+  insertAtSelection,
   micPermissionNotice,
+  normalizeMeteringLevel,
   panelHeightFor,
   parsePersistedKeyboardHeight,
   shouldAutoStopRecording,
@@ -11,6 +14,9 @@ import {
   shouldDispatchKeyboardShow,
   shouldPersistKeyboardHeight,
   slotHeightFor,
+  voicePreparationReleaseNotice,
+  voiceZonePresentation,
+  waveformBarHeights,
 } from '../src/composer/composerSeam';
 import type { ComposerState } from '../src/state/composer';
 
@@ -177,5 +183,109 @@ describe('recording cap and microphone permission', () => {
     expect(micPermissionNotice({ granted: true, canAskAgain: true })).toBeNull();
     expect(micPermissionNotice({ granted: false, canAskAgain: true })).toContain('麦克风');
     expect(micPermissionNotice({ granted: false, canAskAgain: false })).toContain('设置');
+  });
+});
+
+describe('panel animation timing (#66)', () => {
+  test('panel expands over 250ms and content fades in over 180ms', () => {
+    expect(COMPOSER_PARAMS.panelExpandMs).toBe(250);
+    expect(COMPOSER_PARAMS.panelContentFadeMs).toBe(180);
+  });
+});
+
+describe('insertAtSelection (emoji at cursor, #66)', () => {
+  test('inserts at a collapsed cursor in the middle, cursor lands after the emoji', () => {
+    const result = insertAtSelection('你好世界', '😊', { start: 2, end: 2 });
+    expect(result.text).toBe('你好😊世界');
+    expect(result.selection).toEqual({ start: 4, end: 4 });
+  });
+
+  test('replaces a selected range', () => {
+    const result = insertAtSelection('你好世界', '❤️', { start: 1, end: 3 });
+    expect(result.text).toBe('你❤️界');
+    expect(result.selection.start).toBe(1 + '❤️'.length);
+    expect(result.selection.end).toBe(result.selection.start);
+  });
+
+  test('unknown selection appends at the end', () => {
+    expect(insertAtSelection('你好', '😊', null).text).toBe('你好😊');
+    expect(insertAtSelection('', '😊', null)).toEqual({
+      text: '😊',
+      selection: { start: 2, end: 2 },
+    });
+  });
+
+  test('out-of-range or reversed selections are clamped, never corrupt text', () => {
+    expect(insertAtSelection('你好', '😊', { start: 99, end: 99 }).text).toBe('你好😊');
+    // Reversed range normalizes to 1..3 and replaces it.
+    expect(insertAtSelection('你好世界', '😊', { start: 3, end: 1 }).text).toBe('你😊界');
+    expect(insertAtSelection('你好', '😊', { start: Number.NaN, end: Number.NaN }).text).toBe('你好😊');
+  });
+});
+
+describe('recording overlay metering / waveform / timer (#66)', () => {
+  test('metering dB normalizes to a 0.08..1 level like the old overlay', () => {
+    expect(normalizeMeteringLevel(0)).toBe(1);
+    expect(normalizeMeteringLevel(-30)).toBe(0.5);
+    expect(normalizeMeteringLevel(-60)).toBe(0.08);
+    expect(normalizeMeteringLevel(-160)).toBe(0.08);
+    expect(normalizeMeteringLevel(undefined)).toBe(0.08);
+    expect(normalizeMeteringLevel(Number.NaN)).toBe(0.08);
+  });
+
+  test('waveform has 12 bars that grow with the level', () => {
+    const quiet = waveformBarHeights(0.08);
+    const loud = waveformBarHeights(1);
+    expect(quiet).toHaveLength(12);
+    expect(loud).toHaveLength(12);
+    for (let i = 0; i < 12; i += 1) {
+      expect(loud[i]).toBeGreaterThan(quiet[i]);
+      expect(quiet[i]).toBeGreaterThanOrEqual(8);
+      expect(loud[i]).toBeLessThanOrEqual(36);
+    }
+    expect(Math.max(...loud)).toBe(36);
+  });
+
+  test('elapsed time renders as whole seconds', () => {
+    expect(formatRecordingSeconds(0)).toBe('0″');
+    expect(formatRecordingSeconds(1400)).toBe('1″');
+    expect(formatRecordingSeconds(59_600)).toBe('60″');
+    expect(formatRecordingSeconds(Number.NaN)).toBe('0″');
+  });
+});
+
+describe('voice zone presentation (#66)', () => {
+  test('hold bar label follows zone and preparation phase', () => {
+    expect(voiceZonePresentation('send_voice', 'full', 'preparing').holdLabel).toBe('准备录音…');
+    expect(voiceZonePresentation('cancel', 'full', 'recording').holdLabel).toBe('松开 取消');
+    expect(voiceZonePresentation('transcribe', 'full', 'recording').holdLabel).toBe('松开 转文字');
+    expect(voiceZonePresentation('send_voice', 'full', 'recording').holdLabel).toBe('松开 结束');
+    expect(voiceZonePresentation('transcribe', 'agent', 'recording').holdLabel).toBe('松开 转文字');
+    expect(voiceZonePresentation('cancel', 'agent', 'recording').holdLabel).toBe('松开 取消');
+    expect(voiceZonePresentation(null, 'full', 'idle').holdLabel).toBe('按住说话');
+  });
+
+  test('overlay hint follows zone; preparing asks to keep holding', () => {
+    expect(voiceZonePresentation('send_voice', 'full', 'preparing').overlayHint).toBe('继续按住录音');
+    expect(voiceZonePresentation('cancel', 'full', 'recording').overlayHint).toBe('松开取消');
+    expect(voiceZonePresentation('transcribe', 'full', 'recording').overlayHint).toBe('松开转文字');
+    expect(voiceZonePresentation('send_voice', 'full', 'recording').overlayHint).toBe('松手发送原声');
+    expect(voiceZonePresentation('transcribe', 'agent', 'recording').overlayHint).toBe('松手转文字');
+  });
+
+  test('gradient and accent differ per zone: warm send / red cancel / blue transcribe', () => {
+    const send = voiceZonePresentation('send_voice', 'full', 'recording');
+    const cancel = voiceZonePresentation('cancel', 'full', 'recording');
+    const transcribe = voiceZonePresentation('transcribe', 'full', 'recording');
+    expect(send.gradientColors).toHaveLength(3);
+    expect(new Set([send.accentColor, cancel.accentColor, transcribe.accentColor]).size).toBe(3);
+    expect(cancel.gradientColors[2]).toContain('163,66,85');
+    expect(transcribe.gradientColors[2]).toContain('72,96,128');
+    expect(send.gradientColors[2]).toContain('148,96,46');
+  });
+
+  test('releasing during preparation gives a too-short notice, interruption stays silent', () => {
+    expect(voicePreparationReleaseNotice(true)).toContain('太短');
+    expect(voicePreparationReleaseNotice(false)).toBeNull();
   });
 });
