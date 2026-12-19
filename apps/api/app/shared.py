@@ -100,6 +100,13 @@ def shared(path,u,c,d,key,emit,params):
         else:
             check(u==m['sender_id'],403)
             if action=='recall':
+                if m['message_type']=='capsule':
+                    # delivered capsule: never recallable (spec §7); undelivered
+                    # scheduled capsule: sender may cancel any time pre-delivery (§10)
+                    check(not m['delivered_at'],409)
+                    run("update messages set recalled_at=?,content='' where id=?",t,mid)
+                    # never delivered: partner must not learn it existed
+                    return visible(one('select * from messages where id=?',mid))
                 check(t-m['created_at']<=120,409)
                 run("update messages set recalled_at=?,content='' where id=?",t,mid)
             elif action=='edit':
