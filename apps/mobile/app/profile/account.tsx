@@ -8,13 +8,38 @@ import {
 } from '../../src/auth/authClient';
 import { isValidPassword } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
+import { evaluateRouteAccess } from '../../src/auth/permissions';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
 export default function AccountSecurityScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, tier, requestAccess, signOut } = useAuth();
+
+  // Route guard (#64): guest deep-link must not reach account security.
+  const guard = evaluateRouteAccess(tier, '/profile/account');
+  if (guard && guard.outcome !== 'allow' && guard.outcome !== 'sandbox') {
+    return (
+      <Screen safeAreaBottom>
+        <View style={styles.container}>
+          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
+            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
+          </Pressable>
+          <Text style={[styles.heading, { color: tokens.textPrimary }]}>账号与安全</Text>
+          <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>{guard.message}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="去登录"
+            onPress={() => requestAccess('profile_edit', '/profile/account')}
+            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
+          >
+            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -104,7 +129,7 @@ export default function AccountSecurityScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
           <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
         </Pressable>
 
@@ -218,6 +243,8 @@ export default function AccountSecurityScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="退出登录"
           onPress={async () => {
             await signOut();
             router.replace('/(tabs)/profile' as never);
@@ -335,4 +362,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  gateSub: { fontSize: 14, lineHeight: 21 },
+  gateBtn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  gateBtnText: { fontSize: 15, fontWeight: '700' },
 });

@@ -278,8 +278,8 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       setMyConsentAt(new Date().toISOString());
       setGuardNotice(
         partnerConsentAt
-          ? '沟通守护已生效，仅针对开启后的授权对话轻度感知。'
-          : '已开启你的守护授权，等待伴侣同步开启后生效。',
+          ? '本机演示：守护开关只保存在这台设备，不会同步给对方，也不会真正生效。'
+          : '本机演示：已在本机打开守护开关，不会同步给对方，也不会真正生效。',
       );
     }
   }, [isPaired, tier, myConsentAt, partnerConsentAt]);

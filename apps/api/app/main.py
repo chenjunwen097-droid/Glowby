@@ -66,7 +66,7 @@ def dispatch(req,path,d,pending,callbacks):
     if path=='media/presign' and d and d.get('download_avatar') is True:
         return media.avatar_download(u,m,d)
     if path=='media/presign' and d and d.get('avatar') is True:
-        check(d.get('kind')=='image' and 'message_id' not in d and 'wall_slot_index' not in d)
+        check(d.get('kind')=='image' and 'message_id' not in d and 'wall_slot_index' not in d and 'status_card_id' not in d)
         return media.presign('avatar-'+u,u,d)
     if path.startswith('couples/') and d is not None:
         result=pair(path[8:],u,d)
@@ -81,10 +81,10 @@ def dispatch(req,path,d,pending,callbacks):
         if relay: check(m and not m['unlinked_at'],403)
         return assistant(u,d,key or d.get('client_request_id'),relay,req.headers)
     c=check(m,403)['id']
-    if path=='media/presign' and d is not None and ('message_id' in d or 'wall_slot_index' in d): return media.presign(c,u,d)
+    if path=='media/presign' and d is not None and ('message_id' in d or 'wall_slot_index' in d or 'status_card_id' in d): return media.presign(c,u,d)
     if d is None:
         check(
-            path in ('messages','room','common-memories','status-cards','review','reviews','bilateral/invitations')
+            path in ('messages','capsules/pending','room','common-memories','status-cards','review','reviews','bilateral/invitations')
             or (path.startswith('reviews/') and path.count('/')==1),
             405,
         )
@@ -101,6 +101,10 @@ def upload_key(path,d):
     if path=="me": return d.get("avatar_key")
     if path=='messages' and d.get('message_type') in ('image','voice','video','file'):
         return d['content']
+    if path=='messages' and d.get('message_type')=='capsule':
+        return d.get('audio_object_key')
+    if path=='status-cards' and d.get('remove') is not True:
+        return d.get('photo_object_key')
     if path=='room/prints' and d.get('remove') is not True:
         return d['photo_object_key']
     return None
@@ -176,7 +180,7 @@ def poll(ws,c,room,seq):
                     if ev['seq']<=seq: continue
                     if ev['type'] in ('message.new','message.updated'):
                         m=one('select * from messages where id=?',ev['data']['id'])
-                        if m: batch.append(dict(ev,data=visible(m)))
+                        if m: batch.append(dict(ev,data=visible(m,u)))
                     else: batch.append(ev)
             return u,batch
         finally: db.rollback()
@@ -214,7 +218,9 @@ async def live(ws):
 def broadcast_presence(c):
     members=rows('select user_id from couple_members join users on users.id=user_id where couple_id=? and room_copresence_enabled=1',c)
     db.rollback()
-    emit(c,'room.copresence',dict(together=len(members)==2 and all(presence[c,x['user_id']] for x in members)))
+    together=len(members)==2 and all(presence[c,x['user_id']] for x in members)
+    # Frontend reads partnerInRoom; together kept for compatibility (#62).
+    emit(c,'room.copresence',dict(together=together,partner_in_room=together))
 
 def tick():
     with session(True):

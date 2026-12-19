@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DarkroomPrintSheet,
+  LocalDemoBanner,
   PolaroidDetailSheet,
   RoomAtmosphereSheet,
 } from '../src/components';
@@ -178,7 +179,7 @@ export default function ImmersiveRoomScreen() {
       ? '本地漫游预览'
       : snapshot.partnerInRoom
         ? 'TA 也在这里'
-        : '独自在房间';
+        : '同在状态待同步';
 
   return (
     <View style={styles.root}>
@@ -264,6 +265,11 @@ export default function ImmersiveRoomScreen() {
           <Text style={styles.amberPillText}>暗房冲印</Text>
         </Pressable>
       </View>
+
+      <LocalDemoBanner
+        subject="沉浸房间"
+        style={[styles.demoBanner, { top: Math.max(insets.top, 12) + 88 }]}
+      />
 
       {toast ? (
         <View style={[styles.toast, { bottom: Math.max(insets.bottom, 12) + 64 }]}>
@@ -400,6 +406,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  demoBanner: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
   },
   glassPill: {
     borderRadius: 999,

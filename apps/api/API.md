@@ -14,15 +14,17 @@
 | POST me/password | current_password、new_password（8–256 字符） | 新 access_token/refresh_token/user_id。当前密码错误 403；成功后旧会话全部失效 |
 | POST couples/invite | 空对象 | code 六位字符串、expires_at（Unix 整秒，24 小时） |
 | POST couples/invite/active | 空对象 | active 布尔、expires_at（无有效邀请码时为 null）。邀请码本身只存摘要、不可回查明文，客户端本地保存生成时的 code |
-| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1） |
+| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1），另含 partner（id、nickname、avatar_key、monitoring_consent_at；无伴侣时 null，头像 URL 需 media/presign download_avatar） |
 
 ## 消息与媒体
 
 - GET messages 或 common-memories 返回数组。limit 为 1–100，默认 100。下一页传 before 为上一页末项 id，按 delivered_at 和 id 倒序，直到返回空数组。每项有 id、couple_id、sender_id、message_type、created_at、delivered_at、scheduled_deliver_at、recalled_at、read_by（用户 ID 数组）、favorite 和 archived（本人的布尔值）。未撤回且已解封的消息还含 content、metadata_json（JSON 字符串）、reply_to_id、edited_at、capsule_opened_at 等。旧字段 favorite_at 和 capsule_archived_at 不再用于个人标记。
 - POST messages 必须带 Idempotency-Key。传 content、可选 message_type、reply_to_id。图片和音频使用下述 object_key。调解需 source 为 mediation 且 confirmed 为 true。安全命中返回 type 为 support，仅本人收到支持卡。
+- 胶囊（message_type=capsule）另可传 emotion（12 心情枚举：joy/excited/missing/calm/expecting/cozy/tired/sad/heartbroken/anxious/angry/confused）、audio_object_key（kind=capsule 上传的 m4a）、audio_duration_sec（1–60）、transcript。纯语音胶囊 content 可为空（须有 audio_object_key）；正文与原声皆无返回 400。未拆封时收件人只见 capsule_emotion 与 has_voice，正文/转写/原声键剥离；发送方在 GET messages 与 GET capsules/pending（本人未投递定时胶囊全文列表）可见全文。拆封后 capsule_emotion、capsule_audio_object_key、capsule_audio_duration_sec、capsule_transcript 可读。
+- 状态卡 POST status-cards 传 note（≤120），可选 emotion（同上枚举）、photo_object_key（kind=image 上传键）；GET 返回含 emotion、photo_object_key，relationship.state_card 事件同带两字段。照片下载传 status_card_id 给 media/presign。
 - POST messages/{id}/read 返回 id、user_id。favorite 或 archive 传 enabled 布尔值，archive 只用于已拆胶囊。feedback 传 feedback 为 helpful 或 unhelpful。后三者返回 id、updated。
-- POST media/presign 上传参数 kind、filename、size（字节正整数）。image 支持 jpg/jpeg/png/webp，voice 用 m4a，video 用 mp4，file 用 pdf/txt/docx。音视频另传 duration 秒。头像传 avatar=true 和 kind=image。返回 object_key、url。5 分钟内按声明长度 PUT 到原始 URL，15 分钟内用返回的 object_key 发消息、上墙或更新头像。客户端不要自行拼接存储路径。首次使用时服务端检查上传记录、归属、HEAD 大小、文件头和 ETag，复制至正式键。
-- 下载仍 POST media/presign，三选一传 message_id、wall_slot_index，或 download_avatar=true 加可选 user_id。返回 url，2 分钟有效。撤回后禁止新签名，已签 URL 到期前仍可能有效。
+- POST media/presign 上传参数 kind、filename、size（字节正整数）。image 支持 jpg/jpeg/png/webp，voice 与 capsule（胶囊原声）用 m4a，video 用 mp4，file 用 pdf/txt/docx。音视频与 capsule 另传 duration 秒（≤60）。头像传 avatar=true 和 kind=image。返回 object_key、url。5 分钟内按声明长度 PUT 到原始 URL，15 分钟内用返回的 object_key 发消息、上墙或更新头像。客户端不要自行拼接存储路径。首次使用时服务端检查上传记录、归属、HEAD 大小、文件头和 ETag，复制至正式键。
+- 下载仍 POST media/presign，四选一传 message_id（胶囊原声：发送方随时、收件人须已投递且已拆封）、wall_slot_index、status_card_id，或 download_avatar=true 加可选 user_id。返回 url，2 分钟有效。撤回后禁止新签名，已签 URL 到期前仍可能有效。
 - POST bilateral/invite 返回 invitation_id、user_id，邀请 24 小时内有效，每人每小时最多 30 次。由另一人 POST bilateral/accept 传 invitation_id。GET bilateral/invitations 返回近 30 项，含 id、couple_id、sender_id、created_at、accepted_at。
 
 ## WebSocket
@@ -42,3 +44,11 @@ ws.onmessage = ({data}) => {
 ```
 
 room/live 使用独立序号。事件格式为 type、seq、data，resync 只有 type、seq。空环遇旧序号返回 seq=0。每次重连建议同时刷新快照，避免服务重启后新旧序号碰巧相同。浏览器不可将令牌写入 URL。
+
+## 房间事件 payload
+
+- room.copresence：partner_in_room 与 together（同值布尔，双方开启同在提示且都在房时为 true）。
+- room.atmosphere_updated：房间状态行（couple_id、atmosphere、lamp_lit_by_user_id、lamp_lit_at）。
+- room.lamp_resonance：房间状态行另加 by_user_id、at（Unix 整秒，与 lamp_lit_at 同值）。
+- room.print_added：wall_slot_index、photo_object_key，另加 print（id、slot_index、source_type、source_id、photo_object_key、photo_url=null 需按 wall_slot_index 预签名、thumbnail_width=512、thumbnail_height=384、note、author_id、created_at）。POST room/prints 可传 note（≤120）与 source_type（upload/status_card/memory，默认 upload）。
+- room.print_removed：slot_index 与 wall_slot_index（同值）。

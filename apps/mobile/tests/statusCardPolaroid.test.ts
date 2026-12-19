@@ -31,11 +31,12 @@ describe('Status card Polaroid editor, preview & archive animation', () => {
     const src = readFileSync(join(__dirname, '..', 'app/emotion/card-preview.tsx'), 'utf8');
     expect(src).toContain('预览状态');
     expect(src).toContain('shouldShowGuestDisclaimer(tier)');
-    expect(src).toContain('本地预览，不会同步给 TA；配对后才能发布给对方');
+    // AUDIT-01 (#60): local-only until wiring; banner + honest save copy.
+    expect(src).toContain('LocalDemoBanner');
+    expect(src).not.toContain('发布状态卡片');
     expect(src).toContain('返回修改');
-    expect(src).toContain('保存到本地预览');
-    expect(src).toContain('发布状态卡片');
-    expect(src).toContain('本地预览只存在这台设备上，重启后消失');
+    expect(src).toContain('保存到本机演示');
+    expect(src).toContain('访客本机演示只存在这台设备上，重启后消失');
     // Freeze draft during archive tuck animation so redirect guard does not abort mid-flight.
     expect(src).toContain('archivedDraft');
     expect(src).toContain('Animated.sequence');

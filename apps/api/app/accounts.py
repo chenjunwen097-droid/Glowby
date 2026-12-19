@@ -120,7 +120,16 @@ def auth(action,data,ip,after_commit):
     return issue(user)
 
 def membership(u):
-    return one('select * from couples join couple_members on id=couple_id where user_id=?',u)
+    return one('''select couples.id,couples.unlinked_at,couples.purge_after_at,
+        couple_members.couple_id,couple_members.user_id,
+        couple_members.monitoring_consent_at,couple_members.undo,
+        partner.user_id as partner_id,partner.monitoring_consent_at as partner_monitoring_consent_at,
+        partner_user.nickname as partner_nickname,partner_user.avatar_key as partner_avatar_key
+        from couples join couple_members on couples.id=couple_members.couple_id
+        left join couple_members partner
+          on partner.couple_id=couples.id and partner.user_id<>couple_members.user_id
+        left join users partner_user on partner_user.id=partner.user_id
+        where couple_members.user_id=?''',u)
 
 def pair(action,u,d):
     m=membership(u)

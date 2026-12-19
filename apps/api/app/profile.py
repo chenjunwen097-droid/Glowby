@@ -38,7 +38,7 @@ def export(u,params=None):
                 messages=[visible(m) for m in rows("select * from messages where sender_id=? order by created_at,id limit ? offset ?",u,size,offset)],
                 private_chat=rows("select role,content,created_at,metadata_json from assistant_messages where user_id=? order by created_at,id limit ? offset ?",u,size,offset),
                 preferences=rows("select category,summary,expires_at from user_private_memories where user_id=?",u),
-                status=rows("select id,note,created_at,expires_at,superseded_at,removed_at from status_cards where user_id=? order by created_at,id",u),
+                status=rows("select id,note,emotion,photo_object_key,created_at,expires_at,superseded_at,removed_at from status_cards where user_id=? order by created_at,id",u),
                 media=rows("select object_key from uploads where owner_id=? and verified=1 order by object_key limit ? offset ?",u,size,offset))
 
 
