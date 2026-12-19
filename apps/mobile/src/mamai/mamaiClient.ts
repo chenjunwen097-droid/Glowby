@@ -1,4 +1,6 @@
 import type { MaMaiSseEvent } from '../contracts/api';
+import type { ApiClient } from '../transport/apiClient';
+import { unixSecondsToIso } from '../transport/contract';
 import { parseSseChunk } from '../transport/sseClient';
 import { parseStructuredBlocks, type MaMaiStructuredBlock } from './structuredBlocks';
 
@@ -256,4 +258,94 @@ export function createFetchMaMaiTransports(config: FetchMaMaiTransportsConfig): 
   };
 
   return { streamTransport, replayTransport };
+}
+
+export interface MaMaiHistoryEntry {
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  safetyCard: boolean;
+}
+
+export interface MaMaiRelayResult {
+  text: string;
+  clientRequestId: string;
+  safetyCard: boolean;
+}
+
+export interface MaMaiHistoryAndRelayClient {
+  listHistory: () => Promise<MaMaiHistoryEntry[]>;
+  polishRelay: (input: {
+    content: string;
+    clientRequestId?: string;
+  }) => Promise<MaMaiRelayResult>;
+}
+
+/**
+ * Authenticated history & bilateral-relay client routed through `ApiClient`
+ * so 401 single-flight token refresh applies automatically (`#70` / AUDIT-11).
+ */
+export function createMaMaiHistoryAndRelayClient(
+  apiClient: ApiClient,
+): MaMaiHistoryAndRelayClient {
+  return {
+    listHistory: async () => {
+      const rows = await apiClient.request<Array<Record<string, unknown>>>({
+        method: 'GET',
+        path: '/api/v1/mamai/messages',
+      });
+      if (!Array.isArray(rows)) {
+        return [];
+      }
+      const mapped: MaMaiHistoryEntry[] = [];
+      for (const row of rows) {
+        const role = row.role === 'user' ? 'user' : row.role === 'assistant' ? 'assistant' : null;
+        if (!role) continue;
+        let safetyCard = false;
+        if (typeof row.metadata_json === 'string' && row.metadata_json.length > 0) {
+          try {
+            const meta = JSON.parse(row.metadata_json) as Record<string, unknown>;
+            safetyCard = meta.type === 'support' || meta.safety_card === true;
+          } catch {
+            safetyCard = false;
+          }
+        }
+        const createdAt =
+          typeof row.created_at === 'number'
+            ? (unixSecondsToIso(row.created_at) ?? new Date().toISOString())
+            : typeof row.created_at === 'string'
+              ? row.created_at
+              : new Date().toISOString();
+        mapped.push({
+          role,
+          content: typeof row.content === 'string' ? row.content : '',
+          createdAt,
+          safetyCard,
+        });
+      }
+      // Backend returns newest-first; sort ascending for chat timeline.
+      return mapped.sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+    },
+    polishRelay: async (input) => {
+      const clientRequestId = input.clientRequestId ?? defaultGenerateClientRequestId();
+      const data = await apiClient.request<Record<string, unknown>>({
+        method: 'POST',
+        path: '/api/v1/mamai/bilateral-relay',
+        body: { content: input.content, client_request_id: clientRequestId },
+        idempotent: true,
+        idempotencyKey: clientRequestId,
+      });
+      return {
+        text:
+          typeof data?.content === 'string'
+            ? data.content
+            : typeof data?.text === 'string'
+              ? data.text
+              : '',
+        clientRequestId:
+          typeof data?.client_request_id === 'string' ? data.client_request_id : clientRequestId,
+        safetyCard: data?.type === 'support' || data?.safety_card === true,
+      };
+    },
+  };
 }
