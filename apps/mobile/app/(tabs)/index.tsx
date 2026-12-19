@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { DevicePanel, DollGlowDot, GlassSurface, Screen } from '../../src/components';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
@@ -324,6 +324,9 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Conflict-voice device entry (simple; UI polish deferred) */}
+        <DevicePanel />
 
         {inlineHint ? (
           <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>

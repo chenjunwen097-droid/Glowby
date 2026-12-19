@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+config.h
+
+# Host test binaries
+*.exe

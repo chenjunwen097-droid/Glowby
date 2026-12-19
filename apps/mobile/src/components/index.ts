@@ -4,6 +4,7 @@ export { DollGlowDot, type DollGlowDotProps } from './DollGlowDot';
 export { FloatingTabBar, type FloatingTabBarProps } from './FloatingTabBar';
 export { LaunchSplashOverlay, type LaunchSplashOverlayProps } from './LaunchSplashOverlay';
 export { CapsuleAudioPlayer, type CapsuleAudioPlayerProps } from './CapsuleAudioPlayer';
+export { DevicePanel } from './DevicePanel';
 export { CapsuleSealSheet, type CapsuleSealSheetProps } from './CapsuleSealSheet';
 export { CapsuleUnsealSheet, type CapsuleUnsealSheetProps } from './CapsuleUnsealSheet';
 export {

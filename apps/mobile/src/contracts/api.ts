@@ -112,7 +112,11 @@ export type RealtimeEventType =
   | 'room.print_removed'
   | 'review.share_invited'
   | 'review.share_accepted'
-  | 'review.visibility_changed';
+  | 'review.visibility_changed'
+  // Owner-only channel (`/api/v1/users/live/{user_id}`): device events never
+  // reach the partner's couple channel.
+  | 'device.state'
+  | 'device.tentative_alert';
 
 export interface RealtimeEventEnvelope<T = unknown> {
   seq: number;
@@ -135,4 +139,27 @@ export interface DollLightSnapshot {
   brightnessPercent: number;
   rev: number;
   updatedAt: string;
+}
+
+/** Bound conflict-voice node for the signed-in user (`GET /api/v1/doll/device`). */
+export interface DollBindingDto {
+  coupleId: string;
+  userId: string;
+  deviceId: string;
+  deviceLabel: string | null;
+  slot: 'A' | 'B';
+  online: boolean | number;
+  breathing: boolean | number;
+  dnd: boolean | number;
+  lastSeenAt: number | null;
+  boundAt: number | null;
+}
+
+export interface DollDeviceResponse {
+  binding: DollBindingDto | null;
+}
+
+export interface DollCommandResponse {
+  active: boolean;
+  published: string[];
 }

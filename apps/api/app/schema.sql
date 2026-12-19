@@ -25,7 +25,11 @@ CREATE TABLE conflict_analyses(id text primary key,couple_id text references cou
 CREATE TABLE mamai_traces(id text primary key,user_id text,metrics text,expires_at bigint);
 CREATE TABLE mamai_trace_spans(trace_id text references mamai_traces on delete cascade,metrics text);
 CREATE TABLE doll_light_states(couple_id text references couples on delete cascade,user_id text primary key,state text,dnd_enabled int,brightness_percent int,rev int,heartbeat_at bigint);
-CREATE TABLE doll_bindings(couple_id text references couples on delete cascade,user_id text,device_id text);
+CREATE TABLE doll_bindings(couple_id text references couples on delete cascade,user_id text,device_id text,device_label text,slot text,online int default 0,breathing int default 0,dnd int default 0,last_seen_at bigint,bound_at bigint);
+CREATE UNIQUE INDEX doll_bindings_user ON doll_bindings(user_id);
+CREATE UNIQUE INDEX doll_bindings_slot ON doll_bindings(couple_id,slot);
+CREATE TABLE device_tentative_alerts(id text primary key,couple_id text references couples on delete cascade,user_id text not null,device_id text,slot text,event_id text unique,occurred_at bigint,duration_ms integer,confidence real,created_at bigint,dismissed_at bigint);
+CREATE INDEX device_alerts_owner ON device_tentative_alerts(user_id,created_at);
 CREATE TABLE doll_miss_events(id text primary key,couple_id text references couples on delete cascade,status text);
 CREATE TABLE couple_room_states(couple_id text primary key references couples on delete cascade,atmosphere text,lamp_lit_by_user_id text,lamp_lit_at bigint);
 CREATE TABLE room_darkroom_prints(couple_id text references couples on delete cascade,source_type text,photo_object_key text,negative_object_key text,wall_slot_index int check(wall_slot_index between 1 and 30),primary key(couple_id,wall_slot_index));

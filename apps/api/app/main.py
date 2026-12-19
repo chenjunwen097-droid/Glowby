@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
 
-from . import media, profile
+from . import doll_bridge, doll_guest, media, profile
 from .accounts import (
     HTTPException,
     auth,
@@ -21,6 +21,7 @@ from .accounts import (
     now,
     os,
     pair,
+    uid,
 )
 from .db import db, one, rows, run, session, url
 from .guard import assistant
@@ -30,12 +31,82 @@ from .validation import validate_request
 
 lock=threading.RLock()
 events=defaultdict(lambda:deque(maxlen=128))
+user_events=defaultdict(lambda:deque(maxlen=128))
+# Unauthenticated bench-debug channel (DOLL_GUEST_DEBUG only). Mirrors the
+# owner's device events so a guest can watch conflict detection / breathing
+# echoes without having an account.
+guest_events=deque(maxlen=128)
 presence=Counter()
 prefix='/api/v1/'
 
 def emit(c,name,data):
     ring=events[c,name.startswith('room.')]
     ring.append(dict(seq=ring[-1]['seq']+1 if ring else 1,type=name,data=data))
+
+def emit_user(user_id,name,data):
+    # Owner-only channel (e.g. device.tentative_alert / device.state). Never
+    # written to the couple channel: the partner must not receive it.
+    ring=user_events[user_id]
+    ring.append(dict(seq=ring[-1]['seq']+1 if ring else 1,type=name,data=data))
+
+def emit_guest(name,data):
+    if not doll_guest.guest_debug_enabled():
+        return
+    guest_events.append(dict(
+        seq=guest_events[-1]['seq']+1 if guest_events else 1,
+        type=name,data=data))
+
+def handle_device_event(pair_id,slot,event):
+    with session(True):
+        try:
+            binding=one('select * from doll_bindings where couple_id=? and slot=?',pair_id,slot)
+            if not binding:
+                logging.warning('[doll-mqtt] event for unbound device %s/%s',pair_id,slot)
+                return
+            if one('select 1 from device_tentative_alerts where event_id=?',event['eventId']):
+                return
+            alert_id=uid()
+            t=now()
+            run('''insert into device_tentative_alerts(id,couple_id,user_id,device_id,slot,event_id,occurred_at,duration_ms,confidence,created_at)
+                values(?,?,?,?,?,?,?,?,?,?)''',alert_id,pair_id,binding['user_id'],binding['device_id'],slot,event['eventId'],event['timestamp'],event['durationMs'],float(event['confidence']),t)
+            db.commit()
+            with lock:
+                alert_data=dict(
+                    id=alert_id,event_id=event['eventId'],slot=slot,
+                    duration_ms=event['durationMs'],confidence=float(event['confidence']),
+                    occurred_at=event['timestamp'],created_at=t)
+                emit_user(binding['user_id'],'device.tentative_alert',alert_data)
+                emit_guest('device.tentative_alert',alert_data)
+        except Exception:
+            db.rollback()
+            logging.exception('[doll-mqtt] failed to persist device event')
+
+def handle_device_state(pair_id,slot,state):
+    with session(True):
+        try:
+            binding=one('select * from doll_bindings where couple_id=? and slot=?',pair_id,slot)
+            if not binding:
+                return
+            online=1 if state['status']=='online' else 0
+            breathing=int(bool(state['breathing']))
+            t=now()
+            run('update doll_bindings set online=?,breathing=?,last_seen_at=? where couple_id=? and slot=?',online,breathing,t,pair_id,slot)
+            db.commit()
+            with lock:
+                state_data=dict(
+                    slot=slot,status=state['status'],breathing=bool(breathing),updated_at=t)
+                emit_user(binding['user_id'],'device.state',state_data)
+                emit_guest('device.state',state_data)
+        except Exception:
+            db.rollback()
+            logging.exception('[doll-mqtt] failed to persist device state')
+
+bridge=doll_bridge.build_bridge(
+    doll_bridge.bridge_settings_from_env(),
+    on_event=handle_device_event,
+    on_state=handle_device_state,
+)
+doll_bridge.set_default_bridge(bridge)
 
 def health():
     # spec §401 契约：database/object_storage 返回 ready/unavailable；
@@ -56,6 +127,8 @@ def health():
 def dispatch(req,path,d,pending,callbacks):
     if path.startswith('auth/') and d is not None:
         return auth(path[5:],d,req.client.host,callbacks)
+    if path.startswith('doll/guest/'):
+        return doll_guest.guest_doll(path[len('doll/guest/'):],d)
     u=identity(req.headers)
     m=membership(u)
     if path=='me':
@@ -83,7 +156,7 @@ def dispatch(req,path,d,pending,callbacks):
     if path=='media/presign' and d is not None and ('message_id' in d or 'wall_slot_index' in d): return media.presign(c,u,d)
     if d is None:
         check(
-            path in ('messages','room','common-memories','status-cards','review','reviews','bilateral/invitations')
+            path in ('messages','room','common-memories','status-cards','review','reviews','bilateral/invitations','doll/device','doll/conflict-alerts')
             or (path.startswith('reviews/') and path.count('/')==1),
             405,
         )
@@ -210,6 +283,80 @@ async def live(ws):
                 presence[c,u]-=1
                 broadcast_presence(c)
 
+def user_poll(ws,user_id,seq):
+    with session():
+        try:
+            headers=ws.headers
+            if not headers.get('authorization'):
+                protocols=ws.scope.get('subprotocols',[])
+                check(len(protocols)==2 and protocols[0]=='timemate',401)
+                headers={'authorization':'Bearer '+protocols[1]}
+            u=identity(headers)
+            check(u==user_id,403)
+            with lock: ring=list(user_events[user_id])
+            batch=[]
+            if not ring and seq!=0:
+                batch.append(dict(type='resync',seq=0))
+            elif ring and (seq<ring[0]['seq']-1 or seq>ring[-1]['seq']):
+                batch.append(dict(type='resync',seq=ring[-1]['seq']))
+            else:
+                batch=[ev for ev in ring if ev['seq']>seq]
+            return u,batch
+        finally: db.rollback()
+
+async def user_live(ws):
+    user_id=ws.path_params['user_id']
+    try:
+        seq=int(ws.query_params.get('since_seq',0))
+        await run_in_threadpool(user_poll,ws,user_id,seq)
+        await ws.accept(subprotocol="timemate" if not ws.headers.get("authorization") else None)
+        while True:
+            _,batch=await run_in_threadpool(user_poll,ws,user_id,seq)
+            for item in batch:
+                await ws.send_json(item)
+                seq=item['seq']
+            try:
+                msg=await asyncio.wait_for(ws.receive(),.2)
+                if msg['type']=='websocket.disconnect': break
+            except TimeoutError: pass
+    except (HTTPException,ValueError):
+        await ws.close(4403)
+
+def guest_poll(seq):
+    check(doll_guest.guest_debug_enabled(),404,'Guest device debug is disabled')
+    with session():
+        try:
+            with lock:
+                ring=list(guest_events)
+            batch=[]
+            if not ring and seq!=0:
+                batch.append(dict(type='resync',seq=0))
+            elif ring and (seq<ring[0]['seq']-1 or seq>ring[-1]['seq']):
+                batch.append(dict(type='resync',seq=ring[-1]['seq']))
+            else:
+                batch=[ev for ev in ring if ev['seq']>seq]
+            return batch
+        finally:
+            db.rollback()
+
+async def guest_live(ws):
+    """Unauthenticated bench-debug mirror of device.state / device.tentative_alert."""
+    try:
+        seq=int(ws.query_params.get('since_seq',0))
+        await run_in_threadpool(guest_poll,seq)
+        await ws.accept()
+        while True:
+            batch=await run_in_threadpool(guest_poll,seq)
+            for item in batch:
+                await ws.send_json(item)
+                seq=item['seq']
+            try:
+                msg=await asyncio.wait_for(ws.receive(),.2)
+                if msg['type']=='websocket.disconnect': break
+            except TimeoutError: pass
+    except (HTTPException,ValueError):
+        await ws.close(4403)
+
 def broadcast_presence(c):
     members=rows('select user_id from couple_members join users on users.id=user_id where couple_id=? and room_copresence_enabled=1',c)
     db.rollback()
@@ -225,6 +372,9 @@ def tick():
                     if channel[0] not in active: del events[channel]
                 for member in list(presence):
                     if not presence[member]: del presence[member]
+                for member in list(user_events):
+                    if not one('select 1 from users where id=? and deleted_at is null',member):
+                        del user_events[member]
             run('delete from couples where purge_after_at<=?',now())
             deliver(lambda *args:pending.append(args))
             db.commit()
@@ -249,6 +399,8 @@ async def lifespan(app):
 
 routes=[Route(prefix+'{path:path}',endpoint,methods=['GET','POST'])]
 routes.extend(WebSocketRoute(prefix+channel+'/live/{couple_id}',live) for channel in ('messages','room'))
+routes.append(WebSocketRoute(prefix+'users/live/{user_id}',user_live))
+routes.append(WebSocketRoute(prefix+'doll/guest/live',guest_live))
 try:
     from fastapi import FastAPI
 except ModuleNotFoundError:
