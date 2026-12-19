@@ -1,14 +1,14 @@
 from alembic import op
 
-revision = "0004"
-down_revision = "0003"
+revision = "0005"
+down_revision = "0004"
 
 
 def upgrade():
     # Hardware bridge: binding/state columns on doll_bindings plus the
     # metadata-only device_tentative_alerts table. Guarded because 0001
     # replays the current schema.sql, so a fresh database may already have the
-    # new shape when 0004 runs.
+    # new shape when 0005 runs.
     op.execute(
         """
         DO $$

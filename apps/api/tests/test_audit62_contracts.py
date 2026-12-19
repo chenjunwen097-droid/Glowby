@@ -204,7 +204,8 @@ class Audit62Contracts(unittest.TestCase):
     def test_alembic_single_head(self):
         versions = Path(__file__).resolve().parents[1] / 'alembic' / 'versions'
         revisions, downs = {}, set()
-        for path in versions.glob('*.py'):
+        paths = list(versions.glob('*.py'))
+        for path in paths:
             text = path.read_text()
             rev = re.search(r'^revision\s*=\s*["\'](\w+)', text, re.M).group(1)
             down = re.search(r'^down_revision\s*=\s*(?:["\'](\w+)["\']|None)',
@@ -212,9 +213,12 @@ class Audit62Contracts(unittest.TestCase):
             revisions[rev] = down
             if down:
                 downs.add(down)
+        # No two migration files may share a revision id (0004 once did:
+        # audit62 contract fields and the doll bridge shadowed each other).
+        self.assertEqual(len(revisions), len(paths), revisions)
         heads = set(revisions) - downs
         self.assertEqual(len(heads), 1, revisions)
-        self.assertEqual(revisions[heads.pop()], '0003')
+        self.assertEqual(revisions[heads.pop()], '0004')
 
 
 if __name__ == '__main__':
