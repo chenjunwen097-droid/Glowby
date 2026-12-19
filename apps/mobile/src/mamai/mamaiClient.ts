@@ -1,0 +1,248 @@
+import type { MaMaiSseEvent } from '../contracts/api';
+import { parseSseChunk } from '../transport/sseClient';
+import { parseStructuredBlocks, type MaMaiStructuredBlock } from './structuredBlocks';
+
+export type MaMaiStreamEvent = MaMaiSseEvent;
+
+export interface MaMaiSendRequest {
+  text: string;
+  conversationId: string | null;
+  clientRequestId: string;
+}
+
+export interface MaMaiReplayResult {
+  conversationId: string | null;
+  messageId: string | null;
+  clientRequestId: string;
+  text: string;
+  structuredBlocks?: unknown[];
+  safetyCard?: boolean;
+}
+
+export interface MaMaiTurnResult {
+  clientRequestId: string;
+  conversationId: string | null;
+  messageId: string | null;
+  text: string;
+  structuredBlocks: MaMaiStructuredBlock[];
+  /** Safety Event support card: shown only in this user's MaMai session (ADR-0003). */
+  safetyCard: boolean;
+  viaReplay: boolean;
+}
+
+/** Yields raw SSE text chunks; injectable so tests never need a real backend. */
+export type MaMaiStreamTransport = (req: MaMaiSendRequest) => Promise<AsyncIterable<string>>;
+/** Plain POST idempotent replay used when the stream breaks (spec.md §4). */
+export type MaMaiReplayTransport = (req: MaMaiSendRequest) => Promise<MaMaiReplayResult>;
+
+export interface MaMaiClient {
+  sendMessage: (input: {
+    text: string;
+    conversationId?: string | null;
+    clientRequestId?: string;
+    onEvent?: (event: MaMaiStreamEvent) => void;
+  }) => Promise<MaMaiTurnResult>;
+}
+
+export interface MaMaiClientConfig {
+  streamTransport: MaMaiStreamTransport;
+  replayTransport: MaMaiReplayTransport;
+  generateClientRequestId?: () => string;
+}
+
+let idCounter = 0;
+
+function defaultGenerateClientRequestId(): string {
+  idCounter += 1;
+  return `mamai-${Date.now().toString(36)}-${idCounter.toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+/**
+ * MaMai SSE client (spec.md §4): meta -> delta -> done streaming, with
+ * downgrade to a plain POST idempotent replay (same `client_request_id`)
+ * when the stream errors or ends without `done`. Concurrent or repeated
+ * sends with the same `client_request_id` share one in-flight/settled turn,
+ * so a retry can never double-send.
+ */
+export function createMaMaiClient(config: MaMaiClientConfig): MaMaiClient {
+  const generateId = config.generateClientRequestId ?? defaultGenerateClientRequestId;
+  const turnsByRequestId = new Map<string, Promise<MaMaiTurnResult>>();
+
+  const runTurn = async (
+    req: MaMaiSendRequest,
+    onEvent?: (event: MaMaiStreamEvent) => void,
+  ): Promise<MaMaiTurnResult> => {
+    let conversationId: string | null = req.conversationId;
+    let messageId: string | null = null;
+    let text = '';
+    let done: Extract<MaMaiSseEvent, { type: 'done' }> | null = null;
+
+    try {
+      const stream = await config.streamTransport(req);
+      let remainder = '';
+      for await (const chunk of stream) {
+        const parsed = parseSseChunk(remainder, chunk);
+        remainder = parsed.remainder;
+        for (const event of parsed.events) {
+          onEvent?.(event);
+          if (event.type === 'meta') {
+            conversationId = event.conversationId;
+            messageId = event.messageId;
+          } else if (event.type === 'delta') {
+            text += event.text;
+          } else if (event.type === 'done') {
+            done = event;
+          } else if (event.type === 'error') {
+            throw new Error(event.message || event.code);
+          }
+        }
+        if (done) {
+          break;
+        }
+      }
+      if (!done) {
+        throw new Error('MaMai stream ended without done');
+      }
+    } catch {
+      // Stream broke (or errored) before `done`: replay the same request
+      // over plain POST. The replay result is authoritative — partial
+      // deltas are discarded so text is never duplicated.
+      const replay = await config.replayTransport(req);
+      return {
+        clientRequestId: req.clientRequestId,
+        conversationId: replay.conversationId ?? conversationId,
+        messageId: replay.messageId ?? messageId,
+        text: replay.text,
+        structuredBlocks: parseStructuredBlocks(replay.structuredBlocks),
+        safetyCard: replay.safetyCard ?? false,
+        viaReplay: true,
+      };
+    }
+
+    return {
+      clientRequestId: req.clientRequestId,
+      conversationId,
+      messageId,
+      text,
+      structuredBlocks: parseStructuredBlocks(done.structuredBlocks),
+      safetyCard: done.safetyCard ?? false,
+      viaReplay: false,
+    };
+  };
+
+  return {
+    sendMessage: (input) => {
+      const clientRequestId = input.clientRequestId ?? generateId();
+      const existing = turnsByRequestId.get(clientRequestId);
+      if (existing) {
+        return existing;
+      }
+      const turn = runTurn(
+        {
+          text: input.text,
+          conversationId: input.conversationId ?? null,
+          clientRequestId,
+        },
+        input.onEvent,
+      );
+      turnsByRequestId.set(clientRequestId, turn);
+      // A failed turn may be retried with the same id; a settled one may not.
+      turn.catch(() => {
+        if (turnsByRequestId.get(clientRequestId) === turn) {
+          turnsByRequestId.delete(clientRequestId);
+        }
+      });
+      return turn;
+    },
+  };
+}
+
+export interface FetchMaMaiTransportsConfig {
+  baseUrl: string;
+  getAccessToken: () => Promise<string | null>;
+}
+
+/**
+ * Default transports against the spec.md §4 endpoint
+ * `POST /api/v1/mamai/messages/stream` (Bearer JWT + `client_request_id` /
+ * `Idempotency-Key`).
+ * TODO(联调): confirm with backend the replay path (`/api/v1/mamai/messages`)
+ * and request/response field naming once the MaMai API lands; until then the
+ * client stays transport-injectable and no field is assumed beyond spec.md.
+ */
+export function createFetchMaMaiTransports(config: FetchMaMaiTransportsConfig): {
+  streamTransport: MaMaiStreamTransport;
+  replayTransport: MaMaiReplayTransport;
+} {
+  const baseUrl = config.baseUrl.replace(/\/+$/, '');
+
+  const headersFor = async (req: MaMaiSendRequest): Promise<Record<string, string>> => {
+    const token = await config.getAccessToken();
+    return {
+      'Content-Type': 'application/json',
+      'Idempotency-Key': req.clientRequestId,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
+  const bodyFor = (req: MaMaiSendRequest) =>
+    JSON.stringify({
+      text: req.text,
+      conversation_id: req.conversationId,
+      client_request_id: req.clientRequestId,
+    });
+
+  const streamTransport: MaMaiStreamTransport = async (req) => {
+    const response = await fetch(`${baseUrl}/api/v1/mamai/messages/stream`, {
+      method: 'POST',
+      headers: { ...(await headersFor(req)), Accept: 'text/event-stream' },
+      body: bodyFor(req),
+    });
+    if (!response.ok) {
+      throw new Error(`MaMai stream failed with status ${response.status}`);
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      // Runtime without streaming body: deliver the whole payload as one chunk.
+      const whole = await response.text();
+      return (async function* () {
+        yield whole;
+      })();
+    }
+    const decoder = new TextDecoder();
+    return (async function* () {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        yield decoder.decode(value, { stream: true });
+      }
+    })();
+  };
+
+  const replayTransport: MaMaiReplayTransport = async (req) => {
+    const response = await fetch(`${baseUrl}/api/v1/mamai/messages`, {
+      method: 'POST',
+      headers: await headersFor(req),
+      body: bodyFor(req),
+    });
+    if (!response.ok) {
+      throw new Error(`MaMai replay failed with status ${response.status}`);
+    }
+    const data = (await response.json()) as Record<string, unknown>;
+    return {
+      conversationId: typeof data.conversation_id === 'string' ? data.conversation_id : null,
+      messageId: typeof data.message_id === 'string' ? data.message_id : null,
+      clientRequestId:
+        typeof data.client_request_id === 'string' ? data.client_request_id : req.clientRequestId,
+      text: typeof data.text === 'string' ? data.text : '',
+      structuredBlocks: Array.isArray(data.structured_blocks) ? data.structured_blocks : undefined,
+      safetyCard: data.safety_card === true,
+    };
+  };
+
+  return { streamTransport, replayTransport };
+}
