@@ -62,7 +62,7 @@ export default function ProfileScreen() {
   const handleDollConnectPress = () => {
     const decision = requestAccess('doll_connect', '/doll/connect');
     if (decision.outcome === 'allow' || decision.outcome === 'sandbox') {
-      setInlineHint('连接玩偶入口将在 FE-10 接入');
+      router.push('/doll/connect' as never);
     }
   };
 

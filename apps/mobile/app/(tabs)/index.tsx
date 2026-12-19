@@ -82,14 +82,14 @@ export default function HomeScreen() {
           <View style={styles.headerRight}>
             <View style={styles.dollStack}>
               <Pressable
-                onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+                onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
                 <DollGlowDot state={partnerState} size={8} />
                 <Text style={[styles.pillText, { color: tokens.textSecondary }]}>TA 状态</Text>
               </Pressable>
               <Pressable
-                onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+                onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
                 <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
@@ -248,7 +248,7 @@ export default function HomeScreen() {
 
           <View style={styles.pairRow}>
             <Pressable
-              onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+              onPress={() => router.push('/doll/light' as never)}
               style={styles.halfCardWrap}
             >
               <GlassSurface level="L2" contentStyle={styles.quickCard}>
