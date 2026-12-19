@@ -8,6 +8,15 @@ PREFERENCE_CATEGORIES = ("communication_preference", "emotional_trigger", "sooth
 PREFERENCE_MAX_COUNT = 15
 PREFERENCE_MAX_LENGTH = 240
 PREFERENCE_TTL_SECONDS = 60 * 86400
+# Manual-preference boundary (F4② #61): jobs.sweep auto-extracts memories
+# into the same table under a manual category too, distinguished only by
+# confidence (manual 1.0, auto-extracted 0.5). Every preference read/write
+# below filters on BOTH the manual categories and confidence so the
+# preference endpoints can never list, edit or delete auto-extracted rows.
+_MANUAL_PREFERENCE = (
+    "category in ('communication_preference','emotional_trigger','soothing_style')"
+    " and confidence>=1.0"
+)
 
 
 def _preference_row(row):
@@ -30,13 +39,16 @@ def preferences(u, path, data=None):
 
     Personal data: available to any signed-in user, paired or not, and only
     ever visible to its owner. Rows the backend auto-extracts (jobs.sweep)
-    share the same table, cap and 60-day TTL.
+    share the same table, cap and 60-day TTL, but sit outside this
+    endpoint's boundary (see _MANUAL_PREFERENCE): list/update/delete/clear
+    only ever touch rows the user saved manually.
     """
     t = now()
     if path == "me/preferences" and data is None:
         return [_preference_row(r) for r in rows(
-            """select id,category,summary,expires_at from user_private_memories
-               where user_id=? and expires_at>? order by expires_at desc,id""", u, t)]
+            f"""select id,category,summary,expires_at from user_private_memories
+               where user_id=? and expires_at>? and {_MANUAL_PREFERENCE}
+               order by expires_at desc,id""", u, t)]
     if path == "me/preferences" and data is not None:
         category, summary = _checked_preference_input(data)
         check(not one("select 1 from user_private_memories where user_id=? and summary=?",
@@ -51,7 +63,9 @@ def preferences(u, path, data=None):
             "select id,category,summary,expires_at from user_private_memories where id=?",
             pref_id))
     if path == "me/preferences/clear" and data is not None:
-        cleared = run("delete from user_private_memories where user_id=?", u).rowcount
+        cleared = run(
+            f"delete from user_private_memories where user_id=? and {_MANUAL_PREFERENCE}",
+            u).rowcount
         return {"cleared": cleared}
     parts = path.split("/")
     if len(parts) == 3 and data is not None:
@@ -59,14 +73,15 @@ def preferences(u, path, data=None):
         check(not one("""select 1 from user_private_memories
                          where user_id=? and summary=? and id<>?""",
                       u, summary, parts[2]), 409, "Preference already saved")
-        check(run("""update user_private_memories set category=?,summary=?
-                     where id=? and user_id=?""",
+        check(run(f"""update user_private_memories set category=?,summary=?
+                     where id=? and user_id=? and {_MANUAL_PREFERENCE}""",
                   category, summary, parts[2], u).rowcount, 404)
         return _preference_row(one(
             "select id,category,summary,expires_at from user_private_memories where id=?",
             parts[2]))
     if len(parts) == 4 and parts[3] == "delete" and data is not None:
-        check(run("delete from user_private_memories where id=? and user_id=?",
+        check(run(f"delete from user_private_memories where id=? and user_id=?"
+                  f" and {_MANUAL_PREFERENCE}",
                   parts[2], u).rowcount, 404)
         return {"deleted": True}
     check(False, 404)
@@ -137,3 +152,25 @@ def change_password(u,data):
     run("update users set password_hash=?,version=version+1 where id=?",password(data["new_password"]),u)
     run("delete from refresh_tokens where user_id=?",u)
     return issue(one("select * from users where id=?",u))
+
+
+def relationship_evaluations(m):
+    """Read-only stage evaluations for the caller's own couple (F3 #61).
+
+    Unpaired (or unlinked/cooldown) callers honestly get an empty list
+    instead of an error. Only discrete state + window + summary are
+    exposed — never confidence/signals or any numeric score (ADR-0005).
+    Note: the only writer today is the conflict-prompt path in
+    shared.messages (state='conflict', no summary); the periodic
+    stage-evaluation generation pipeline is not wired yet, so an empty
+    list is the expected state for most couples.
+    """
+    if not m or m.get("unlinked_at"):
+        return []
+    return rows(
+        """select id,state,rolling_summary as summary,
+                  window_start_at,window_end_at,expires_at
+           from relationship_evaluations
+           where couple_id=? and expires_at>?
+           order by window_end_at desc,id desc limit 30""",
+        m["id"], now())

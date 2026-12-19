@@ -265,3 +265,61 @@ describe('detailToReviewCard', () => {
     });
   });
 });
+
+describe('relationship evaluations real read path (F3 #61)', () => {
+  test('listEvaluations maps backend rows, drops unknown states, no scores', async () => {
+    const { transport, calls } = recordingTransport(() => ({
+      status: 200,
+      data: [
+        {
+          id: 'eval-2',
+          state: 'conflict',
+          summary: null,
+          window_start_at: 1797068400,
+          window_end_at: 1797673200,
+          expires_at: 1800265200,
+        },
+        {
+          id: 'eval-bad',
+          state: 'score_87',
+          summary: '不该出现',
+          window_start_at: null,
+          window_end_at: 1797673200,
+          expires_at: 1800265200,
+        },
+        {
+          id: 'eval-1',
+          state: 'normal',
+          summary: '日常互动整体松弛。',
+          window_start_at: 1795076400,
+          window_end_at: 1797673200,
+          expires_at: 1800265200,
+        },
+      ],
+    }));
+    const api = createApiClient({
+      baseUrl: 'https://api.example.com',
+      tokenStorage: createMemoryTokenStorage(),
+      transport,
+    });
+    const items = await createReviewClient(api).listEvaluations();
+    expect(calls[0].method).toBe('GET');
+    expect(calls[0].url).toBe('https://api.example.com/api/v1/relationship-evaluations');
+    expect(items.map((i) => i.id)).toEqual(['eval-2', 'eval-1']);
+    expect(items[0].state).toBe('conflict');
+    expect(items[0].windowLabel).toBe('近 7 天');
+    // Null summary stays honest, never fabricated evaluation copy.
+    expect(items[0].summary).toContain('暂无文字小结');
+    expect(items[1].summary).toBe('日常互动整体松弛。');
+    expect(items[1].windowLabel).toBe('近 30 天');
+  });
+
+  test('provider loads real evaluations instead of hardcoding []', () => {
+    const provider = readFileSync(
+      join(__dirname, '..', 'src/providers/GuardReviewProvider.tsx'),
+      'utf8',
+    );
+    expect(provider).toContain('listEvaluations');
+    expect(provider).not.toContain('guestSeed.evaluations : []');
+  });
+});

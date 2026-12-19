@@ -135,6 +135,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const [realPreferences, setRealPreferences] = useState<PersonalPreference[]>([]);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [realReviewDetails, setRealReviewDetails] = useState<ConflictReviewDetailDto[]>([]);
+  const [realEvaluations, setRealEvaluations] = useState<RelationshipEvaluation[]>([]);
   const [pendingShareInviteId, setPendingShareInviteId] = useState<string | null>(null);
 
   const [overlayState, dispatchOverlay] = useReducer(
@@ -202,6 +203,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     accountGenerationRef.current += 1;
     setRealPreferences([]);
     setRealReviewDetails([]);
+    setRealEvaluations([]);
     setPendingShareInviteId(null);
     setPreferenceError(null);
     setGuardNotice(null);
@@ -245,6 +247,15 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     const generation = accountGenerationRef.current;
     const bundle = clients();
     if (!bundle) return;
+    bundle.reviews
+      .listEvaluations()
+      .then((items) => {
+        if (generation !== accountGenerationRef.current) return;
+        setRealEvaluations(items);
+      })
+      .catch(() => {
+        // Honest empty state stays; never mask with seed evaluations.
+      });
     bundle.reviews
       .listReviews()
       .then((items) => {
@@ -576,9 +587,10 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   }, [guardStatus, clients]);
 
   const preferences = isGuestExample ? guestSeed.preferences : realPreferences;
-  // The backend has no stage-evaluation read endpoint yet, so signed-in users
-  // honestly see none until one exists; guests see the labeled example.
-  const evaluations = isGuestExample ? guestSeed.evaluations : [];
+  // Real stage evaluations from GET /relationship-evaluations (F3 #61);
+  // empty until the backend generation pipeline produces rows. Guests
+  // see the labeled example only.
+  const evaluations = isGuestExample ? guestSeed.evaluations : realEvaluations;
   const reviewDetails = isGuestExample ? guestDetailSeed : realReviewDetails;
   const reviews = useMemo(
     () => (isGuestExample ? guestSeed.reviews : realReviewDetails.map(detailToReviewCard)),

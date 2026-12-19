@@ -6,7 +6,7 @@
 
 | 请求 | 输入 | 成功结果 |
 |---|---|---|
-| POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code |
+| POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code。未验证邮箱重注册语义：若该邮箱已注册但尚未验证，再次 register 会以本次提交的 password/nickname 覆盖未验证账号并重发验证码（验证码证明邮箱所有权后才生效）；已验证邮箱重注册不改变原密码、仅返回 accepted |
 | POST auth/verify、login、reset、refresh | verify 用 email 和 code；login 用 email 和 password；reset 用 email、code、password（未验证邮箱也可凭码重置并完成验证）；refresh 用 refresh_token | access_token、refresh_token、user_id 字符串。刷新并发时第二次请求 409 |
 | GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、gender（female/male/other 或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、gender、两个开关 0/1。relationship 为关系对象或 null |
 | GET me/export | 可选 limit（1–500，默认 100）、offset，应用于 messages、private_chat、media | user、messages（本人发送，未拆胶囊仍隐藏）、private_chat、preferences、status、media（对象键列表）。不包含原始文件 |
@@ -14,7 +14,8 @@
 | POST me/password | current_password、new_password（8–256 字符） | 新 access_token/refresh_token/user_id。当前密码错误 403；成功后旧会话全部失效 |
 | POST couples/invite | 空对象 | code 六位字符串、expires_at（Unix 整秒，24 小时） |
 | POST couples/invite/active | 空对象 | active 布尔、expires_at（无有效邀请码时为 null）。邀请码本身只存摘要、不可回查明文，客户端本地保存生成时的 code |
-| GET me/preferences；POST me/preferences、me/preferences/{id}、me/preferences/{id}/delete、me/preferences/clear | 个人沟通偏好（仅本人、未配对可用）：category 三选一 communication_preference/emotional_trigger/soothing_style，summary 1–240 字；上限 15 条、60 天过期，重复 summary 返回 409 | 列表/单条含 id、category、summary、expires_at；delete 返回 deleted，clear 返回 cleared 条数 |
+| GET me/preferences；POST me/preferences、me/preferences/{id}、me/preferences/{id}/delete、me/preferences/clear | 个人沟通偏好（仅本人、未配对可用）：category 三选一 communication_preference/emotional_trigger/soothing_style，summary 1–240 字；上限 15 条、60 天过期，重复 summary 返回 409。隐私边界：列表/修改/删除/clear 只作用于用户手动保存的偏好行（手动 category 且 confidence=1.0），后端自动抽取的记忆（confidence=0.5）不在此端点可见或可删范围内，clear 不会删除自动抽取记忆 | 列表/单条含 id、category、summary、expires_at；delete 返回 deleted，clear 返回 cleared 条数（仅手动行） |
+| GET relationship-evaluations | 无参数。关系阶段评估只读列表，仅返回本人当前情侣关系内的评估；未配对/解绑冷静期/无数据返回空数组（不报错） | 数组含 id、state（normal/warning/conflict/high_risk 离散态）、summary（可为 null）、window_start_at、window_end_at、expires_at，按 window_end_at 倒序、最多 30 条；不含 confidence/signals 或任何数值分数。注：周期性阶段评估生成管线尚未接通，当前仅冲突提示路径会写入 state=conflict 且 summary 为 null 的行，空数组为多数情侣的预期状态，不要用示例数据冒充 |
 | POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at（本人守护同意）、partner_monitoring_consent_at（伴侣守护同意）、undo（0/1），另含 partner（id、nickname、avatar_key、monitoring_consent_at；无伴侣时 null，头像 URL 需 media/presign download_avatar） |
 
 ## 消息与媒体

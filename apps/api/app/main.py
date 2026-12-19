@@ -65,6 +65,8 @@ def dispatch(req,path,d,pending,callbacks):
     if path=='me/password' and d is not None: return profile.change_password(u,d)
     if path=='me/preferences' or path.startswith('me/preferences/'):
         return profile.preferences(u,path,d)
+    if path=='relationship-evaluations' and d is None:
+        return profile.relationship_evaluations(m)
     if path=='media/presign' and d and d.get('download_avatar') is True:
         return media.avatar_download(u,m,d)
     if path=='media/presign' and d and d.get('avatar') is True:
