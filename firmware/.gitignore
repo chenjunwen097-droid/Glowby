@@ -1,0 +1,8 @@
+.pio/
+.vscode/
+# Only the credentials-bearing board config is secret. The pure parameter
+# table at src/features/breathing_guidance/config.h MUST be tracked to build.
+/include/config.h
+
+# Host test binaries
+*.exe

@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchSplashOverlay } from '../components';
+import { DeviceAlertBanner } from '../components/DeviceAlertBanner';
 import { AccessGateModal } from './AccessGateModal';
 import { AppKeyboardProvider } from './AppKeyboardProvider';
 import { AuthProvider } from './AuthProvider';
@@ -11,6 +12,7 @@ import { CapsuleProvider } from './CapsuleProvider';
 import { CommonMemoriesProvider } from './CommonMemoriesProvider';
 import { ConflictOverlaySlot } from './ConflictOverlaySlot';
 import { CoupleProvider } from './CoupleProvider';
+import { DeviceProvider } from './DeviceProvider';
 import { DollProvider } from './DollProvider';
 import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
 import { GuardReviewProvider } from './GuardReviewProvider';
@@ -34,6 +36,7 @@ export const ROOT_PROVIDER_ORDER = [
   'DollProvider',
   'CoupleProvider',
   'GlobalRealtimeProvider',
+  'DeviceProvider',
 ] as const;
 
 export interface AppProvidersProps {
@@ -66,26 +69,29 @@ export function AppProviders({ children }: AppProvidersProps) {
                 <DollProvider>
                   <CoupleProvider>
                     <GlobalRealtimeProvider>
-                      <StatusCardProvider>
-                        <CapsuleProvider>
-                          <CommonMemoriesProvider>
-                            <PartnerChatProvider>
-                              <GuardReviewProvider>
-                                <RoomProvider>
-                                  {children}
-                                  <RouteAccessGuard />
-                                  <ConflictOverlaySlot />
-                                  <AccessGateModal />
-                                  <LaunchSplashOverlay
-                                    appReady={appReady}
-                                    onFirstPaint={handleSplashFirstPaint}
-                                  />
-                                </RoomProvider>
-                              </GuardReviewProvider>
-                            </PartnerChatProvider>
-                          </CommonMemoriesProvider>
-                        </CapsuleProvider>
-                      </StatusCardProvider>
+                      <DeviceProvider>
+                        <StatusCardProvider>
+                          <CapsuleProvider>
+                            <CommonMemoriesProvider>
+                              <PartnerChatProvider>
+                                <GuardReviewProvider>
+                                  <RoomProvider>
+                                    {children}
+                                    <RouteAccessGuard />
+                                    <ConflictOverlaySlot />
+                                    <DeviceAlertBanner />
+                                    <AccessGateModal />
+                                    <LaunchSplashOverlay
+                                      appReady={appReady}
+                                      onFirstPaint={handleSplashFirstPaint}
+                                    />
+                                  </RoomProvider>
+                                </GuardReviewProvider>
+                              </PartnerChatProvider>
+                            </CommonMemoriesProvider>
+                          </CapsuleProvider>
+                        </StatusCardProvider>
+                      </DeviceProvider>
                     </GlobalRealtimeProvider>
                   </CoupleProvider>
                 </DollProvider>

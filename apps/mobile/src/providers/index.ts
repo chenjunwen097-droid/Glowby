@@ -10,6 +10,12 @@ export {
   useGlobalRealtime,
   type GlobalRealtimeContextValue,
 } from './GlobalRealtimeProvider';
+export {
+  DeviceProvider,
+  useDevice,
+  type DeviceContextValue,
+  type DeviceBindingSummary,
+} from './DeviceProvider';
 export { AccessGateModal } from './AccessGateModal';
 export { ConflictOverlaySlot, type ConflictOverlaySlotProps } from './ConflictOverlaySlot';
 export {

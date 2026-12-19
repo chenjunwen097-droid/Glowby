@@ -78,6 +78,25 @@ else:
         if existing and column not in existing:
             db.execute(f"alter table {table} add column {column} {kind}")
     db.executescript(Path(__file__).with_name("0002.sql").read_text())
+    # Hardware bridge: add binding/state columns to an existing doll_bindings
+    # table, then create the metadata-only alert table. Done as ALTER (not a
+    # CREATE TABLE IF NOT EXISTS with extra columns) so a fresh DB that already
+    # has the 3-column table from schema.sql still gets all new columns.
+    if not db.execute("select 1 from sqlite_master where name='doll_bindings'").fetchone():
+        db.execute("CREATE TABLE doll_bindings(couple_id text references couples on delete cascade,user_id text,device_id text)")
+    bind_cols = [r[1] for r in db.execute("pragma table_info(doll_bindings)")]
+    for column, ddl in (
+        ("device_label", "text"),
+        ("slot", "text"),
+        ("online", "int default 0"),
+        ("breathing", "int default 0"),
+        ("dnd", "int default 0"),
+        ("last_seen_at", "bigint"),
+        ("bound_at", "bigint"),
+    ):
+        if bind_cols and column not in bind_cols:
+            db.execute(f"alter table doll_bindings add column {column} {ddl}")
+    db.executescript(Path(__file__).with_name("0003.sql").read_text())
 
 
 def run(sql,*args):

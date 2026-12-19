@@ -6,6 +6,7 @@ export { LocalDemoBanner, type LocalDemoBannerProps } from './LocalDemoBanner';
 export { FloatingTabBar, type FloatingTabBarProps } from './FloatingTabBar';
 export { LaunchSplashOverlay, type LaunchSplashOverlayProps } from './LaunchSplashOverlay';
 export { CapsuleAudioPlayer, type CapsuleAudioPlayerProps } from './CapsuleAudioPlayer';
+export { DevicePanel } from './DevicePanel';
 export { CapsuleArt, type CapsuleArtProps } from './CapsuleArt';
 export { CapsuleSealSheet, type CapsuleSealSheetProps } from './CapsuleSealSheet';
 export { CapsuleUnsealSheet, type CapsuleUnsealSheetProps } from './CapsuleUnsealSheet';

@@ -16,7 +16,7 @@ import {
   Screen,
   SecondaryButton,
 } from '../src/components';
-import { useAuth, useGuardReview } from '../src/providers';
+import { useAuth, useDevice, useGuardReview } from '../src/providers';
 import {
   GUARD_STATUS_LABELS,
   RELATIONSHIP_STATE_LABELS,
@@ -35,6 +35,7 @@ export default function ConflictReviewScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
+  const { binding, deviceStatus, alerts } = useDevice();
   const {
     guardStatus,
     guardNotice,
@@ -106,6 +107,31 @@ export default function ConflictReviewScreen() {
               </Text>
             </GlassSurface>
           ) : null}
+
+          <GlassSurface level="L1" contentStyle={styles.deviceEntryCard}>
+            <View style={styles.deviceEntryHeader}>
+              <Text style={[styles.deviceEntryTitle, { color: tokens.textPrimary }]}>
+                玩偶环境冲突监测
+              </Text>
+              <Text style={[styles.deviceEntryBadge, { color: tokens.textAccent }]}>
+                {binding
+                  ? deviceStatus === 'online'
+                    ? '已在线'
+                    : '未在线'
+                  : '未绑定'}
+              </Text>
+            </View>
+            <Text style={[styles.deviceEntrySub, { color: tokens.textSecondary }]}>
+              {alerts.length > 0
+                ? `收到 ${alerts.length} 条仅你可见的环境提醒，点击查看或管理呼吸引导。`
+                : '玩偶静默识别较大声对话后仅向你发送提醒，并可管理呼吸引导与绑定状态。'}
+            </Text>
+            <SecondaryButton
+              compact
+              label="管理玩偶节点"
+              onPress={() => router.push('/doll/connect' as never)}
+            />
+          </GlassSurface>
 
           {pendingShareInviteId ? (
             <GlassSurface level="L2" contentStyle={styles.inviteCard}>
@@ -368,6 +394,16 @@ const styles = StyleSheet.create({
   inviteSub: { fontSize: 12, lineHeight: 18 },
   inviteActions: { flexDirection: 'row', gap: 8, marginTop: 2 },
   inlineNotice: { fontSize: 12, textAlign: 'center', lineHeight: 18 },
+  deviceEntryCard: { padding: 14, gap: 8 },
+  deviceEntryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  deviceEntryTitle: { fontSize: 14, fontWeight: '700' },
+  deviceEntryBadge: { fontSize: 12, fontWeight: '600' },
+  deviceEntrySub: { fontSize: 12, lineHeight: 18 },
   sectionLabel: { fontSize: 12, fontWeight: '600', marginLeft: 4, marginTop: 6 },
   list: { gap: 10 },
   timelineCard: { padding: 14, gap: 6 },

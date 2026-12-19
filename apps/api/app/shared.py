@@ -3,6 +3,7 @@ import time
 
 from .accounts import HTTPException, check, json, limit, now, uid
 from .db import one, rows, run, url
+from .doll_bridge import get_default_bridge, resolve_slot
 from .guard import evidence, normalize, on_multimodal_metadata_persisted
 from .reviews import handle_reviews
 
@@ -237,8 +238,49 @@ def shared(path,u,c,d,key,emit,params):
                        thumbnail_height=384,note=note,author_id=u,created_at=t)
         return send('room.print_added',dict(wall_slot_index=slot,photo_object_key=photo,
                                             print=print_dto))
+    if path=='doll/bind':
+        check(d is not None)
+        device_id=d.get('device_id')
+        label=d.get('device_label') or device_id
+        check(isinstance(device_id,str) and re.fullmatch(r'[A-Za-z0-9._-]{1,64}',device_id))
+        slot=resolve_slot(label if isinstance(label,str) else None)
+        # A device that cannot be resolved to slot A/B is not bound: driving
+        # the wrong slot would light/record the wrong person's node.
+        check(slot is not None,400,'device_label must identify slot A or B')
+        run('delete from doll_bindings where couple_id=? and (user_id=? or slot=?)',c,u,slot)
+        run('''insert into doll_bindings(couple_id,user_id,device_id,device_label,slot,online,breathing,dnd,bound_at)
+            values(?,?,?,?,?,0,0,0,?)''',c,u,device_id,label,slot,t)
+        return dict(binding=one('select * from doll_bindings where user_id=?',u))
+    if path=='doll/device' and d is None:
+        return dict(binding=one('select * from doll_bindings where user_id=?',u))
+    if path=='doll/breathing':
+        # Idempotent breathing-guidance toggle sent to both bound slots. The
+        # phone follows the node's echoed `device.state`, never a local timer.
+        check(d is not None and isinstance(d.get('active'),bool))
+        slots=[r['slot'] for r in rows('select slot from doll_bindings where couple_id=? and slot in (?,?)',c,'A','B')]
+        published=get_default_bridge().publish_breathing(c,slots,d['active'])
+        return dict(active=d['active'],published=published)
+    if path=='doll/recording':
+        # Own-phone local recording flag: only this user's slot, never the partner's.
+        check(d is not None and isinstance(d.get('active'),bool))
+        binding=check(one('select * from doll_bindings where user_id=?',u),409,'Bind a device first')
+        published=get_default_bridge().publish_recording(c,binding['slot'],d['active'])
+        return dict(active=d['active'],published=published)
+    if path=='doll/conflict-alerts' and d is None:
+        # Device acoustic alerts are private to the bound owner (ADR-0005):
+        # never surfaced on the couple channel and never scored.
+        return rows('''select id,event_id,device_id,slot,occurred_at,duration_ms,confidence,created_at
+            from device_tentative_alerts where user_id=? and dismissed_at is null
+            order by created_at desc limit 30''',u)
+    if path.startswith('doll/conflict-alerts/') and d is not None:
+        parts=path.split('/')
+        check(len(parts)==4 and parts[3]=='dismiss')
+        alert_id=parts[2]
+        result=run('update device_tentative_alerts set dismissed_at=? where id=? and user_id=? and dismissed_at is null',t,alert_id,u)
+        check(result.rowcount,404)
+        return dict(id=alert_id,dismissed=True)
     if path=='doll/light':
-        check(d['state'] in ('miss','out','bedtime','sleep','home','offline','waiting','night'))
+        check(d['state'] in ('miss','out','bedtime','presleep','sleep','home','offline','lost','waiting','idle','night','dnd'))
         b=d.get('brightness_percent',50)
         check(type(b)==int and 10<=b<=100)
         prev=one('select state from doll_light_states where user_id=?',u)
