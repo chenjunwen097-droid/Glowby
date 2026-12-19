@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { getConfiguredAuthClient } from '../auth/authClient';
 import type { RoomAtmosphere } from '../contracts/api';
 import {
   POLAROID_NOTE_MAX_CHARS,
@@ -20,9 +21,37 @@ import {
   type RoomPrintDto,
   type RoomSnapshot,
 } from '../state/room';
+import { unixSecondsToIso } from '../transport/contract';
 import { useAuth } from './AuthProvider';
 import { useCouple } from './CoupleProvider';
 import { useGlobalRealtime } from './GlobalRealtimeProvider';
+
+function mapRoomPhotoRow(row: Record<string, unknown>, coupleId: string): RoomPrintDto | null {
+  const slotIndex = Number(row.wall_slot_index ?? row.slot_index ?? row.slotIndex);
+  if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > 30) return null;
+  const createdRaw = row.created_at ?? row.createdAt;
+  const createdAt =
+    typeof createdRaw === 'number'
+      ? (unixSecondsToIso(createdRaw) ?? new Date().toISOString())
+      : typeof createdRaw === 'string'
+        ? createdRaw
+        : new Date().toISOString();
+  const sourceTypeRaw = String(row.source_type ?? row.sourceType ?? 'upload');
+  const sourceType: RoomPrintDto['sourceType'] =
+    sourceTypeRaw === 'status_card' || sourceTypeRaw === 'memory' ? sourceTypeRaw : 'upload';
+  return {
+    id: typeof row.id === 'string' ? row.id : `${coupleId}:${slotIndex}`,
+    slotIndex,
+    sourceType,
+    sourceId: typeof row.source_id === 'string' ? row.source_id : null,
+    photoUrl: null,
+    thumbnailWidth: 512,
+    thumbnailHeight: 384,
+    note: typeof row.note === 'string' ? row.note : '',
+    authorId: String(row.author_id ?? row.authorId ?? ''),
+    createdAt,
+  };
+}
 
 export interface RoomContextValue {
   snapshot: RoomSnapshot;
@@ -45,8 +74,11 @@ export interface RoomProviderProps {
 
 export function RoomProvider({ children }: RoomProviderProps) {
   const { user, tier } = useAuth();
-  const { isPaired } = useCouple();
+  const { couple, isPaired } = useCouple();
   const { subscribe } = useGlobalRealtime();
+
+  const authClient = getConfiguredAuthClient();
+  const liveEnabled = Boolean(authClient && tier === 'paired' && isPaired && couple);
 
   const [snapshot, setSnapshot] = useState<RoomSnapshot>(() =>
     createInitialRoomSnapshot({
@@ -57,6 +89,46 @@ export function RoomProvider({ children }: RoomProviderProps) {
   const [selfInRoom, setSelfInRoom] = useState(false);
   const [warmPulseToken, setWarmPulseToken] = useState(0);
 
+  const refreshRoom = useCallback(async () => {
+    if (!liveEnabled || !authClient || !couple) return;
+    try {
+      const data = await authClient.apiClient.request<{
+        state?: Record<string, unknown> | null;
+        photos?: Array<Record<string, unknown>>;
+      }>({
+        method: 'GET',
+        path: '/api/v1/room',
+      });
+      const stateRow = data?.state ?? null;
+      const atmosphere = (
+        typeof stateRow?.atmosphere === 'string' ? stateRow.atmosphere : 'warm_lamp'
+      ) as RoomAtmosphere;
+      const lampBy =
+        typeof stateRow?.lamp_lit_by_user_id === 'string' ? stateRow.lamp_lit_by_user_id : null;
+      const lampAtRaw = stateRow?.lamp_lit_at;
+      const lampAt =
+        typeof lampAtRaw === 'number'
+          ? unixSecondsToIso(lampAtRaw)
+          : typeof lampAtRaw === 'string'
+            ? lampAtRaw
+            : null;
+      const prints = Array.isArray(data?.photos)
+        ? data.photos
+            .map((row) => mapRoomPhotoRow(row, couple.id))
+            .filter((item): item is RoomPrintDto => item !== null)
+        : [];
+      setSnapshot((prev) => ({
+        ...prev,
+        atmosphere,
+        lastLampLitByUserId: lampBy,
+        lastLampLitAt: lampAt,
+        prints,
+      }));
+    } catch {
+      // Keep current snapshot on transient failure.
+    }
+  }, [liveEnabled, authClient, couple]);
+
   // Reset room state on identity change so guest sandbox data never migrates on login.
   useEffect(() => {
     setSnapshot(
@@ -66,31 +138,54 @@ export function RoomProvider({ children }: RoomProviderProps) {
       }),
     );
     setSelfInRoom(false);
-  }, [user?.id, tier]);
+    if (liveEnabled) {
+      void refreshRoom();
+    }
+  }, [user?.id, tier, liveEnabled, refreshRoom]);
 
   // Subscribe to `/room/live` compatible events on the shared realtime bus.
   useEffect(() => {
     return subscribe((event) => {
+      if ((event.type as string) === 'resync' && liveEnabled) {
+        void refreshRoom();
+        return;
+      }
       if (!event.type.startsWith('room.')) return;
       setSnapshot((prev) => applyRoomRealtimeEvent(prev, event));
       if (event.type === 'room.lamp_resonance') {
         setWarmPulseToken((n) => n + 1);
       }
     });
-  }, [subscribe]);
+  }, [subscribe, liveEnabled, refreshRoom]);
 
   const enterRoom = useCallback(() => {
     setSelfInRoom(true);
-    // In V1 local/mock mode before BE handshake #4, leave backend WS connect for INT-M2-01.
-  }, []);
+    if (liveEnabled) {
+      void refreshRoom();
+    }
+  }, [liveEnabled, refreshRoom]);
 
   const leaveRoom = useCallback(() => {
     setSelfInRoom(false);
   }, []);
 
-  const setAtmosphere = useCallback((atmosphere: RoomAtmosphere) => {
-    setSnapshot((prev) => ({ ...prev, atmosphere }));
-  }, []);
+  const setAtmosphere = useCallback(
+    (atmosphere: RoomAtmosphere) => {
+      setSnapshot((prev) => ({ ...prev, atmosphere }));
+      if (liveEnabled && authClient) {
+        void authClient.apiClient
+          .request({
+            method: 'POST',
+            path: '/api/v1/room/atmosphere',
+            body: { atmosphere },
+          })
+          .catch(() => {
+            // Non-fatal optimistic update; next refresh reconciles.
+          });
+      }
+    },
+    [liveEnabled, authClient],
+  );
 
   const triggerWarmLamp = useCallback(() => {
     const nowIso = new Date().toISOString();
@@ -100,7 +195,18 @@ export function RoomProvider({ children }: RoomProviderProps) {
       lastLampLitByUserId: user?.id ?? 'guest-sandbox',
       lastLampLitAt: nowIso,
     }));
-  }, [user?.id]);
+    if (liveEnabled && authClient) {
+      void authClient.apiClient
+        .request({
+          method: 'POST',
+          path: '/api/v1/room/lamp',
+          body: {},
+        })
+        .catch(() => {
+          // Non-fatal optimistic pulse.
+        });
+    }
+  }, [user?.id, liveEnabled, authClient]);
 
   const addDarkroomPrint = useCallback(
     (input: Omit<PlanPhotoWallAddInput, 'authorId' | 'id'>): PlanPhotoWallAddResult => {
@@ -123,10 +229,21 @@ export function RoomProvider({ children }: RoomProviderProps) {
       const removed = removePhotoWallPrint(snapshot.prints, slotIndex);
       if (removed.removed) {
         setSnapshot((prev) => ({ ...prev, prints: removed.nextPrints }));
+        if (liveEnabled && authClient) {
+          void authClient.apiClient
+            .request({
+              method: 'POST',
+              path: '/api/v1/room/prints',
+              body: { wall_slot_index: slotIndex, remove: true },
+            })
+            .catch(() => {
+              // Non-fatal optimistic removal; next refresh reconciles.
+            });
+        }
       }
       return removed.removed;
     },
-    [snapshot.prints],
+    [snapshot.prints, liveEnabled, authClient],
   );
 
   const updatePrintNote = useCallback((slotIndex: number, note: string) => {
