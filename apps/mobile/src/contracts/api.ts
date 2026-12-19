@@ -109,7 +109,10 @@ export type RealtimeEventType =
   | 'room.atmosphere_updated'
   | 'room.lamp_resonance'
   | 'room.print_added'
-  | 'room.print_removed';
+  | 'room.print_removed'
+  | 'review.share_invited'
+  | 'review.share_accepted'
+  | 'review.visibility_changed';
 
 export interface RealtimeEventEnvelope<T = unknown> {
   seq: number;
