@@ -26,6 +26,7 @@ import {
 } from '../src/components/conversation';
 import type { MessageAnchorRect } from '../src/components/conversation/messageMenuLayout';
 import { MaMaiChatContent } from '../src/mamai';
+import { transcribeAudioUri } from '../src/media/transcribeClient';
 import { useAuth, useCouple, useGlobalRealtime, usePartnerChat } from '../src/providers';
 import {
   deleteMessageForMe,
@@ -190,9 +191,28 @@ export default function ConversationScreen() {
     setQuoteTarget(null);
   };
 
-  const handleTranscribeVoice = (_voice: ComposerVoiceResult) => {
-    // No STT backend is wired yet; never fabricate a transcript.
-    setNotice('语音转文字服务尚未接入，这段原声没有被发送。');
+  const handleTranscribeVoice = (voice: ComposerVoiceResult) => {
+    setNotice('转文字中…');
+    transcribeAudioUri(voice.uri, Math.max(1, Math.round(voice.durationMs / 1000)))
+      .then((text) => {
+        setDraft(text);
+        setNotice(null);
+      })
+      .catch(() => setNotice('转文字暂时不可用，这段原声没有被发送。'));
+  };
+
+  const handleRequestTranscript = (message: ChatMessage) => {
+    if (!message.mediaUrl) {
+      setNotice('这条语音的原声还没同步到本机，暂时转不了文字。');
+      return;
+    }
+    setNotice('转文字中…');
+    transcribeAudioUri(message.mediaUrl, message.voiceDurationSec ?? 1)
+      .then((text) => {
+        replaceMessage({ ...message, transcript: text });
+        setNotice(null);
+      })
+      .catch(() => setNotice('转文字暂时不可用，稍后再试。'));
   };
 
   const pickMedia = async (source: 'album' | 'camera') => {
@@ -451,9 +471,7 @@ export default function ConversationScreen() {
                   onPressInvite={() =>
                     router.push('/mediation?mode=bilateral' as never)
                   }
-                  onRequestTranscript={() =>
-                    setNotice('语音转文字服务尚未接入。')
-                  }
+                  onRequestTranscript={handleRequestTranscript}
                 />
               </View>
             );

@@ -29,6 +29,8 @@ import {
   type CapsuleScheduleField,
   type CapsuleDraft,
 } from '../state/capsule';
+import { transcribeAudioUri } from '../media/transcribeClient';
+import { isPlaceholderTranscript } from '../state/capsuleSend';
 import { useThemeTokens } from '../theme';
 import { Mic, Square, SquareCheck, X } from 'lucide-react-native';
 import {
@@ -84,6 +86,7 @@ export function CapsuleSealSheet({
     clampScheduleMs(Date.now() + HOUR_MS, Date.now()),
   );
   const [error, setError] = useState<string | null>(null);
+  const [transcribing, setTranscribing] = useState(false);
 
   const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordStartRef = useRef<number>(0);
@@ -105,7 +108,7 @@ export function CapsuleSealSheet({
     setContent(seed.content);
     setAudioUrl(seed.audioUrl);
     setAudioDurationSec(seed.audioDurationSec);
-    setTranscript(seed.transcript);
+    setTranscript(isPlaceholderTranscript(seed.transcript) ? null : seed.transcript);
     setScheduleMode(seed.scheduleMode);
     setScheduleBaseMs(nowMin);
     setScheduledMs(
@@ -296,13 +299,36 @@ export function CapsuleSealSheet({
               <GhostButton
                 compact
                 align="flex-start"
-                label={transcript ? '已附带转文字预览（拆封前全脱敏）' : '可选：封存时附带转文字预览'}
+                label={
+                  transcribing
+                    ? '转文字中…'
+                    : transcript
+                      ? '已附带转文字预览（拆封前全脱敏）'
+                      : '可选：封存时附带转文字预览'
+                }
                 icon={transcript ? SquareCheck : Square}
                 color={tokens.textSecondary}
-                onPress={() =>
-                  setTranscript((prev) => (prev ? null : '（封存转写预览将在拆封后对收件人可见）'))
-                }
+                onPress={() => {
+                  if (transcript) {
+                    setTranscript(null);
+                    return;
+                  }
+                  if (!audioUrl || transcribing) return;
+                  setTranscribing(true);
+                  setError(null);
+                  transcribeAudioUri(audioUrl, audioDurationSec ?? 1)
+                    .then(setTranscript)
+                    .catch(() =>
+                      setError('转文字暂时不可用，可先只封存原声。'),
+                    )
+                    .finally(() => setTranscribing(false));
+                }}
               />
+            ) : null}
+            {transcript ? (
+              <Text style={[styles.transcriptPreview, { color: tokens.textSecondary }]}>
+                {transcript}
+              </Text>
             ) : null}
 
             {/* Schedule Picker: Immediate to +3 days (72h) minute precision */}
@@ -414,6 +440,7 @@ export function CapsuleSealSheet({
 }
 
 const styles = StyleSheet.create({
+  transcriptPreview: { fontSize: 13, lineHeight: 19 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.72)',

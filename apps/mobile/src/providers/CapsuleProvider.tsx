@@ -16,13 +16,15 @@ import {
   type CapsuleDraft,
   type CapsuleRecord,
 } from '../state/capsule';
+import { buildCapsuleMessageBody } from '../state/capsuleSend';
 import { useAuth } from './AuthProvider';
 
 export interface CapsuleContextValue {
   capsules: CapsuleRecord[];
   draft: CapsuleDraft | null;
   setDraft: (draft: CapsuleDraft | null) => void;
-  sendDraft: (input?: CapsuleDraft) => CapsuleRecord | null;
+  /** Paired: real backend send (null on failure, draft kept). Unpaired: local simulated. */
+  sendDraft: (input?: CapsuleDraft) => Promise<CapsuleRecord | null>;
   unsealCapsule: (capsuleId: string) => void;
   archiveCapsule: (capsuleId: string) => void;
   cancelScheduledCapsule: (capsuleId: string) => boolean;
@@ -48,15 +50,73 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
   }, [user?.id, tier]);
 
   const sendDraft = useCallback(
-    (input?: CapsuleDraft): CapsuleRecord | null => {
+    async (input?: CapsuleDraft): Promise<CapsuleRecord | null> => {
       const targetDraft = input ?? draft;
       if (!targetDraft || tier === 'guest') {
         return null;
       }
+      const authClient = getConfiguredAuthClient();
+      if (tier === 'paired' && authClient) {
+        try {
+          let audioObjectKey: string | null = null;
+          if (targetDraft.audioUrl) {
+            const blob = await (await fetch(targetDraft.audioUrl)).blob();
+            const presigned = await authClient.apiClient.request<{
+              object_key?: string;
+              url?: string;
+            }>({
+              method: 'POST',
+              path: '/api/v1/media/presign',
+              body: {
+                kind: 'capsule',
+                filename: 'capsule.m4a',
+                size: blob.size,
+                duration: Math.max(
+                  1,
+                  Math.min(60, Math.round(targetDraft.audioDurationSec ?? 1)),
+                ),
+              },
+            });
+            if (!presigned?.object_key || !presigned?.url) return null;
+            const put = await fetch(presigned.url, { method: 'PUT', body: blob });
+            if (!put.ok) return null;
+            audioObjectKey = presigned.object_key;
+          }
+          const created = await authClient.apiClient.request<{
+            id?: string;
+            delivered_at?: number | null;
+            scheduled_deliver_at?: number | null;
+          }>({
+            method: 'POST',
+            path: '/api/v1/messages',
+            body: buildCapsuleMessageBody(targetDraft, audioObjectKey),
+          });
+          if (!created?.id) return null;
+          const record: CapsuleRecord = {
+            ...createCapsuleFromDraft(targetDraft, {
+              senderId: user?.id ?? 'local-user',
+              recipientId: couple?.partnerId ?? 'partner',
+              isLocalSimulated: false,
+            }),
+            id: created.id,
+            deliveredAt: created.delivered_at
+              ? new Date(created.delivered_at * 1000).toISOString()
+              : null,
+            scheduledDeliverAt: created.scheduled_deliver_at
+              ? new Date(created.scheduled_deliver_at * 1000).toISOString()
+              : null,
+          };
+          setCapsules((prev) => [record, ...prev]);
+          setDraft(null);
+          return record;
+        } catch {
+          return null; // Draft kept; result screen surfaces the failure.
+        }
+      }
       const record = createCapsuleFromDraft(targetDraft, {
         senderId: user?.id ?? 'local-user',
         recipientId: couple?.partnerId ?? 'local-sandbox',
-        isLocalSimulated: tier !== 'paired',
+        isLocalSimulated: true,
       });
       setCapsules((prev) => [record, ...prev]);
       setDraft(null);

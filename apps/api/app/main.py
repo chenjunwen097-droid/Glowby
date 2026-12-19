@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
 
-from . import media, profile, push
+from . import media, profile, push, stt
 from .accounts import (
     HTTPException,
     auth,
@@ -66,6 +66,7 @@ def dispatch(req,path,d,pending,callbacks):
     if path=='me/password' and d is not None: return profile.change_password(u,d)
     if path=='me/preferences' or path.startswith('me/preferences/'):
         return profile.preferences(u,path,d)
+    if path=='media/transcribe' and d is not None: return stt.transcribe(u,d)
     if path=='push/devices' and d is not None: return push.register(u,d)
     if path=='push/devices/unregister' and d is not None: return push.unregister(u,d)
     if path=='relationship-evaluations' and d is None:
@@ -149,7 +150,7 @@ async def endpoint(req):
         d=None
         if req.method=='POST':
             body=await req.body()
-            check(len(body)<=65536,413)
+            check(len(body)<=(8*1024*1024 if path=='media/transcribe' else 65536),413)
             d=json.loads(body or b'{}')
             check(isinstance(d,dict))
             validate_request(d)

@@ -24,6 +24,7 @@ export default function CapsuleResultScreen() {
 
   const [isUnsealedPreview, setIsUnsealedPreview] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const flipScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -59,11 +60,15 @@ export default function CapsuleResultScreen() {
       return;
     }
     setSending(true);
-    const created = sendDraft(draft);
-    setSending(false);
-    if (created) {
-      router.replace('/emotion/capsule' as never);
-    }
+    setSendError(null);
+    void sendDraft(draft).then((created) => {
+      setSending(false);
+      if (created) {
+        router.replace('/emotion/capsule' as never);
+      } else {
+        setSendError('寄出失败，请检查网络后重试，草稿还在。');
+      }
+    });
   };
 
   return (
@@ -122,16 +127,21 @@ export default function CapsuleResultScreen() {
         </Animated.View>
 
         <Text style={[styles.simNote, { color: tokens.textSecondary }]}>
-          {tier === 'unpaired'
-            ? '当前未配对，寄出后仅在本机模拟保存，不会同步给 TA。'
-            : '本机演示：寄出后仅在本机模拟保存，不会同步给 TA。'}
+          {tier === 'paired'
+            ? '寄出后封存送达 TA，拆封前内容严格脱敏。'
+            : '当前未配对，寄出后仅在本机模拟保存，不会同步给 TA。'}
         </Text>
+        {sendError ? (
+          <Text style={[styles.simNote, { color: tokens.textAccent }]}>
+            {sendError}
+          </Text>
+        ) : null}
 
         <View style={styles.actionRow}>
           <SecondaryButton flex label="返回修改" onPress={() => router.back()} />
           <PrimaryButton
             flex
-            label={sending ? '寄出中...' : '本机模拟寄出'}
+            label={sending ? '寄出中...' : tier === 'paired' ? '寄出胶囊' : '本机模拟寄出'}
             onPress={handleSend}
             disabled={sending}
           />
