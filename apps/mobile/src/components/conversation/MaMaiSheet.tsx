@@ -16,12 +16,8 @@ export interface MaMaiSheetProps {
   /** 0.85–0.90 of screen height; clamped by maMaiSheetHeight. */
   heightFraction?: number;
   title?: string;
-  /**
-   * Content slot. FE-08 (#14) owns the MaMai conversation content
-   * (SSE stream, structured blocks, AgentComposer); this host shell only
-   * provides the drawer container, raise/close behaviour, height and the
-   * opaque background. Do not implement SSE content here.
-   */
+  /** Hide default shell header when embedding a child that renders its own header (e.g. MaMaiChatContent). */
+  showHeader?: boolean;
   children?: ReactNode;
 }
 
@@ -36,6 +32,7 @@ export function MaMaiSheet({
   onClose,
   heightFraction,
   title = '麦麦 · 你的私密关系助手',
+  showHeader = true,
   children,
 }: MaMaiSheetProps) {
   const tokens = useThemeTokens();
@@ -59,6 +56,7 @@ export function MaMaiSheet({
         <View
           style={[
             styles.sheet,
+            !showHeader && styles.sheetFlush,
             {
               height: sheetHeight,
               backgroundColor: tokens.overlayOpaqueBg,
@@ -66,26 +64,28 @@ export function MaMaiSheet({
             },
           ]}
         >
-          <View style={styles.header}>
+          <View style={showHeader ? styles.header : styles.headerFlush}>
             <View
               style={[styles.grabber, { backgroundColor: tokens.textSecondary }]}
             />
-            <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: tokens.textPrimary }]}>
-                {title}
-              </Text>
-              <Pressable
-                accessibilityLabel="关闭"
-                onPress={onClose}
-                style={[styles.closeButton, { backgroundColor: tokens.tabBarActiveBg }]}
-              >
-                <Text style={[styles.closeGlyph, { color: tokens.textAccent }]}>
-                  ✕
+            {showHeader ? (
+              <View style={styles.headerRow}>
+                <Text style={[styles.title, { color: tokens.textPrimary }]}>
+                  {title}
                 </Text>
-              </Pressable>
-            </View>
+                <Pressable
+                  accessibilityLabel="关闭"
+                  onPress={onClose}
+                  style={[styles.closeButton, { backgroundColor: tokens.tabBarActiveBg }]}
+                >
+                  <Text style={[styles.closeGlyph, { color: tokens.textAccent }]}>
+                    ✕
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
-          <View style={styles.contentSlot}>
+          <View style={[styles.contentSlot, !showHeader && styles.contentSlotFlush]}>
             {children ?? (
               <Text style={[styles.placeholder, { color: tokens.textSecondary }]}>
                 麦麦对话内容区（由 FE-08 接入）
@@ -113,9 +113,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingVertical: 14,
+    paddingBottom: 14,
+  },
+  sheetFlush: {
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
   header: { gap: 10 },
+  headerFlush: { paddingBottom: 4 },
   grabber: {
     alignSelf: 'center',
     width: 44,
@@ -141,6 +146,9 @@ const styles = StyleSheet.create({
   contentSlot: {
     flex: 1,
     paddingTop: 14,
+  },
+  contentSlotFlush: {
+    paddingTop: 0,
   },
   placeholder: { fontSize: 13, textAlign: 'center', paddingTop: 32 },
 });

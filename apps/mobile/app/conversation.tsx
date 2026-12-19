@@ -448,6 +448,7 @@ export default function ConversationScreen() {
 
       <MaMaiSheet
         visible={maMaiSheetVisible}
+        showHeader={false}
         onClose={() => setMaMaiSheetVisible(false)}
       >
         <MaMaiChatContent
@@ -612,9 +613,6 @@ const styles = StyleSheet.create({
   },
   quoteBarText: { flex: 1, fontSize: 12 },
   quoteBarClose: { fontSize: 14, fontWeight: '700' },
-  sheetSlot: { gap: 12 },
-  sheetContext: { fontSize: 13, lineHeight: 19 },
-  sheetPlaceholder: { fontSize: 13, lineHeight: 20 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   mediationSheet: {

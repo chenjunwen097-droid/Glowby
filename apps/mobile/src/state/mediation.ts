@@ -127,6 +127,10 @@ export function reduceMediation(
 ): MediationTransition {
   switch (action.type) {
     case 'SET_DRAFT':
+      // Ignore post-send clears emitted by ComposerBase while user is choosing/editing options.
+      if (state.phase !== 'composing') {
+        return { state, sendEffect: null };
+      }
       return {
         state: { ...state, draft: action.text, error: null },
         sendEffect: null,

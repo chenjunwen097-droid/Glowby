@@ -41,6 +41,11 @@ describe('bilateral mediation state machine (ADR-0002)', () => {
     expect(step.sendEffect).toBeNull();
     state = step.state;
 
+    // Post-send clear from ComposerBase while choosing must not wipe the saved draft
+    step = reduceMediation(state, { type: 'SET_DRAFT', text: '' });
+    expect(step.state.draft).toBe('你总是这么晚才回消息');
+    state = step.state;
+
     // Canceling restores the draft locally and sends nothing
     step = reduceMediation(state, { type: 'CANCEL_CHOICE' });
     expect(step.sendEffect).toBeNull();

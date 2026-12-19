@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '../src/components';
 import { AgentComposer, type ComposerVoiceResult } from '../src/components/composer';
@@ -81,13 +82,10 @@ export default function MediationScreen() {
       return;
     }
     setNotice(null);
-    const withDraft = reduceMediation(state, { type: 'SET_DRAFT', text: trimmed }).state;
     dispatch({ type: 'SET_DRAFT', text: trimmed });
-    const req = reduceMediation(withDraft, { type: 'REQUEST_POLISH' }).state;
     dispatch({ type: 'REQUEST_POLISH' });
     // Local rule-based fallback relay until backend `bilateral-relay` connects (INT-M1-02).
-    const relay = buildLocalRelaySuggestions(req.draft);
-    dispatch({ type: 'RELAY_READY', relay });
+    dispatch({ type: 'RELAY_READY', relay: buildLocalRelaySuggestions(trimmed) });
   };
 
   const handleTranscribeVoice = (_voice: ComposerVoiceResult) => {
@@ -128,7 +126,7 @@ export default function MediationScreen() {
             onPress={() =>
               router.push(
                 (tier === 'guest'
-                  ? '/(auth)/login?next=%2Fmediation'
+                  ? `/(auth)/login?next=${encodeURIComponent(`/mediation?mode=${mode}`)}`
                   : '/pairing') as never,
               )
             }
@@ -264,9 +262,16 @@ export default function MediationScreen() {
             <Pressable
               accessibilityLabel={`确认发送给 ${partnerName}`}
               onPress={handleConfirmSend}
-              style={[styles.confirmBtn, { backgroundColor: tokens.textAccent }]}
+              style={styles.confirmBtnWrap}
             >
-              <Text style={styles.confirmBtnText}>确认发送给 {partnerName}</Text>
+              <LinearGradient
+                colors={tokens.ctaGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.confirmBtn}
+              >
+                <Text style={styles.confirmBtnText}>确认发送给 {partnerName}</Text>
+              </LinearGradient>
             </Pressable>
           </View>
         ) : (
@@ -354,9 +359,13 @@ const styles = StyleSheet.create({
     padding: 0,
     minHeight: 24,
   },
-  confirmBtn: {
+  confirmBtnWrap: {
     height: 44,
     borderRadius: 22,
+    overflow: 'hidden',
+  },
+  confirmBtn: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
