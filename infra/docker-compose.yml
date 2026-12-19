@@ -39,7 +39,20 @@ services:
     entrypoint: ["/bin/sh","-ec"]
     command:
       - |
-        until mc alias set local http://minio:9000 timemate "$$PASSWORD"; do sleep 2; done
+        # Bounded retry (~60s): wrong credentials or an unreachable MinIO
+        # must fail fast with a diagnosis instead of hanging api forever
+        # (api waits on this service completing successfully).
+        attempt=1
+        max_attempts=30
+        until mc alias set local http://minio:9000 timemate "$$PASSWORD" >/dev/null 2>&1; do
+          if [ "$$attempt" -ge "$$max_attempts" ]; then
+            echo "minio-init: could not reach/authenticate to MinIO at http://minio:9000 after $$max_attempts attempts (~60s); check the minio service health and that MINIO_PASSWORD matches the MinIO root password" >&2
+            exit 1
+          fi
+          echo "minio-init: waiting for MinIO (attempt $$attempt/$$max_attempts)"
+          attempt=$$((attempt + 1))
+          sleep 2
+        done
         mc mb --ignore-existing local/timemate
   migrate:
     <<: *api
