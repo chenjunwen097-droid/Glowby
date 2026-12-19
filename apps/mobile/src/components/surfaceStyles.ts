@@ -18,6 +18,9 @@ export interface SurfaceStyleContract {
   backgroundGradient: readonly [string, string, ...string[]] | null;
   glowAlpha: number;
   glowColor: string;
+  rimHighlight: string;
+  innerShade: readonly [string, string];
+  ambientGlowAlpha: number;
   outerStyle: ViewStyle;
   contentStyle: ViewStyle;
 }
@@ -37,6 +40,9 @@ export function getSurfaceStyleContract(
   const borderRadius = options.borderRadius ?? (level === 'L3' ? 28 : level === 'L2' ? 22 : 18);
   const hasExplicitHeight = options.hasExplicitHeight ?? false;
   const opaque = options.opaque ?? false;
+  const rimHighlight = tokens.cardRimHighlight;
+  const innerShade = tokens.cardInnerShade;
+  const ambientGlowAlpha = tokens.cardAmbientGlowAlpha;
 
   if (level === 'L1') {
     return {
@@ -48,6 +54,9 @@ export function getSurfaceStyleContract(
       backgroundGradient: null,
       glowAlpha: 0,
       glowColor: tokens.glowWarmColor,
+      rimHighlight,
+      innerShade,
+      ambientGlowAlpha: 0,
       outerStyle: {
         borderRadius,
       },
@@ -77,6 +86,9 @@ export function getSurfaceStyleContract(
     backgroundGradient,
     glowAlpha,
     glowColor: tokens.glowWarmColor,
+    rimHighlight,
+    innerShade,
+    ambientGlowAlpha: opaque ? 0 : ambientGlowAlpha,
     outerStyle: {
       borderRadius,
       shadowColor: tokens.shadowColor,

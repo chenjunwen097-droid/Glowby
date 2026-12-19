@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMode, useThemeTokens, type ThemeMode } from '../theme';
+
+const AMBIENT_ORB = require('../../assets/home/amber-glow-soft.png');
 
 export interface ScreenProps {
   mode?: ThemeMode;
@@ -27,6 +29,7 @@ export function Screen({
   const tokens = useThemeTokens(mode);
   const insets = useSafeAreaInsets();
   const [topRightOrbColor, midOrbColor, bottomOrbColor] = tokens.orbs;
+  const orbOpacity = tokens.orbOpacity;
 
   return (
     <View style={[styles.root, style]}>
@@ -39,18 +42,35 @@ export function Screen({
         pointerEvents="none"
       />
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <View style={[styles.orbTopRight, { backgroundColor: topRightOrbColor }]} />
-        <View
+        <Image
+          source={AMBIENT_ORB}
+          tintColor={topRightOrbColor}
+          resizeMode="stretch"
+          style={[styles.orbTopRight, { opacity: orbOpacity[0] }]}
+        />
+        <Image
+          source={AMBIENT_ORB}
+          tintColor={midOrbColor}
+          resizeMode="stretch"
           style={[
             mode === 'dark' ? styles.orbMidRight : styles.orbMidLeft,
-            { backgroundColor: midOrbColor },
+            { opacity: orbOpacity[1] },
           ]}
         />
-        <View
+        <Image
+          source={AMBIENT_ORB}
+          tintColor={bottomOrbColor}
+          resizeMode="stretch"
           style={[
             mode === 'dark' ? styles.orbBottom : styles.orbBottomRight,
-            { backgroundColor: bottomOrbColor },
+            { opacity: orbOpacity[2] },
           ]}
+        />
+        <LinearGradient
+          colors={tokens.bgVignette}
+          start={{ x: 0, y: 0.3 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
         />
       </View>
       <View
@@ -77,47 +97,37 @@ const styles = StyleSheet.create({
   },
   orbTopRight: {
     position: 'absolute',
-    top: -60,
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    opacity: 0.55,
+    top: -150,
+    right: -140,
+    width: 440,
+    height: 440,
   },
   orbMidRight: {
     position: 'absolute',
-    top: '38%',
-    right: -90,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    opacity: 0.45,
+    top: '30%',
+    right: -170,
+    width: 400,
+    height: 400,
   },
   orbMidLeft: {
     position: 'absolute',
-    top: '36%',
-    left: -90,
-    width: 230,
-    height: 230,
-    borderRadius: 115,
-    opacity: 0.5,
+    top: '28%',
+    left: -170,
+    width: 420,
+    height: 420,
   },
   orbBottom: {
     position: 'absolute',
-    bottom: -90,
-    left: '15%',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    opacity: 0.42,
+    bottom: -170,
+    left: '4%',
+    width: 460,
+    height: 460,
   },
   orbBottomRight: {
     position: 'absolute',
-    bottom: -80,
-    right: -60,
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    opacity: 0.48,
+    bottom: -160,
+    right: -130,
+    width: 440,
+    height: 440,
   },
 });

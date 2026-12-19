@@ -117,7 +117,10 @@ export default function HomeScreen() {
             </Text>
             <Pressable
               onPress={() => router.push('/emotion/card' as never)}
-              style={styles.heroCtaWrap}
+              style={[
+                styles.heroCtaWrap,
+                { shadowColor: tokens.ctaBloomColor },
+              ]}
             >
               <LinearGradient
                 colors={tokens.ctaGradient}
@@ -125,6 +128,10 @@ export default function HomeScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.heroCta}
               >
+                <View
+                  pointerEvents="none"
+                  style={[styles.heroCtaHighlight, { backgroundColor: tokens.ctaHighlight }]}
+                />
                 <Text style={styles.heroCtaText}>写下此刻心情 ›</Text>
               </LinearGradient>
             </Pressable>
@@ -424,11 +431,26 @@ const styles = StyleSheet.create({
   heroCtaWrap: {
     alignSelf: 'flex-start',
     borderRadius: 20,
-    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 1,
+    shadowRadius: 12,
+    elevation: 4,
   },
   heroCta: {
     paddingHorizontal: 14,
     paddingVertical: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  heroCtaHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: StyleSheet.hairlineWidth,
   },
   heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   heroArt: { width: 128, height: 96 },

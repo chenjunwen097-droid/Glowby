@@ -7,6 +7,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../theme';
 import { GlassSurface } from './GlassSurface';
@@ -112,11 +113,17 @@ export function FloatingTabBar({
                 styles.activePill,
                 {
                   width: tabWidth,
-                  backgroundColor: tokens.tabBarActiveBg,
                   transform: [{ translateX }],
                 },
               ]}
-            />
+            >
+              <LinearGradient
+                colors={tokens.tabBarActiveGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.activePillFill}
+              />
+            </Animated.View>
           ) : null}
           {state.routes.map((route, index) => {
             const focused = state.index === index;
@@ -200,6 +207,11 @@ const styles = StyleSheet.create({
     top: 2,
     bottom: 2,
     left: 0,
+    borderRadius: 26,
+    overflow: 'hidden',
+  },
+  activePillFill: {
+    flex: 1,
     borderRadius: 26,
   },
   tabItem: {

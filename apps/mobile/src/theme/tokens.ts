@@ -50,6 +50,13 @@ export const THEME_TOKENS = {
     ctaBloomColor: 'rgba(223,164,92,0.42)',
     shadowColor: '#0A0603',
     glowWarmColor: '#F4C482',
+    bgVignette: ['rgba(10,6,3,0)', 'rgba(10,6,3,0.52)'] as const,
+    orbOpacity: [0.92, 0.78, 0.86] as const,
+    cardRimHighlight: 'rgba(255,244,224,0.42)',
+    cardInnerShade: ['rgba(10,6,3,0)', 'rgba(10,6,3,0.36)'] as const,
+    cardAmbientGlowAlpha: 0.26,
+    ctaHighlight: 'rgba(255,250,240,0.62)',
+    tabBarActiveGradient: ['rgba(244,196,130,0.42)', 'rgba(223,164,92,0.22)'] as const,
   },
   light: {
     bgGradient: ['#FEEFDC', '#FBF0E6'] as const,
@@ -71,6 +78,13 @@ export const THEME_TOKENS = {
     ctaBloomColor: 'rgba(241,180,111,0.45)',
     shadowColor: '#8A5E34',
     glowWarmColor: '#F7C894',
+    bgVignette: ['rgba(255,255,255,0)', 'rgba(241,180,111,0.20)'] as const,
+    orbOpacity: [0.9, 0.8, 0.85] as const,
+    cardRimHighlight: 'rgba(255,255,255,0.98)',
+    cardInnerShade: ['rgba(241,180,111,0)', 'rgba(241,180,111,0.16)'] as const,
+    cardAmbientGlowAlpha: 0.42,
+    ctaHighlight: 'rgba(255,255,255,0.72)',
+    tabBarActiveGradient: ['rgba(249,212,167,0.72)', 'rgba(241,180,111,0.34)'] as const,
   },
 } as const;
 
