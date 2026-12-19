@@ -367,7 +367,7 @@ apps/api/app/
 | **沉浸房间信道** | `WSS wss://api.<domain>/api/v1/room/live/{couple_id}` | Socket 生命周期驱动 `RoomPresenceTracker` 同在状态 | `room.copresence`、`room.atmosphere_updated`、`room.lamp_resonance`、`room.print_added/removed` |
 | **麦麦流式问答** | `POST /api/v1/mamai/messages/stream`（`text/event-stream`） | `Bearer <JWT>` + `client_request_id` / `Idempotency-Key` | SSE：`meta` → `delta` → `done`（含表格/选择题/草稿卡 JSON）；断流回退普通 POST 幂等重放 |
 | **对象存储直传与媒体配额** | `HTTPS https://media.<domain>`（内网 `http://minio:9000`） | 服务端用 `S3_PUBLIC_ENDPOINT` 直接生成 SigV4 预签名 URL（严禁内网 URL 字符串替换 host）。**硬上限**：图/拍立得/头像 `≤ 10 MB`；语音/胶囊原声 `≤ 60s`（`.m4a`）；视频 `≤ 50 MB` 且 `≤ 60s`；文件 `≤ 20 MB`（禁可执行后缀） | 客户端直接 `PUT` 上传，服务端按 `couple_id` 路径前缀校验权限 |
-| **认证与防爆破限流** | Redis 令牌桶 + 滑动窗口 | 邮箱验证码/重置码：`60s` 冷却、`15m` 有效、错 `5` 次作废、单 IP 每小时 `≤ 10` 次；6 位数字配对码：单用户每小时错 `≤ 10` 次 | 防止邮件接口盗刷与 6 位配对码枚举 |
+| **认证与防爆破限流** | Postgres 限流表 + 滑动窗口（单实例，不引入 Redis） | 邮箱验证码/重置码：`60s` 冷却、`15m` 有效、错 `5` 次作废、单 IP 每小时 `≤ 10` 次；6 位数字配对码：单用户每小时错 `≤ 10` 次 | 防止邮件接口盗刷与 6 位配对码枚举 |
 | **系统离线推送** | JPush Android SDK + 极光 REST API | 守夜模式与持有活跃 `/live` WS 时静默免推；**推送体严禁携带任何聊天或胶囊正文** | 新消息、定时胶囊送达、想念、状态更新、冲突温和沟通邀请 |
 | **硬件同步扩展（预留）** | FastAPI `DollMqttBridge` → MQTT Broker (`doll/{pair}/{slot}/...`) | 仅处理灯语 4 态、守夜、亮度与想念；**按 `couple_id` 派生独立 Topic 与设备凭证，不与情感胶囊产生任何联动** | 玩偶端灯光状态同步（V1 纯软件，保留接口） |
 
@@ -379,26 +379,25 @@ apps/api/app/
 
 - **计算资源**：Ubuntu 22.04+，**推荐最低配置 `2 vCPU / 4 GiB RAM`**（若选用 `2 GiB RAM + 2 GiB Swap` 紧凑机型，须通过配置档关闭本地 FunASR PyTorch 容器，语音转文字降级走云端 STT API 以防 OOM）。
 - **域名与 TLS 网关**：准备已备案域名，配置 A 记录 `api.<domain>`（API + WSS）与 `media.<domain>`（MinIO S3）；宿主机 Nginx 监听 `80/443`，Certbot 自动续期证书，反代 `api.<domain>` → `127.0.0.1:8001`（开启 WebSocket `Upgrade` 透传），`media.<domain>` → `127.0.0.1:9000`。
-- **安全组放行端口**：仅开放 `22`、`80/443`；`5432`（Postgres）、`6379`（Redis）、`9001`（MinIO Console）**全部绑定 `127.0.0.1`**，运维通过 SSH 隧道访问。
+- **安全组放行端口**：仅开放 `22`、`80/443`；`5432`（Postgres）、`9001`（MinIO Console）**全部绑定 `127.0.0.1`**，运维通过 SSH 隧道访问。
 
 ### 5.2 Docker Compose 核心服务编排
 
 1. **`postgres`**：`pgvector/pgvector:pg16`（`shared_buffers=256MB`, `max_connections=50`）。
-2. **`redis`**：`redis:7-alpine`（`--appendonly yes` + 密码认证）。
-3. **`minio` & `minio-init`**：私有存储桶 `app-private`（禁用匿名访问，仅允许预签名 URL 读写）。
-4. **`funasr`**（可选 Profile）：轻量化 GGUF SenseVoice 服务（或 `--profile bundled-stt`），仅暴露内网 `http://funasr:8000`；`api` 容器内置 `ffmpeg` 将 `.m4a` 转为 `16kHz mono .wav`。
-5. **`api-migrate`**：执行 `alembic -c alembic.ini upgrade head` 后退出。
-6. **`api`**：Python 3.12-slim，`uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 1 --proxy-headers --forwarded-allow-ips <nginx_ip>`，内置 30 秒定时胶囊协程。
-7. **`jobs`**：每小时执行维护脚本（解绑 30 天物理清理、90 天 Trace 清理、`% 24` 错峰记忆汇总）。
-8. **`api-seed`**：按需写入 RAG 知识卡片并调用智谱 `embedding-3` 计算 1024 维向量。
+2. **`minio` & `minio-init`**：私有存储桶 `app-private`（禁用匿名访问，仅允许预签名 URL 读写）。
+3. **`funasr`**（可选 Profile）：轻量化 GGUF SenseVoice 服务（或 `--profile bundled-stt`），仅暴露内网 `http://funasr:8000`；`api` 容器内置 `ffmpeg` 将 `.m4a` 转为 `16kHz mono .wav`。
+4. **`api-migrate`**：执行 `alembic -c alembic.ini upgrade head` 后退出。
+5. **`api`**：Python 3.12-slim，`uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 1 --proxy-headers --forwarded-allow-ips <nginx_ip>`，内置 30 秒定时胶囊协程。
+6. **`jobs`**：每小时执行维护脚本（解绑 30 天物理清理、90 天 Trace 清理、`% 24` 错峰记忆汇总）。
+7. **`api-seed`**：按需写入 RAG 知识卡片并调用智谱 `embedding-3` 计算 1024 维向量。
 
 ### 5.3 从 0 初始化与上线检查清单
 
 | 阶段 | 必做项 | 说明 |
 | :--- | :--- | :--- |
-| **1. 密钥与环境变量（`.env.prod`）** | 生成高强度随机密钥（`openssl rand -hex 32`） | 必填 `ENVIRONMENT=production`、`JWT_SECRET`、`INVITATION_SECRET`、DB/Redis/MinIO 密码、`DEEPSEEK_API_KEY`、`ZHIPU_API_KEY`、`JPUSH_APP_KEY`/`MASTER_SECRET`、`SMTP_*`（阿里云邮件推送）、`TRACE_ADMIN_TOKEN` |
+| **1. 密钥与环境变量（`.env.prod`）** | 生成高强度随机密钥（`openssl rand -hex 32`） | 必填 `ENVIRONMENT=production`、`JWT_SECRET`、`INVITATION_SECRET`、DB/MinIO 密码、`DEEPSEEK_API_KEY`、`ZHIPU_API_KEY`、`JPUSH_APP_KEY`/`MASTER_SECRET`、`SMTP_*`（阿里云邮件推送）、`TRACE_ADMIN_TOKEN` |
 | **2. 数据与镜像备份脚本** | 配置每日定时 `pg_dump` + `mc mirror` + `SHA256SUMS` | 必须同步配置异地备份目标（如 OSS），避免单机损毁丢失数据 |
-| **3. 服务端启动与健康核验** | 拉起存储 → 迁移 → RAG Seed → 起 `api` 与 `jobs` | 验证 `GET /api/v1/health` 返回 `200` 且 `GET /api/v1/health/dependencies` 中 `database`、`redis`、`object_storage` 均 `ready`；验证 `/docs` 已关闭 |
+| **3. 服务端启动与健康核验** | 拉起存储 → 迁移 → RAG Seed → 起 `api` 与 `jobs` | 验证 `GET /api/v1/health` 返回 `200` 且 `GET /api/v1/health/dependencies` 中 `database`、`object_storage` 均 `ready`；验证 `/docs` 已关闭 |
 | **4. 移动端打包（Android APK）** | Windows 将构建目录置于短路径（如 `D:\app-build\a\android`）避开 CMake 260 字符上限 | 注入 `EXPO_PUBLIC_API_BASE_URL=https://api.<domain>`，`usesCleartextTraffic=false`，配置 JPush 原生插件与深色启动屏插件，打出 `arm64-v8a` Release APK 后用双台真机完成 M1/M2 全链路验收 |
 
 ---
