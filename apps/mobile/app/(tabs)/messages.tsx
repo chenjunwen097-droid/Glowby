@@ -47,6 +47,7 @@ export default function MessagesScreen() {
         <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>对话</Text>
         <View style={styles.list}>
           <Pressable
+            accessibilityLabel="打开麦麦私密对话"
             onPress={() => {
               const decision = requestAccess('mamai_chat', '/mamai');
               if (decision.outcome === 'allow') {

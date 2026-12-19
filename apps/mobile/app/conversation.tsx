@@ -77,6 +77,9 @@ export default function ConversationScreen() {
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
   const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
+  // Remount sheet content per open so initialDraft (long-press context)
+  // is applied deterministically on every open, not only first mount.
+  const [maMaiSheetSeq, setMaMaiSheetSeq] = useState(0);
   const [mediationSheetVisible, setMediationSheetVisible] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -206,6 +209,7 @@ export default function ConversationScreen() {
       return;
     }
     setMaMaiContext(context);
+    setMaMaiSheetSeq((seq) => seq + 1);
     setMaMaiSheetVisible(true);
   };
 
@@ -451,14 +455,18 @@ export default function ConversationScreen() {
         showHeader={false}
         onClose={() => setMaMaiSheetVisible(false)}
       >
+        {/* FE-08 content in the FE-07 host slot. The quoted context only
+            prefills the private MaMai draft; it is never sent to the
+            partner, and Safety cards stay inside this session (ADR-0003). */}
         <MaMaiChatContent
-          key={maMaiContext ?? 'default'}
-          variant="page"
+          key={maMaiSheetSeq}
+          variant="sheet"
           initialDraft={maMaiContext ?? ''}
           onClose={() => setMaMaiSheetVisible(false)}
           onOpenPreferences={() => {
             setMaMaiSheetVisible(false);
-            setNotice('麦麦守护与偏好页暂未开放，稍后再来试试。');
+            // TODO(FE-13): drop cast once /profile/mamai-settings exists.
+            router.push('/profile/mamai-settings' as never);
           }}
         />
       </MaMaiSheet>

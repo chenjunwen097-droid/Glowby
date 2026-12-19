@@ -5,12 +5,11 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { AgentComposer, type ComposerVoiceResult } from '../components/composer';
 import { useAuth } from '../providers/AuthProvider';
-import { useThemeMode, useThemeTokens } from '../theme';
+import { useThemeTokens } from '../theme';
 import { createSecureTokenStorage } from '../transport/secureTokenStorage';
 import { MaMaiStructuredBlocks } from './MaMaiStructuredBlocks';
 import {
@@ -33,7 +32,6 @@ import {
   type MaMaiConversationItem,
   type MaMaiConversationState,
 } from './mamaiConversation';
-import { mamaiSheetStyleContract } from './mamaiSheet';
 
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
 
@@ -67,9 +65,10 @@ function createDefaultClient(): MaMaiClient {
 
 /**
  * Self-contained MaMai private-chat content (spec.md §2.3.9), shared by the
- * /mamai page and the MaMaiSheet drawer content slot. The drawer host shell
- * itself belongs to FE-07; in `sheet` variant this content mounts at the
- * 85%–90% explicit height with an opaque background (no ghosting).
+ * /mamai page and the MaMaiSheet drawer content slot. The FE-07 host shell
+ * owns the 85%–90% drawer height and opaque background; in `sheet` variant
+ * this content flex-fills the host slot (claiming its own 88% height here
+ * would overflow the sheet and push the composer past its bottom edge).
  *
  * Safety Events stay inside this session only: a safety card is rendered
  * here and never notifies the partner, writes memory, or opens the conflict
@@ -85,8 +84,6 @@ export function MaMaiChatContent({
   initialDraft = '',
 }: MaMaiChatContentProps) {
   const tokens = useThemeTokens();
-  const mode = useThemeMode();
-  const { height: screenHeight } = useWindowDimensions();
   const { tier, requestAccess } = useAuth();
 
   const defaultClientRef = useRef<MaMaiClient | null>(null);
@@ -255,19 +252,12 @@ export function MaMaiChatContent({
     [sendText, tokens],
   );
 
-  const sheetContract = variant === 'sheet' ? mamaiSheetStyleContract(screenHeight, mode) : null;
-
   return (
     <View
       style={[
         styles.root,
-        sheetContract
-          ? {
-              height: sheetContract.height,
-              backgroundColor: sheetContract.backgroundColor,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
-            }
+        variant === 'sheet'
+          ? [styles.sheetRoot, { backgroundColor: tokens.overlayOpaqueBg }]
           : styles.pageRoot,
       ]}
     >
@@ -377,6 +367,8 @@ export function MaMaiChatContent({
 const styles = StyleSheet.create({
   root: { overflow: 'hidden' },
   pageRoot: { flex: 1 },
+  // Fill the FE-07 MaMaiSheet content slot; host owns drawer height.
+  sheetRoot: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
