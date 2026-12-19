@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route, WebSocketRoute
 
-from . import media, profile
+from . import media, profile, push
 from .accounts import (
     HTTPException,
     auth,
@@ -31,6 +31,7 @@ from .validation import validate_request
 lock=threading.RLock()
 events=defaultdict(lambda:deque(maxlen=128))
 presence=Counter()
+online=Counter()
 prefix='/api/v1/'
 
 def emit(c,name,data):
@@ -65,6 +66,8 @@ def dispatch(req,path,d,pending,callbacks):
     if path=='me/password' and d is not None: return profile.change_password(u,d)
     if path=='me/preferences' or path.startswith('me/preferences/'):
         return profile.preferences(u,path,d)
+    if path=='push/devices' and d is not None: return push.register(u,d)
+    if path=='push/devices/unregister' and d is not None: return push.unregister(u,d)
     if path=='relationship-evaluations' and d is None:
         return profile.relationship_evaluations(m)
     if path=='media/presign' and d and d.get('download_avatar') is True:
@@ -132,6 +135,7 @@ def transaction(req,path,d):
             raise
         with lock:
             for event in pending: emit(*event)
+    push.dispatch_async(pending,lambda c,u: online[c,u]>0)
     for callback in callbacks:
         try: callback()
         except OSError: raise HTTPException(503,'Email unavailable') from None
@@ -193,10 +197,13 @@ async def live(ws):
     c=ws.path_params['couple_id']
     room='/room/' in ws.url.path
     joined=False
+    joined_online=False
     try:
         seq=int(ws.query_params.get('since_seq',0))
         u,_=await run_in_threadpool(poll,ws,c,room,seq)
         await ws.accept(subprotocol="timemate" if not ws.headers.get("authorization") else None)
+        with lock: online[c,u]+=1
+        joined_online=True
         if room:
             with session(),lock:
                 presence[c,u]+=1
@@ -214,6 +221,8 @@ async def live(ws):
     except (HTTPException,ValueError):
         await ws.close(4403)
     finally:
+        if joined_online:
+            with lock: online[c,u]-=1
         if joined:
             with session(),lock:
                 presence[c,u]-=1
@@ -241,6 +250,7 @@ def tick():
             db.commit()
             with lock:
                 for event in pending: emit(*event)
+            push.dispatch_async(pending,lambda c,u: online[c,u]>0)
         except Exception:
             db.rollback()
             logging.exception('Delivery sweep failed')
