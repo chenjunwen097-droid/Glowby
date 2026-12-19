@@ -3,7 +3,7 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { CapsuleAudioPlayer, GlassSurface, Screen } from '../../src/components';
+import { CapsuleAudioPlayer, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useCapsules } from '../../src/providers';
 import { formatCapsuleScheduleLabel } from '../../src/state/capsule';
 import { EMOTION_LABELS } from '../../src/state/statusCard';
@@ -67,6 +67,7 @@ export default function CapsuleResultScreen() {
         </Pressable>
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>预览与试拆封</Text>
+        <LocalDemoBanner subject="情感胶囊" />
         <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
           {draft.scheduleMode === 'scheduled' && draft.scheduledDeliverAt
             ? `定时寄出 · ${formatCapsuleScheduleLabel(draft.scheduledDeliverAt)}`
@@ -131,11 +132,11 @@ export default function CapsuleResultScreen() {
           </GlassSurface>
         </Animated.View>
 
-        {tier === 'unpaired' ? (
-          <Text style={[styles.simNote, { color: tokens.textSecondary }]}>
-            当前未配对，寄出后仅在本机模拟保存。
-          </Text>
-        ) : null}
+        <Text style={[styles.simNote, { color: tokens.textSecondary }]}>
+          {tier === 'unpaired'
+            ? '当前未配对，寄出后仅在本机模拟保存，不会同步给 TA。'
+            : '本机演示：寄出后仅在本机模拟保存，不会同步给 TA。'}
+        </Text>
 
         <View style={styles.actionRow}>
           <Pressable
@@ -152,7 +153,7 @@ export default function CapsuleResultScreen() {
               style={styles.ctaBtn}
             >
               <Text style={styles.ctaText}>
-                {sending ? '寄出中...' : tier === 'unpaired' ? '本机模拟寄出' : '发送给 TA'}
+                {sending ? '寄出中...' : '本机模拟寄出'}
               </Text>
             </LinearGradient>
           </Pressable>

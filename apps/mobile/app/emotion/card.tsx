@@ -14,7 +14,7 @@ import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { EMOTION_KEYS, type EmotionKey } from '../../src/assets/placeholderSpec';
 import { getProfileAvatarLetter, getProfileDisplayName } from '../../src/auth/authValidation';
-import { Screen } from '../../src/components';
+import { LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useStatusCards } from '../../src/providers';
 import {
   EMOTION_LABELS,
@@ -135,6 +135,8 @@ export default function StatusCardEditorScreen() {
           <Text style={[styles.headerTitle, { color: primaryInk }]}>状态卡片</Text>
           <View style={styles.headerSpacer} />
         </View>
+
+        <LocalDemoBanner subject="状态卡" />
 
         {/* Taped Tilted Polaroid Card */}
         <View style={styles.polaroidStage}>

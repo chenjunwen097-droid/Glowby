@@ -63,6 +63,20 @@ else:
                "ON status_cards(couple_id,created_at,id)")
     db.execute("CREATE INDEX IF NOT EXISTS status_cards_active "
                "ON status_cards(user_id,superseded_at,removed_at,expires_at)")
+    # AUDIT-03 (#62): add contract columns to a pre-existing local database.
+    for table, column, kind in [
+            ("messages", "capsule_emotion", "text"),
+            ("messages", "capsule_audio_object_key", "text"),
+            ("messages", "capsule_audio_duration_sec", "int"),
+            ("messages", "capsule_transcript", "text"),
+            ("status_cards", "emotion", "text"),
+            ("status_cards", "photo_object_key", "text"),
+            ("room_darkroom_prints", "author_id", "text"),
+            ("room_darkroom_prints", "note", "text"),
+            ("room_darkroom_prints", "created_at", "bigint")]:
+        existing = [r[1] for r in db.execute(f"pragma table_info({table})")]
+        if existing and column not in existing:
+            db.execute(f"alter table {table} add column {column} {kind}")
     db.executescript(Path(__file__).with_name("0002.sql").read_text())
 
 

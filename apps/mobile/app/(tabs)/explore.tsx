@@ -24,7 +24,11 @@ export default function ExploreScreen() {
         </Text>
 
         {/* Card 1: Immersive Room (Surface L3) */}
-        <Pressable onPress={() => router.push('/room' as never)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="进入沉浸房间"
+          onPress={() => router.push('/room' as never)}
+        >
           <GlassSurface level="L3" contentStyle={styles.roomCard}>
             <View style={styles.roomCoverWrap}>
               <Image
@@ -54,7 +58,11 @@ export default function ExploreScreen() {
         </Pressable>
 
         {/* Card 2: Common Memories (Surface L2) */}
-        <Pressable onPress={() => router.push('/memories' as never)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="翻开共同回忆"
+          onPress={() => router.push('/memories' as never)}
+        >
           <GlassSurface level="L2" contentStyle={styles.memoriesCard}>
             <View style={styles.memoriesTop}>
               <Text style={[styles.memoriesTitle, { color: tokens.textPrimary }]}>共同回忆</Text>
