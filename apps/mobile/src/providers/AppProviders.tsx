@@ -11,6 +11,7 @@ import { CoupleProvider } from './CoupleProvider';
 import { DollProvider } from './DollProvider';
 import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
 import { PushProvider } from './PushProvider';
+import { StatusCardProvider } from './StatusCardProvider';
 import { ThemeProvider } from './ThemeProvider';
 
 /**
@@ -54,10 +55,12 @@ export function AppProviders({ children }: AppProvidersProps) {
                 <DollProvider>
                   <CoupleProvider>
                     <GlobalRealtimeProvider>
-                      <ConflictOverlaySlot />
-                      {children}
-                      <AccessGateModal />
-                      <LaunchSplashOverlay visible={splashVisible} />
+                      <StatusCardProvider>
+                        <ConflictOverlaySlot />
+                        {children}
+                        <AccessGateModal />
+                        <LaunchSplashOverlay visible={splashVisible} />
+                      </StatusCardProvider>
                     </GlobalRealtimeProvider>
                   </CoupleProvider>
                 </DollProvider>

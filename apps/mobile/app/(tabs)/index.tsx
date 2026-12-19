@@ -1,48 +1,525 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
-import { useThemeTokens } from '../../src/theme';
+import type { StatusCardDto } from '../../src/contracts/api';
+import { useAuth, useDoll, useStatusCards } from '../../src/providers';
+import {
+  EMOTION_LABELS,
+  getHomeStatusLayout,
+  getRemainingHoursLabel,
+  isStatusCardActive,
+} from '../../src/state/statusCard';
+import { useThemeMode, useThemeTokens } from '../../src/theme';
+
+const BRAND_CUTOUT = require('../../assets/images/brand-cutout.png');
+const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
+const HERO_DARK = require('../../assets/home/hero-scene-dark.png');
+const HERO_LIGHT = require('../../assets/home/hero-scene-light.png');
+const ARTIFACT_DOLL_DARK = require('../../assets/home/artifact-doll-dark.png');
+const ARTIFACT_DOLL_LIGHT = require('../../assets/home/artifact-doll-light.png');
+const ARTIFACT_CAPSULE_DARK = require('../../assets/home/artifact-capsule-dark.png');
+const ARTIFACT_CAPSULE_LIGHT = require('../../assets/home/artifact-capsule-light.png');
 
 export default function HomeScreen() {
-  const tokens = useThemeTokens();
+  const mode = useThemeMode();
+  const tokens = useThemeTokens(mode);
+  const router = useRouter();
+  const { height } = useWindowDimensions();
+  const compact = height < 760;
 
-  // TODO(FE-04): Implement Home layout (Brand header + Hero L3 + Status cards + Doll/Capsule row)
+  const { requestAccess } = useAuth();
+  const { myState, partnerState, dndEnabled } = useDoll();
+  const { myCard, partnerCard, removeMyCard } = useStatusCards();
+
+  const [selectedCard, setSelectedCard] = useState<{
+    card: StatusCardDto;
+    isOwn: boolean;
+  } | null>(null);
+  const [inlineHint, setInlineHint] = useState<string | null>(null);
+
+  const layout = getHomeStatusLayout(myCard, partnerCard);
+
+  const handleMaMaiShortcut = () => {
+    const decision = requestAccess('mamai_chat', '/mamai');
+    if (decision.outcome === 'allow') {
+      setInlineHint('麦麦私密对话将在 FE-08 接入');
+    }
+  };
+
   return (
     <Screen>
-      <View style={styles.container}>
-        <GlassSurface level="L3" contentStyle={styles.card}>
-          <View style={styles.row}>
-            <DollGlowDot state="home" />
-            <Text style={[styles.title, { color: tokens.textPrimary }]}>TimeMate Home</Text>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { gap: compact ? 12 : 16, paddingTop: compact ? 10 : 16 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 1. Top Brand Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.brandLeft}>
+            <Image source={BRAND_CUTOUT} style={styles.brandIcon} resizeMode="contain" />
+            <View>
+              <Text style={[styles.brandTitle, { color: tokens.textPrimary }]}>TimeMate</Text>
+              <Text style={[styles.brandSub, { color: tokens.textSecondary }]}>
+                在意彼此，也照顾自己
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-            FE-01 Foundation Ready
-          </Text>
+
+          <View style={styles.headerRight}>
+            <View style={styles.dollStack}>
+              <Pressable
+                onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+                style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
+              >
+                <DollGlowDot state={partnerState} size={8} />
+                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>TA 状态</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+                style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
+              >
+                <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
+                <Text style={[styles.pillText, { color: tokens.textPrimary }]}>你状态</Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={handleMaMaiShortcut}
+              style={[styles.mamaiBtn, { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg }]}
+            >
+              <Image source={MAMAI_AVATAR} style={styles.mamaiAvatar} resizeMode="contain" />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* 2. Hero Main Card (Surface L3) */}
+        <GlassSurface
+          level="L3"
+          contentStyle={[styles.heroCard, { paddingVertical: compact ? 16 : 20 }]}
+        >
+          <View style={styles.heroLeft}>
+            <Text style={[styles.heroText, { color: tokens.textPrimary }]}>
+              今天过得怎么样？选一张照片和心情，分享你的状态
+            </Text>
+            <Pressable
+              onPress={() => router.push('/emotion/card' as never)}
+              style={styles.heroCtaWrap}
+            >
+              <LinearGradient
+                colors={tokens.ctaGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroCta}
+              >
+                <Text style={styles.heroCtaText}>写下此刻心情 ›</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+          <Image
+            source={mode === 'dark' ? HERO_DARK : HERO_LIGHT}
+            style={[styles.heroArt, compact && styles.heroArtCompact]}
+            resizeMode="contain"
+          />
         </GlassSurface>
-      </View>
+
+        {/* 3. Your Status Section (48h TTL) */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
+            <Pressable onPress={() => router.push('/emotion/card' as never)}>
+              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
+                双方可见 · 48 小时后下线 ›
+              </Text>
+            </Pressable>
+          </View>
+
+          {layout === 'empty' ? (
+            <Pressable onPress={() => router.push('/emotion/card' as never)}>
+              <GlassSurface level="L1" contentStyle={styles.emptyStatusCard}>
+                <Text style={[styles.emptyCloud, { color: tokens.textAccent }]}>☁</Text>
+                <View style={styles.emptyTextWrap}>
+                  <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
+                    还没有此刻的状态卡片
+                  </Text>
+                  <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
+                    点这里留下一句今天的心情或照片，48 小时内彼此可见
+                  </Text>
+                </View>
+              </GlassSurface>
+            </Pressable>
+          ) : layout === 'single' ? (
+            (() => {
+              const activeCard = isStatusCardActive(myCard) ? myCard : partnerCard;
+              if (!activeCard) return null;
+              const isOwn = activeCard.id === myCard?.id;
+              return (
+                <Pressable onPress={() => setSelectedCard({ card: activeCard, isOwn })}>
+                  <GlassSurface level="L2" contentStyle={styles.singleStatusCard}>
+                    <Image
+                      source={EMOTION_ASSETS[activeCard.emotion]}
+                      style={styles.statusEmotionIcon}
+                    />
+                    <View style={styles.singleStatusBody}>
+                      <View style={styles.statusTopLine}>
+                        <Text style={[styles.statusOwner, { color: tokens.textAccent }]}>
+                          {isOwn ? '我' : 'TA'} · {EMOTION_LABELS[activeCard.emotion]}
+                        </Text>
+                        <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
+                          {getRemainingHoursLabel(activeCard)}
+                        </Text>
+                      </View>
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.statusNote, { color: tokens.textPrimary }]}
+                      >
+                        {activeCard.note}
+                      </Text>
+                    </View>
+                    {activeCard.photoUrl ? (
+                      <Image source={{ uri: activeCard.photoUrl }} style={styles.singleThumb} />
+                    ) : null}
+                  </GlassSurface>
+                </Pressable>
+              );
+            })()
+          ) : (
+            <View style={styles.pairRow}>
+              {[
+                { card: myCard, isOwn: true, label: '我' },
+                { card: partnerCard, isOwn: false, label: 'TA' },
+              ].map((item) => {
+                if (!item.card) return null;
+                const currentCard = item.card;
+                return (
+                  <Pressable
+                    key={currentCard.id}
+                    onPress={() => setSelectedCard({ card: currentCard, isOwn: item.isOwn })}
+                    style={styles.halfCardWrap}
+                  >
+                    <GlassSurface level="L2" contentStyle={styles.pairStatusCard}>
+                      <View style={styles.statusTopLine}>
+                        <Image
+                          source={EMOTION_ASSETS[currentCard.emotion]}
+                          style={styles.pairEmotionIcon}
+                        />
+                        <Text style={[styles.statusOwner, { color: tokens.textAccent }]}>
+                          {item.label} · {EMOTION_LABELS[currentCard.emotion]}
+                        </Text>
+                      </View>
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.statusNote, { color: tokens.textPrimary }]}
+                      >
+                        {currentCard.note}
+                      </Text>
+                      <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
+                        {getRemainingHoursLabel(currentCard)}
+                      </Text>
+                    </GlassSurface>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* 4. Do It Now Row (Strictly ONLY 2 half-width cards: Doll Light + Capsule) */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
+            <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
+              轻轻开始就好 ♡
+            </Text>
+          </View>
+
+          <View style={styles.pairRow}>
+            <Pressable
+              onPress={() => setInlineHint('玩偶灯语将在 FE-10 接入')}
+              style={styles.halfCardWrap}
+            >
+              <GlassSurface level="L2" contentStyle={styles.quickCard}>
+                <View style={[styles.linkBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
+                  <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
+                </View>
+                <Image
+                  source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
+                  style={styles.artifactIcon}
+                  resizeMode="contain"
+                />
+                <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
+                <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
+                  轻拍传暖 · 同频状态
+                </Text>
+              </GlassSurface>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setInlineHint('情感胶囊将在 FE-05 接入')}
+              style={styles.halfCardWrap}
+            >
+              <GlassSurface level="L2" contentStyle={styles.quickCard}>
+                <Image
+                  source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
+                  style={styles.artifactIcon}
+                  resizeMode="contain"
+                />
+                <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
+                <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
+                  封存心意 · 定时寄出
+                </Text>
+              </GlassSurface>
+            </Pressable>
+          </View>
+        </View>
+
+        {inlineHint ? (
+          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
+        ) : null}
+      </ScrollView>
+
+      {/* Opaque Polaroid Detail Modal */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={selectedCard !== null}
+        onRequestClose={() => setSelectedCard(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          {selectedCard ? (
+            <GlassSurface
+              level="L2"
+              opaque
+              borderRadius={24}
+              style={styles.modalOuter}
+              contentStyle={styles.modalCard}
+            >
+              <View style={styles.modalHeader}>
+                <Image
+                  source={EMOTION_ASSETS[selectedCard.card.emotion]}
+                  style={styles.modalEmotionIcon}
+                />
+                <View style={styles.modalHeaderText}>
+                  <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+                    {selectedCard.isOwn ? '我的状态卡' : 'TA 的状态卡'} ·{' '}
+                    {EMOTION_LABELS[selectedCard.card.emotion]}
+                  </Text>
+                  <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
+                    {getRemainingHoursLabel(selectedCard.card)}
+                  </Text>
+                </View>
+              </View>
+
+              {selectedCard.card.photoUrl ? (
+                <Image source={{ uri: selectedCard.card.photoUrl }} style={styles.modalPhoto} />
+              ) : null}
+
+              <Text style={[styles.modalNote, { color: tokens.textPrimary }]}>
+                {selectedCard.card.note}
+              </Text>
+
+              <View style={styles.modalActions}>
+                {selectedCard.isOwn ? (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        removeMyCard();
+                        setSelectedCard(null);
+                      }}
+                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+                    >
+                      <Text style={{ color: '#F28B82', fontWeight: '600' }}>撤下状态卡</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setSelectedCard(null);
+                        router.push('/emotion/card' as never);
+                      }}
+                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+                    >
+                      <Text style={{ color: tokens.textAccent, fontWeight: '600' }}>发新卡覆盖</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+                <Pressable
+                  onPress={() => setSelectedCard(null)}
+                  style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+                >
+                  <Text style={{ color: tokens.textSecondary }}>关闭</Text>
+                </Pressable>
+              </View>
+            </GlassSurface>
+          ) : null}
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+  scroll: {
+    paddingHorizontal: 18,
+    paddingBottom: 108,
   },
-  card: {
-    padding: 20,
-    gap: 8,
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  row: {
+  brandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
+  brandIcon: { width: 34, height: 34 },
+  brandTitle: { fontSize: 18, fontWeight: '700' },
+  brandSub: { fontSize: 11 },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  subtitle: {
-    fontSize: 13,
+  dollStack: { gap: 4 },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  pillText: { fontSize: 10, fontWeight: '600' },
+  mamaiBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  mamaiAvatar: { width: 34, height: 34 },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    gap: 10,
+  },
+  heroLeft: { flex: 1, gap: 14 },
+  heroText: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  heroCtaWrap: {
+    alignSelf: 'flex-start',
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  heroCta: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
+  heroArt: { width: 128, height: 96 },
+  heroArtCompact: { width: 110, height: 82 },
+  sectionBlock: { gap: 10 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  sectionMeta: { fontSize: 12 },
+  emptyStatusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    gap: 12,
+  },
+  emptyCloud: { fontSize: 28 },
+  emptyTextWrap: { flex: 1, gap: 3 },
+  emptyTitle: { fontSize: 14, fontWeight: '600' },
+  emptySub: { fontSize: 12 },
+  singleStatusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    gap: 12,
+  },
+  statusEmotionIcon: { width: 40, height: 40 },
+  singleStatusBody: { flex: 1, gap: 4 },
+  singleThumb: { width: 48, height: 48, borderRadius: 10 },
+  statusTopLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  statusOwner: { fontSize: 12, fontWeight: '600' },
+  statusRemaining: { fontSize: 11 },
+  statusNote: { fontSize: 13, lineHeight: 18 },
+  pairRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  halfCardWrap: { flex: 1 },
+  pairStatusCard: {
+    padding: 14,
+    gap: 8,
+  },
+  pairEmotionIcon: { width: 24, height: 24 },
+  quickCard: {
+    padding: 14,
+    alignItems: 'center',
+    gap: 6,
+  },
+  linkBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  linkBadgeText: { fontSize: 10, fontWeight: '700' },
+  artifactIcon: { width: 64, height: 64 },
+  quickTitle: { fontSize: 15, fontWeight: '700' },
+  quickSub: { fontSize: 11 },
+  inlineHint: { fontSize: 12, textAlign: 'center' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(10,6,3,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  modalOuter: { width: '100%', maxWidth: 340 },
+  modalCard: { padding: 20, gap: 14 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  modalEmotionIcon: { width: 40, height: 40 },
+  modalHeaderText: { flex: 1, gap: 2 },
+  modalTitle: { fontSize: 16, fontWeight: '700' },
+  modalPhoto: { width: '100%', height: 180, borderRadius: 14 },
+  modalNote: { fontSize: 15, lineHeight: 22 },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  modalBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
