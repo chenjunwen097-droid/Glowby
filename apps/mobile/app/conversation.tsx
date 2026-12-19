@@ -23,6 +23,7 @@ import {
   MessageActionSheet,
   MessageBubble,
 } from '../src/components/conversation';
+import type { MessageAnchorRect } from '../src/components/conversation/messageMenuLayout';
 import { MaMaiChatContent } from '../src/mamai';
 import { useAuth, useCouple, usePartnerChat } from '../src/providers';
 import {
@@ -74,6 +75,7 @@ export default function ConversationScreen() {
   const [quoteTarget, setQuoteTarget] = useState<ChatMessage | null>(null);
   const [editingTarget, setEditingTarget] = useState<ChatMessage | null>(null);
   const [actionTarget, setActionTarget] = useState<ChatMessage | null>(null);
+  const [actionAnchor, setActionAnchor] = useState<MessageAnchorRect | null>(null);
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
   const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
@@ -385,7 +387,10 @@ export default function ConversationScreen() {
               quotedMessage={
                 item.replyToId ? (messageById.get(item.replyToId) ?? null) : null
               }
-              onLongPress={setActionTarget}
+              onLongPress={(msg, anchor) => {
+                setActionAnchor(anchor ?? null);
+                setActionTarget(msg);
+              }}
               onQuoteReply={(message) => {
                 setEditingTarget(null);
                 setQuoteTarget(message);
@@ -472,12 +477,18 @@ export default function ConversationScreen() {
 
       <MessageActionSheet
         message={actionTarget}
+        anchor={actionAnchor}
+        isOwn={actionTarget?.senderId === viewerId}
         viewerId={viewerId}
-        onClose={() => setActionTarget(null)}
+        onClose={() => {
+          setActionTarget(null);
+          setActionAnchor(null);
+        }}
         onAction={handleAction}
         onUnderstandingFeedback={(label, message) => {
           replaceMessage({ ...message, understandingFeedback: label });
           setActionTarget(null);
+          setActionAnchor(null);
           setNotice('已记录你的理解反馈。');
         }}
       />

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -56,6 +58,12 @@ export interface ComposerBaseProps {
   onTranscribeVoice?: (voice: ComposerVoiceResult) => void;
   /** Full variant only: 2x2 tool panel actions. */
   onToolAction?: (action: ComposerToolAction) => void;
+  /**
+   * Subtract `insets.bottom` from keyboard height when mounted inside
+   * `<Screen safeAreaBottom>` (default true) so gesture-bar / 3-button nav
+   * phones do not get a double gap above the keyboard.
+   */
+  respectSafeAreaBottom?: boolean;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -70,9 +78,22 @@ const SlotView = (Animated as unknown as {
 }>;
 
 const EMOJI_CHOICES = [
-  '😊', '😂', '🥰', '😍', '😘', '🤗', '😴', '🥺',
-  '😭', '😅', '🤔', '👍', '❤️', '🌙', '☀️', '🎂',
-  '🍰', '☕', '🌸', '🐻', '✨', '💤', '🫂', '💌',
+  // Smileys & reactions
+  '😊', '😄', '😁', '😆', '😂', '🤣', '🥹', '😅',
+  '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚',
+  '🤗', '🤩', '🥳', '😎', '🤔', '🤭', '🫣', '🤫',
+  '😴', '🤤', '😪', '🥱', '😮', '😲', '😳', '🥺',
+  '😢', '😭', '😤', '😠', '😔', '😞', '😕', '🙃',
+  '😬', '🫠', '😵', '🤧', '🤒', '🤕', '😇', '🤠',
+  // Love, gestures & companionship
+  '❤️', '🧡', '💛', '💚', '💙', '💜', '🤍', '💗',
+  '💖', '💕', '💞', '💓', '💘', '💝', '💌', '🫂',
+  '👍', '👎', '👌', '✌️', '🤞', '🤟', '🫶', '🙏',
+  '👏', '🤝', '💪', '👋', '✨', '🎉', '🎊', '🔥',
+  // Daily life, food, weather & cute animals
+  '🌙', '☀️', '⭐', '🌈', '☁️', '🌧️', '❄️', '🌸',
+  '🌹', '🌻', '🍀', '☕', '🍵', '🧋', '🍰', '🎂',
+  '🍜', '🍲', '🍓', '🍑', '🐱', '🐶', '🐻', '🐰',
 ];
 
 const TOOL_ACTIONS: { action: ComposerToolAction; label: string; glyph: string }[] = [
@@ -96,24 +117,30 @@ export function ComposerBase({
   onSendVoice,
   onTranscribeVoice,
   onToolAction,
+  respectSafeAreaBottom = true,
   placeholder = '说点什么…',
   disabled = false,
 }: ComposerBaseProps) {
   const tokens = useThemeTokens();
-  const { width: screenWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const bottomInset = respectSafeAreaBottom ? insets.bottom : 0;
   const [state, setState] = useState(INITIAL_COMPOSER_STATE);
   const stateRef = useRef(state);
   stateRef.current = state;
   const inputRef = useRef<{ focus: () => void } | null>(null);
   const [persistedHeight, setPersistedHeight] = useState<number | null>(null);
   const persistedRef = useRef<number | null>(null);
-  const panelHeight = panelHeightFor(persistedHeight);
+  const panelHeight = panelHeightFor(persistedHeight, screenHeight);
 
   const dispatch = useCallback(
     (event: ComposerEvent) => {
       const { state: next, effect } = reduceComposerState(stateRef.current, event, variant);
       stateRef.current = next;
       setState(next);
+      if (next.mode !== 'keyboard') {
+        seenImeOpenRef.current = false;
+      }
       if (effect === 'focus_input') {
         inputRef.current?.focus();
       } else if (effect === 'dismiss_keyboard') {
@@ -171,12 +198,13 @@ export function ComposerBase({
         seenImeOpenRef.current = false;
         dispatch({ type: 'KEYBOARD_HIDE' });
       }
+      const effectiveHeight = Math.max(0, height - bottomInset);
       if (
         progress >= COMPOSER_PARAMS.imeShowProgressThreshold &&
-        height !== persistAttemptRef.current
+        effectiveHeight !== persistAttemptRef.current
       ) {
-        persistAttemptRef.current = height;
-        persistKeyboardHeight(height, progress, persistedRef.current).then((stored) => {
+        persistAttemptRef.current = effectiveHeight;
+        persistKeyboardHeight(effectiveHeight, progress, persistedRef.current).then((stored) => {
           if (stored != null) {
             persistedRef.current = stored;
             setPersistedHeight(stored);
@@ -184,7 +212,7 @@ export function ComposerBase({
         });
       }
     },
-    [dispatch],
+    [bottomInset, dispatch],
   );
 
   useAnimatedReaction(
@@ -202,7 +230,7 @@ export function ComposerBase({
   );
 
   const slotStyle = useAnimatedStyle(() => ({
-    height: slotHeightFor(state, panelHeight, Math.abs(imeHeight.value)),
+    height: slotHeightFor(state, panelHeight, Math.abs(imeHeight.value), bottomInset),
   }));
 
   // --- Voice recording -----------------------------------------------------
@@ -504,7 +532,11 @@ export function ComposerBase({
 
       <SlotView style={[slotStyle, { overflow: 'hidden' }]}>
         {showPanel && state.mode === 'emoji' ? (
-          <View style={styles.emojiGrid}>
+          <ScrollView
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.emojiGrid}
+          >
             {EMOJI_CHOICES.map((emoji) => (
               <Pressable
                 key={emoji}
@@ -515,7 +547,7 @@ export function ComposerBase({
                 <Text style={styles.emojiGlyph}>{emoji}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         ) : null}
         {showPanel && state.mode === 'toolbar' ? (
           <View style={styles.toolGrid}>
@@ -621,7 +653,8 @@ const styles = StyleSheet.create({
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingTop: 12,
+    paddingTop: 10,
+    paddingBottom: 16,
   },
   emojiCell: {
     width: '12.5%',

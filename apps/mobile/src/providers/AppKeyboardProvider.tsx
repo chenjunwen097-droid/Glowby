@@ -6,5 +6,9 @@ export interface AppKeyboardProviderProps {
 }
 
 export function AppKeyboardProvider({ children }: AppKeyboardProviderProps) {
-  return <KeyboardProvider>{children}</KeyboardProvider>;
+  return (
+    <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+      {children}
+    </KeyboardProvider>
+  );
 }

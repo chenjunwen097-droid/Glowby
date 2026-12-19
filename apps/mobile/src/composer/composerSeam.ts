@@ -26,23 +26,36 @@ const finiteOr = (value: number, fallback: number): number =>
   Number.isFinite(value) ? value : fallback;
 
 /**
- * Height of the panel/hold slot below the composer row.
- * Invariant while `holdSlot !== null`: `imeHeight + slot >= panelHeight`
- * and `slot >= 0`, so the composer never collapses before the IME arrives.
+ * Height of the panel/hold/IME spacer slot below the composer row.
+ *
+ * `react-native-keyboard-controller`'s `useReanimatedKeyboardAnimation()`
+ * switches Android into edge-to-edge / adjustNothing animation mode so it can
+ * drive `imeHeight` smoothly on the UI thread across Android 10–16 and iOS.
+ * Therefore this slot MUST track `effectiveIme = max(0, imeHeight - bottomInset)`
+ * in `keyboard` mode (and during dismissal animations) instead of returning 0,
+ * otherwise the soft keyboard rises right on top of the composer bar.
  */
-export function slotHeightFor(state: ComposerState, panelHeight: number, imeHeight: number): number {
+export function slotHeightFor(
+  state: ComposerState,
+  panelHeight: number,
+  imeHeight: number,
+  bottomInset: number = 0,
+): number {
   'worklet';
   const panel = Number.isFinite(panelHeight) && panelHeight > 0
     ? panelHeight
     : COMPOSER_PARAMS.fallbackPanelHeight;
+  const rawIme = Number.isFinite(imeHeight) ? Math.max(0, imeHeight) : 0;
+  const inset = Number.isFinite(bottomInset) ? Math.max(0, bottomInset) : 0;
+  const effectiveIme = Math.max(0, rawIme - inset);
+
   if (state.mode === 'emoji' || state.mode === 'toolbar') {
-    return panel;
+    return Math.max(panel, effectiveIme);
   }
   if (state.mode === 'keyboard' && state.holdSlot !== null) {
-    const ime = Number.isFinite(imeHeight) ? Math.max(0, imeHeight) : 0;
-    return Math.max(0, panel - ime);
+    return Math.max(panel, effectiveIme);
   }
-  return 0;
+  return effectiveIme;
 }
 
 /** True exactly when the holdSlot handoff may complete. */
@@ -103,11 +116,26 @@ export function shouldPersistKeyboardHeight(
   );
 }
 
-/** Panel height = persisted keyboard height, else the fallback. */
-export function panelHeightFor(persistedKeyboardHeight: number | null): number {
-  return persistedKeyboardHeight != null && Number.isFinite(persistedKeyboardHeight)
-    ? persistedKeyboardHeight
-    : COMPOSER_PARAMS.fallbackPanelHeight;
+/**
+ * Panel height = persisted keyboard height (else fallback), capped to 45% of
+ * screen height on compact phones / split-screen while respecting minKeyboardHeight.
+ */
+export function panelHeightFor(
+  persistedKeyboardHeight: number | null,
+  screenHeight?: number,
+): number {
+  const base =
+    persistedKeyboardHeight != null && Number.isFinite(persistedKeyboardHeight)
+      ? persistedKeyboardHeight
+      : COMPOSER_PARAMS.fallbackPanelHeight;
+  if (screenHeight == null || !Number.isFinite(screenHeight) || screenHeight <= 0) {
+    return base;
+  }
+  const responsiveCap = Math.max(
+    COMPOSER_PARAMS.minKeyboardHeight,
+    Math.min(COMPOSER_PARAMS.maxKeyboardHeight, Math.floor(screenHeight * 0.45)),
+  );
+  return Math.min(base, responsiveCap);
 }
 
 export type VoiceGestureOutcome = 'send_voice' | 'transcribe' | 'cancel' | 'too_short';
