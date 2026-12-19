@@ -212,17 +212,13 @@ export default function ProfileScreen() {
           </Pressable>
         </GlassSurface>
 
-        {/* 6. Bottom auth button */}
-        <SecondaryButton
-          label={isGuest ? '登录 / 注册' : '退出登录'}
-          onPress={() => {
-            if (isGuest) {
-              router.push('/(auth)/login' as never);
-            } else {
-              void signOut();
-            }
-          }}
-        />
+        {/* 6. Guest sign-in button (signed-in sign-out lives in 账号与安全) */}
+        {isGuest ? (
+          <SecondaryButton
+            label="登录 / 注册"
+            onPress={() => router.push('/(auth)/login' as never)}
+          />
+        ) : null}
       </ScrollView>
     </Screen>
   );

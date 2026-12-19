@@ -162,7 +162,9 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
           .then((res) => {
             if (res && res.type !== 'support') {
               const mapped = mapStatusCardRow(res);
-              if (mapped) setMyCard(mapped);
+              if (mapped) {
+                setMyCard({ ...mapped, photoUrl: mapped.photoUrl ?? input.photoUrl });
+              }
             }
           })
           .catch(() => {

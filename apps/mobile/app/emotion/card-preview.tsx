@@ -138,8 +138,16 @@ export default function StatusCardPreviewScreen() {
     });
   };
 
-  // AUDIT-01 (#60): publish only writes local memory until #18 wiring.
-  const publishLabel = isArchiving ? '正在保存到本机...' : '保存到本机演示';
+  const isLivePaired = Boolean(
+    tier === 'paired' && process.env.EXPO_PUBLIC_API_BASE_URL?.trim(),
+  );
+  const publishLabel = isArchiving
+    ? isLivePaired
+      ? '正在保存...'
+      : '正在保存到本机...'
+    : isLivePaired
+      ? '发布状态'
+      : '保存到本机演示';
 
   return (
     <Screen safeAreaBottom>
@@ -290,7 +298,7 @@ export default function StatusCardPreviewScreen() {
               ]}
             >
               <Text style={[styles.archiveToastText, { color: primaryInk }]}>
-                已保存到本机演示 · 不会同步给 TA
+                {isLivePaired ? '状态已同步 · 48 小时后自动下线' : '已保存到本机演示 · 不会同步给 TA'}
               </Text>
             </View>
           ) : null}
@@ -319,6 +327,10 @@ export default function StatusCardPreviewScreen() {
         {isGuest ? (
           <Text style={[styles.footerDisclaimer, { color: mutedInk }]}>
             访客本机演示只存在这台设备上，重启后消失{'\n'}不会同步给 TA，登录后也不会迁移
+          </Text>
+        ) : isLivePaired ? (
+          <Text style={[styles.footerDisclaimer, { color: mutedInk }]}>
+            发布后会在首页停留 48 小时，之后自动下线
           </Text>
         ) : (
           <Text style={[styles.footerDisclaimer, { color: mutedInk }]}>
