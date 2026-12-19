@@ -407,3 +407,13 @@ except ModuleNotFoundError:
     app=Starlette(routes=routes,lifespan=lifespan)
 else:
     app=FastAPI(routes=routes,lifespan=lifespan,openapi_url=None)
+if os.getenv('TIMEMATE_CORS_DEV','') in ('1','true','True'):
+    # Dev-only browser access for `expo start --web` (native RN needs none).
+    # Mirrors X:/TimeMate's development CORSMiddleware; disabled by default.
+    from starlette.middleware.cors import CORSMiddleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=['*'],
+        allow_methods=['GET','POST','OPTIONS'],
+        allow_headers=['Authorization','Content-Type'],
+    )
