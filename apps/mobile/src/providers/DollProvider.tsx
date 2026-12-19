@@ -17,10 +17,13 @@ export interface DollContextValue {
   /** False until a real partner-state source reports; home shows 待同步 meanwhile (#60). */
   partnerStateKnown: boolean;
   dndEnabled: boolean;
+  /** 守夜中寄存的想念（#63）：关守夜后由灯语页补呈现一次双脉。 */
+  missPending: boolean;
   brightnessPercent: number;
   setMyState: (state: DollLightState) => void;
   setPartnerState: (state: DollLightState) => void;
   setDndEnabled: (enabled: boolean) => void;
+  setMissPending: (pending: boolean) => void;
   setBrightnessPercent: (percent: number) => void;
 }
 
@@ -36,6 +39,7 @@ export function DollProvider({ children }: DollProviderProps) {
   const [partnerState, setPartnerStateRaw] = useState<DollLightState>('lost');
   const [partnerStateKnown, setPartnerStateKnown] = useState(false);
   const [dndEnabled, setDndEnabled] = useState(false);
+  const [missPending, setMissPending] = useState(false);
   const [brightnessPercent, setBrightnessPercentRaw] = useState(80);
   const [sandboxTick, setSandboxTick] = useState(0);
 
@@ -45,6 +49,7 @@ export function DollProvider({ children }: DollProviderProps) {
     setPartnerStateRaw('lost');
     setPartnerStateKnown(false);
     setDndEnabled(false);
+    setMissPending(false);
     setBrightnessPercentRaw(80);
   }, [user?.id]);
 
@@ -88,10 +93,12 @@ export function DollProvider({ children }: DollProviderProps) {
       partnerState: effectivePartnerState,
       partnerStateKnown: tier === 'paired' && partnerStateKnown,
       dndEnabled,
+      missPending,
       brightnessPercent,
       setMyState,
       setPartnerState,
       setDndEnabled,
+      setMissPending,
       setBrightnessPercent,
     }),
     [

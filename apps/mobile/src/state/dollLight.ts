@@ -152,6 +152,8 @@ export interface DollLightSelectionState {
   dndEnabled: boolean;
   /** 想念双脉呈现中（事件层，不写进 myState）。 */
   missPulseActive: boolean;
+  /** 守夜中寄存的想念：关守夜后补呈现一次双脉（多次寄存合并为一次）。 */
+  missPending: boolean;
 }
 
 export type DollLightSelectionAction =
@@ -167,11 +169,16 @@ export function reduceDollLightSelection(
     case 'missPulseFinished':
       return selection.missPulseActive ? { ...selection, missPulseActive: false } : selection;
     case 'setDnd':
-      // 纯覆盖：只切开关，不动底层真状态；开启时结束想念呈现。
+      // 纯覆盖：只切开关，不动底层真状态；开启时结束想念呈现，
+      // 关闭时补呈现守夜期间寄存的想念（合并为一次双脉，随后融回真状态）。
+      if (action.enabled) {
+        return { ...selection, dndEnabled: true, missPulseActive: false };
+      }
       return {
         ...selection,
-        dndEnabled: action.enabled,
-        missPulseActive: action.enabled ? false : selection.missPulseActive,
+        dndEnabled: false,
+        missPending: false,
+        missPulseActive: selection.missPending ? true : selection.missPulseActive,
       };
     case 'press': {
       const kind = DOLL_LIGHT_KIND[action.state];
@@ -179,8 +186,11 @@ export function reduceDollLightSelection(
         return selection;
       }
       if (kind === 'event') {
-        // 想念是事件：不写真状态；守夜中寄存、不呈现双脉。
-        return selection.dndEnabled ? selection : { ...selection, missPulseActive: true };
+        // 想念是事件：不写真状态、不保持选中；守夜中寄存（多次合并为
+        // 一次），关守夜后补呈现双脉；非守夜立即呈现。
+        return selection.dndEnabled
+          ? { ...selection, missPending: true }
+          : { ...selection, missPulseActive: true };
       }
       if (kind === 'override') {
         return reduceDollLightSelection(selection, {

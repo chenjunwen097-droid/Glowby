@@ -51,9 +51,11 @@ export default function DollLightScreen() {
   const {
     myState,
     dndEnabled,
+    missPending,
     brightnessPercent,
     setMyState,
     setDndEnabled,
+    setMissPending,
     setBrightnessPercent,
   } = useDoll();
 
@@ -88,6 +90,7 @@ export default function DollLightScreen() {
     myState,
     dndEnabled: effectiveDnd,
     missPulseActive: missStartMs !== null,
+    missPending,
   };
   // 想念双脉期间爱心呈藕粉事件色，结束后融回底层真状态色；真状态本身不变。
   const visual = getDollLightVisual(selection.missPulseActive ? 'miss' : myState, {
@@ -177,6 +180,9 @@ export default function DollLightScreen() {
     if (next.dndEnabled !== effectiveDnd) {
       setDndEnabled(next.dndEnabled);
     }
+    if (next.missPending !== missPending) {
+      setMissPending(next.missPending);
+    }
     if (next.missPulseActive && missStartMs === null) {
       setMissStartMs(Date.now());
       setMissElapsedMs(0);
@@ -190,11 +196,17 @@ export default function DollLightScreen() {
     const next = reduceDollLightSelection(selection, { type: 'press', state });
     applySelection(next);
     if (state === 'dnd') {
-      setNotice(
-        next.dndEnabled
-          ? '已开启守夜模式，屏蔽灯效扰动与非紧急提醒'
-          : '已关闭守夜模式，灯语恢复',
-      );
+      if (!next.dndEnabled && next.missPulseActive) {
+        // 关守夜补呈现寄存想念（多次寄存合并为一次双脉）。
+        triggerWarmRipple();
+        setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
+      } else {
+        setNotice(
+          next.dndEnabled
+            ? '已开启守夜模式，屏蔽灯效扰动与非紧急提醒'
+            : '已关闭守夜模式，灯语恢复',
+        );
+      }
       return;
     }
     if (state === 'miss') {
@@ -202,8 +214,8 @@ export default function DollLightScreen() {
         triggerWarmRipple();
         setNotice('已触发 8 秒双脉想念灯语');
       } else {
-        // 守夜中想念寄存，不呈现双脉。
-        setNotice('当前处于守夜模式，已屏蔽灯效扰动与非紧急提醒');
+        // 守夜中想念寄存，关守夜后补呈现，不当场丢弃。
+        setNotice('守夜中：想念已寄存，关闭守夜后补呈现双脉');
       }
       return;
     }
@@ -427,10 +439,16 @@ export default function DollLightScreen() {
               accessibilityLabel="守夜模式开关"
               value={effectiveDnd}
               onValueChange={(next) => {
-                // 守夜纯覆盖：只切开关，不改底层真状态。
-                applySelection(
-                  reduceDollLightSelection(selection, { type: 'setDnd', enabled: next }),
-                );
+                // 守夜纯覆盖：只切开关，不改底层真状态；关闭时补呈现寄存想念。
+                const reduced = reduceDollLightSelection(selection, {
+                  type: 'setDnd',
+                  enabled: next,
+                });
+                applySelection(reduced);
+                if (!next && reduced.missPulseActive && missStartMs === null) {
+                  triggerWarmRipple();
+                  setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
+                }
               }}
               trackColor={{ false: tokens.l1Border, true: tokens.textAccent }}
               thumbColor="#FFF9EE"
