@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 
 from app import media
 from app.accounts import now, uid
-from app.db import db, run
+from app.db import db, one, run
 from app.main import app, events, tick
 
 base='/api/v1/'
@@ -72,6 +72,50 @@ class Handshake3(unittest.TestCase):
         self.post('messages/'+m['id']+'/edit',self.a,dict(content='y2'))
         run('update messages set created_at=? where id=?',now()-901,m['id']); db.commit()
         self.post('messages/'+m['id']+'/edit',self.a,dict(content='y3'),409)
+
+    def test_delivered_capsule_cannot_recall(self):
+        # BUG-006: immediate capsule is delivered at once; recall 1s later must 409
+        m=self.post('messages',self.a,{'message_type':'capsule','content':'KEPT'})
+        self.post('messages/'+m['id']+'/recall',self.a,status=409)
+        row=one('select content,recalled_at from messages where id=?',m['id'])
+        self.assertEqual(row['content'],'KEPT')
+        self.assertIsNone(row['recalled_at'])
+        self.post('messages/'+m['id']+'/open',self.b)
+        self.assertEqual(self.get('messages',self.b)[0]['content'],'KEPT')
+        # scheduled capsule, once delivered by tick, also cannot be recalled
+        data={'message_type':'capsule','content':'LATER','scheduled_deliver_at':now()+120}
+        m=self.post('messages',self.a,data)
+        run('update messages set scheduled_deliver_at=1 where id=?',m['id']); db.commit()
+        tick()
+        self.post('messages/'+m['id']+'/recall',self.a,status=409)
+        row=one('select content,recalled_at from messages where id=?',m['id'])
+        self.assertEqual(row['content'],'LATER')
+        self.assertIsNone(row['recalled_at'])
+
+    def test_undelivered_capsule_cancel_anytime(self):
+        # BUG-007: undelivered scheduled capsule can be cancelled past 2 minutes
+        for age in (600,86400):
+            data={'message_type':'capsule','content':'CANCEL','scheduled_deliver_at':now()+3600}
+            m=self.post('messages',self.a,data)
+            run('update messages set created_at=? where id=?',now()-age,m['id']); db.commit()
+            self.post('messages/'+m['id']+'/recall',self.a)
+            row=one('select recalled_at,delivered_at from messages where id=?',m['id'])
+            self.assertIsNotNone(row['recalled_at'])
+            self.assertIsNone(row['delivered_at'])
+            # repeat cancel: already recalled, explicit 404
+            self.post('messages/'+m['id']+'/recall',self.a,status=404)
+            # cancelled capsule never delivers, no message.new
+            run('update messages set scheduled_deliver_at=1 where id=?',m['id']); db.commit()
+            tick()
+            self.assertIsNone(one('select delivered_at from messages where id=?',m['id'])['delivered_at'])
+        self.assertFalse([e for e in events.get((self.c,False),[]) if e['type']=='message.new'])
+        self.assertEqual(self.get('messages',self.b),[])
+
+    def test_text_recall_window_boundary(self):
+        for age,status in ((119,200),(120,200),(121,409)):
+            m=self.post('messages',self.a,{'content':f't{age}'})
+            run('update messages set created_at=? where id=?',now()-age,m['id']); db.commit()
+            self.post('messages/'+m['id']+'/recall',self.a,status=status)
 
     def test_capsule_ws_replay_stripped(self):
         data=dict(message_type='capsule',content='TOPSECRET',scheduled_deliver_at=now()+120)
