@@ -32,7 +32,8 @@ export const GUARD_STATUS_LABELS: Record<GuardStatus, string> = {
   unpaired: '需先配对',
   off: '未开启',
   waiting_partner: '待伴侣同意',
-  active: '已生效',
+  // AUDIT-01 (#60): consent is local-only until wired; do not claim it took effect.
+  active: '本机演示中',
 };
 
 export type PreferenceCategory =

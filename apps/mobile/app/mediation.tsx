@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Screen } from '../src/components';
+import { LocalDemoBanner, Screen } from '../src/components';
 import { AgentComposer, type ComposerVoiceResult } from '../src/components/composer';
 import { MediaPreviewModal, MessageBubble } from '../src/components/conversation';
 import { useAuth, useCouple, usePartnerChat } from '../src/providers';
@@ -108,7 +108,7 @@ export default function MediationScreen() {
         content: transition.sendEffect.content,
         mediationSessionId: transition.sendEffect.mediationSessionId,
       });
-      setNotice('已确认并同步写入伴侣主聊天流。');
+      setNotice('本机演示：已确认并写入本机演示流，不会同步给对方。');
     }
   };
 
@@ -182,6 +182,8 @@ export default function MediationScreen() {
             发送前会由你亲自确认：按麦麦推荐、修改后发送，或坚持原话（本机预览润色，不会暴露整理中状态）
           </Text>
         </View>
+
+        <LocalDemoBanner subject="调解室" style={styles.demoBanner} />
 
         {notice ? (
           <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text>
@@ -324,6 +326,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   bannerText: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  demoBanner: { marginHorizontal: 14, marginTop: 8 },
   notice: {
     fontSize: 12,
     textAlign: 'center',

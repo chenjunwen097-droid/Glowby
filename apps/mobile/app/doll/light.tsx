@@ -14,7 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { DollGlowDot, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
   DOLL_LIGHT_MATRIX_ORDER,
@@ -242,11 +242,14 @@ export default function DollLightScreen() {
   );
 
   const handleSync = () => {
-    if (tier === 'paired') {
-      setNotice('已同步我的玩偶灯语给 TA');
-    } else {
-      setNotice('当前为本机预览，配对后可与 TA 双向实时同步');
-    }
+    // AUDIT-01 (#60): no doll-light transport yet; never claim sync success.
+    setNotice(
+      tier === 'paired'
+        ? '本机演示：灯语只保存在这台设备，不会同步给 TA'
+        : tier === 'unpaired'
+          ? '本机演示：未配对，灯语不会同步给对方'
+          : '访客本机演示：灯语不会同步给对方，登录后也不会迁移',
+    );
   };
 
   return (
@@ -267,6 +270,8 @@ export default function DollLightScreen() {
             ? '守夜模式已开启 · 屏蔽非紧急打扰'
             : `当前：${DOLL_LIGHT_META[myState].label} · ${DOLL_LIGHT_META[myState].hint}`}
         </Text>
+
+        <LocalDemoBanner subject="灯语" />
 
         {/* Framed Hero Card: Layered Breathing Heart + Warm Tap Pill */}
         <GlassSurface level="L2" borderRadius={28} contentStyle={styles.heroCard}>
@@ -501,7 +506,7 @@ export default function DollLightScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.ctaBtn}
           >
-            <Text style={styles.ctaText}>同步我的灯语</Text>
+            <Text style={styles.ctaText}>本机演示状态</Text>
           </LinearGradient>
         </Pressable>
       </ScrollView>

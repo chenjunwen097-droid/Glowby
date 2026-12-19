@@ -7,6 +7,7 @@ import {
   CapsuleSealSheet,
   CapsuleUnsealSheet,
   GlassSurface,
+  LocalDemoBanner,
   Screen,
 } from '../../src/components';
 import { useAuth, useCapsules } from '../../src/providers';
@@ -96,12 +97,12 @@ export default function EmotionCapsuleScreen() {
             <View style={[styles.badge, { borderColor: tokens.l1Border }]}>
               <Text style={[styles.badgeText, { color: tokens.textAccent }]}>
                 {isScheduledPending && raw.scheduledDeliverAt
-                  ? `定时中 · ${formatCapsuleScheduleLabel(raw.scheduledDeliverAt)}`
+                  ? `本机定时 · ${formatCapsuleScheduleLabel(raw.scheduledDeliverAt)}`
                   : isReceived
                     ? masked.isSealed
                       ? '待拆封'
                       : '已拆封'
-                    : '已送达'}
+                    : '本机已寄出'}
               </Text>
             </View>
           </View>
@@ -126,7 +127,7 @@ export default function EmotionCapsuleScreen() {
                   event.stopPropagation();
                   const ok = cancelScheduledCapsule(raw.id);
                   if (ok) {
-                    setNotice('已取消撤回这枚定时胶囊');
+                    setNotice('本机演示：已取消这枚定时胶囊，不会同步给对方');
                   }
                 }}
                 style={[styles.cancelBtn, { borderColor: '#F28B82' }]}
@@ -138,7 +139,7 @@ export default function EmotionCapsuleScreen() {
                 onPress={(event) => {
                   event.stopPropagation();
                   archiveCapsule(raw.id);
-                  setNotice('已收进年轮册');
+                  setNotice('本机演示：已收进本机年轮册，不会同步给对方');
                 }}
                 style={[styles.archiveBtn, { borderColor: tokens.l1Border }]}
               >
@@ -161,8 +162,10 @@ export default function EmotionCapsuleScreen() {
 
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>情感胶囊</Text>
           <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
-            即时或 3 天内定时寄出，拆封前严格保密
+            写下心意封存起来，拆封前严格保密
           </Text>
+
+          <LocalDemoBanner subject="情感胶囊" />
 
           {/* Dual Tabs */}
           <GlassSurface level="L1" borderRadius={22} contentStyle={styles.tabBar}>

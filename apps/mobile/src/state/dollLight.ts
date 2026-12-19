@@ -1,3 +1,4 @@
+import type { AccessTier } from '../auth/permissions';
 import { DOLL_LIGHT_COLORS, type DollLightState } from '../theme/tokens';
 
 export const DOLL_MISS_PULSE_WINDOW_MS = 8000;
@@ -67,6 +68,32 @@ export const DOLL_LIGHT_META: Record<DollLightState, DollLightMeta> = {
     color: DOLL_LIGHT_COLORS.dnd,
   },
 };
+
+export interface PartnerLampDisplay {
+  dotState: DollLightState;
+  label: string;
+}
+
+/**
+ * AUDIT-01 (#60): home TA lamp display. Until a real partner-state source is
+ * wired (#18), `partnerStateKnown` stays false and the lamp must read
+ * 待同步 (paired) / 待配对 (guest, unpaired) on the warm idle dot — never the
+ * 失联 grey, which falsely implies the partner went offline. Once a real
+ * state is reported it renders faithfully, including a genuine 失联.
+ */
+export function resolvePartnerLamp(
+  tier: AccessTier,
+  partnerState: DollLightState,
+  partnerStateKnown: boolean,
+): PartnerLampDisplay {
+  if (tier !== 'paired') {
+    return { dotState: 'idle', label: 'TA · 待配对' };
+  }
+  if (!partnerStateKnown) {
+    return { dotState: 'idle', label: 'TA · 待同步' };
+  }
+  return { dotState: partnerState, label: `TA · ${DOLL_LIGHT_META[partnerState].label}` };
+}
 
 export function clampBrightnessPercent(percent: number): number {
   return Math.max(DOLL_MIN_BRIGHTNESS, Math.min(DOLL_MAX_BRIGHTNESS, Math.round(percent)));
