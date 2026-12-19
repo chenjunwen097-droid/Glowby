@@ -23,7 +23,7 @@ import RoomScene3DDom from '../src/components/RoomScene3DDom';
 import { useAuth, useRoom } from '../src/providers';
 import type { BridgeGlbMessage, RoomActionKind } from '../src/room/bridgeProtocol';
 import { loadRoomAssetsForBridge } from '../src/room/loadRoomAssets';
-import { ROOM_BACKDROP_SOURCES } from '../src/room/roomAssets';
+import { ROOM_OVERVIEW_COVER } from '../src/room/roomAssets';
 import {
   ROOM_ATMOSPHERES,
   ROOM_STATION_ORDER,
@@ -208,12 +208,25 @@ export default function ImmersiveRoomScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Immediate atmosphere backdrop to avoid black flash while WebGL2/GLB loads */}
-      <Image
-        source={ROOM_BACKDROP_SOURCES[snapshot.atmosphere]}
-        style={styles.backdrop}
-        resizeMode="cover"
-      />
+      {/* Loading panorama: the full room cover shown uncropped (contain)
+          over a blurred fill of itself, so the portrait screen never
+          crops the sofa/bed out of the frame while the GLB loads. */}
+      {!sceneReady ? (
+        <View pointerEvents="none" style={styles.panoramaLayer}>
+          <Image
+            source={ROOM_OVERVIEW_COVER}
+            style={styles.panoramaFill}
+            resizeMode="cover"
+            blurRadius={28}
+          />
+          <View style={styles.panoramaShade} />
+          <Image
+            source={ROOM_OVERVIEW_COVER}
+            style={styles.panorama}
+            resizeMode="contain"
+          />
+        </View>
+      ) : null}
 
       {glbMessages.length > 0 && !sceneError ? (
         <View style={StyleSheet.absoluteFill}>
@@ -240,8 +253,10 @@ export default function ImmersiveRoomScreen() {
 
       {!sceneReady && !sceneError ? (
         <View pointerEvents="none" style={styles.loadingOverlay}>
-          <ActivityIndicator color="#F3D39C" />
-          <Text style={styles.loadingText}>正在推开 2400K 暖灯书房…</Text>
+          <View style={styles.loadingPill}>
+            <ActivityIndicator color="#F3D39C" />
+            <Text style={styles.loadingText}>正在推开 2400K 暖灯书房…</Text>
+          </View>
         </View>
       ) : null}
 
@@ -472,14 +487,41 @@ const styles = StyleSheet.create({
   },
   // Explicit 100% sizing: absoluteFill Image renders at intrinsic
   // asset size on Web instead of filling the screen.
-  backdrop: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+  panoramaLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+  },
+  panoramaFill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
+  panoramaShade: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+    backgroundColor: 'rgba(12, 9, 7, 0.45)',
+  },
+  panorama: { width: '100%', aspectRatio: 16 / 9 },
   loadingOverlay: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: '44%',
+    top: '62%',
+    alignItems: 'center',
+  },
+  loadingPill: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    backgroundColor: 'rgba(20, 14, 9, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(243, 211, 156, 0.28)',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   loadingText: {
     color: '#F3D39C',
