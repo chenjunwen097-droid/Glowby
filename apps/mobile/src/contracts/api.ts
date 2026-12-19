@@ -80,6 +80,7 @@ export interface MessageDto {
   editedAt: string | null;
   recalledAt: string | null;
   favoriteAt: string | null;
+  memoryRemovedAt?: string | null;
   capsule: CapsuleMetadata | null;
 }
 
