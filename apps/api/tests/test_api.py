@@ -1,8 +1,7 @@
 import os
 import unittest
 
-os.environ.update(LOCAL_DB=':memory:',DEV_CODES='1',ENVIRONMENT='test',JWT_SECRET='test')
-for k in ('DATABASE_URL','SMTP_HOST','DEEPSEEK_API_KEY','ZHIPU_API_KEY'): os.environ.pop(k,None)
+from tests import _bootstrap  # noqa: F401  (test env, before app imports)
 from starlette.testclient import TestClient
 
 from app.accounts import now, uid
