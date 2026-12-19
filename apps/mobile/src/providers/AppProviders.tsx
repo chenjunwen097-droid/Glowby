@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchSplashOverlay } from '../components';
@@ -38,16 +39,20 @@ export interface AppProvidersProps {
   children: ReactNode;
 }
 
-export function AppProviders({ children }: AppProvidersProps) {
-  const [splashVisible, setSplashVisible] = useState(true);
+// AUDIT-06 (#65)：原生 splash 不自动隐藏，等 JS 遮罩首帧绘制后
+// 同位置同图接管再 hide，避免双影瞬移（旧版三段式第二段）。
+if (Platform.OS !== 'web') {
+  SplashScreen.preventAutoHideAsync().catch(() => undefined);
+}
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSplashVisible(false);
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-    };
+export function AppProviders({ children }: AppProvidersProps) {
+  const [appReady, setAppReady] = useState(false);
+
+  const handleSplashFirstPaint = useCallback(() => {
+    if (Platform.OS !== 'web') {
+      SplashScreen.hideAsync().catch(() => undefined);
+    }
+    setAppReady(true);
   }, []);
 
   const app = (
@@ -69,7 +74,10 @@ export function AppProviders({ children }: AppProvidersProps) {
                                   {children}
                                   <ConflictOverlaySlot />
                                   <AccessGateModal />
-                                  <LaunchSplashOverlay visible={splashVisible} />
+                                  <LaunchSplashOverlay
+                                    appReady={appReady}
+                                    onFirstPaint={handleSplashFirstPaint}
+                                  />
                                 </RoomProvider>
                               </GuardReviewProvider>
                             </PartnerChatProvider>
