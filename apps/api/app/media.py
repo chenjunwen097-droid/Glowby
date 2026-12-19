@@ -5,7 +5,7 @@ from .db import db, one, rows, run, session
 
 BUCKET = "timemate"
 ALLOWED = {"image":{"jpg","jpeg","png","webp"}, "voice":{"m4a"},
-           "video":{"mp4"}, "file":{"pdf","txt","docx"}}
+           "capsule":{"m4a"}, "video":{"mp4"}, "file":{"pdf","txt","docx"}}
 
 
 def client(public=False):
@@ -29,11 +29,24 @@ def storage(fn):
 
 def presign(c,u,d):
     limit("media:"+u,120)
-    if "message_id" in d or "wall_slot_index" in d:
+    if "message_id" in d or "wall_slot_index" in d or "status_card_id" in d:
         if "message_id" in d:
             row=one("""select content as object_key from messages where couple_id=? and id=?
                 and message_type in ('image','video','file','voice') and recalled_at is null
                 and delivered_at is not null and delivered_at<=?""",c,d['message_id'],now())
+            if row is None:
+                # Capsule original voice: sender anytime, recipient only
+                # after delivery + opening (sealed audio stays stripped).
+                row=one("""select capsule_audio_object_key as object_key from messages
+                    where couple_id=? and id=? and message_type='capsule'
+                    and capsule_audio_object_key is not null and recalled_at is null
+                    and (sender_id=? or (delivered_at is not null and delivered_at<=?
+                                         and capsule_opened_at is not null))""",
+                        c,d['message_id'],u,now())
+        elif "status_card_id" in d:
+            row=one("""select photo_object_key as object_key from status_cards
+                where couple_id=? and id=? and photo_object_key is not null
+                and removed_at is null""",c,d["status_card_id"])
         else:
             row=one("select photo_object_key as object_key from room_darkroom_prints where couple_id=? and wall_slot_index=?",c,d["wall_slot_index"])
         key=check(row,404)["object_key"]
@@ -44,7 +57,7 @@ def presign(c,u,d):
     ext=d["filename"].split(".")[-1].lower()
     check(ext in ALLOWED.get(kind,()) and type(d["size"]) is int and
           0<d["size"]<=1048576*{"video":50,"file":20}.get(kind,10))
-    if kind in ("voice","video"):
+    if kind in ("voice","video","capsule"):
         check(0<d["duration"]<=60)
     check(os.getenv("S3_PUBLIC_ENDPOINT"),503)
     key=f"{c}/{u}/{kind}/{uid()}.{ext}"
