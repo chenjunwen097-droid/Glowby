@@ -120,3 +120,93 @@ export function shouldSuppressNonUrgentAlert(
 ): boolean {
   return dndEnabled || state === 'dnd';
 }
+
+/**
+ * 八态性质（旧版口径，Williams 定版）：
+ * state=真状态（可选并保持选中）；event=想念事件（点按发事件、不保持选中、
+ * 双脉后融回原状态、守夜中寄存不呈现）；system=失联/待配对（系统态，不可选）；
+ * override=守夜覆盖开关（纯覆盖，不改底层真状态）。
+ */
+export type DollLightKind = 'state' | 'event' | 'system' | 'override';
+
+export const DOLL_LIGHT_KIND: Record<DollLightState, DollLightKind> = {
+  home: 'state',
+  out: 'state',
+  presleep: 'state',
+  sleep: 'state',
+  miss: 'event',
+  lost: 'system',
+  idle: 'system',
+  dnd: 'override',
+};
+
+/** 卡片是否可点：真状态/想念事件/守夜开关可点，失联/待配对不可选。 */
+export function isDollLightPressable(state: DollLightState): boolean {
+  return DOLL_LIGHT_KIND[state] !== 'system';
+}
+
+export interface DollLightSelectionState {
+  /** 底层真状态；无真状态时为系统态 idle（不假装在家）。 */
+  myState: DollLightState;
+  /** 守夜覆盖开关，与真状态相互独立。 */
+  dndEnabled: boolean;
+  /** 想念双脉呈现中（事件层，不写进 myState）。 */
+  missPulseActive: boolean;
+}
+
+export type DollLightSelectionAction =
+  | { type: 'press'; state: DollLightState }
+  | { type: 'setDnd'; enabled: boolean }
+  | { type: 'missPulseFinished' };
+
+export function reduceDollLightSelection(
+  selection: DollLightSelectionState,
+  action: DollLightSelectionAction,
+): DollLightSelectionState {
+  switch (action.type) {
+    case 'missPulseFinished':
+      return selection.missPulseActive ? { ...selection, missPulseActive: false } : selection;
+    case 'setDnd':
+      // 纯覆盖：只切开关，不动底层真状态；开启时结束想念呈现。
+      return {
+        ...selection,
+        dndEnabled: action.enabled,
+        missPulseActive: action.enabled ? false : selection.missPulseActive,
+      };
+    case 'press': {
+      const kind = DOLL_LIGHT_KIND[action.state];
+      if (kind === 'system') {
+        return selection;
+      }
+      if (kind === 'event') {
+        // 想念是事件：不写真状态；守夜中寄存、不呈现双脉。
+        return selection.dndEnabled ? selection : { ...selection, missPulseActive: true };
+      }
+      if (kind === 'override') {
+        return reduceDollLightSelection(selection, {
+          type: 'setDnd',
+          enabled: !selection.dndEnabled,
+        });
+      }
+      // 真状态：只改底层状态，守夜覆盖保持，结束进行中的想念双脉。
+      return { ...selection, myState: action.state, missPulseActive: false };
+    }
+  }
+}
+
+/**
+ * 卡片选中高亮：想念永不保持选中；守夜开启时只亮守夜卡；
+ * 系统态仅在它就是当前派生态（如无真状态的 idle）时呈现高亮，仍不可点选。
+ */
+export function isDollLightCardSelected(
+  state: DollLightState,
+  selection: DollLightSelectionState,
+): boolean {
+  if (state === 'miss') {
+    return false;
+  }
+  if (selection.dndEnabled) {
+    return state === 'dnd';
+  }
+  return state !== 'dnd' && selection.myState === state;
+}

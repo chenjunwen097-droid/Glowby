@@ -24,7 +24,11 @@ import {
   DOLL_MISS_PULSE_WINDOW_MS,
   clampBrightnessPercent,
   computeMissDoublePulseOpacity,
+  isDollLightCardSelected,
+  isDollLightPressable,
+  reduceDollLightSelection,
   shouldSuppressNonUrgentAlert,
+  type DollLightSelectionState,
 } from '../../src/state/dollLight';
 import { getDollLightVisual, useBreathingOpacity } from '../../src/theme/breathingClock';
 import {
@@ -62,7 +66,6 @@ export default function DollLightScreen() {
   const rippleScale = useRef(new Animated.Value(0.85)).current;
   const rippleOpacity = useRef(new Animated.Value(0)).current;
   const breathScale = useRef(new Animated.Value(0)).current;
-  const lastActiveStateRef = useRef<DollLightState>(myState === 'dnd' ? 'home' : myState);
 
   useEffect(() => {
     if (missStartMs === null) {
@@ -81,7 +84,15 @@ export default function DollLightScreen() {
   }, [missStartMs]);
 
   const effectiveDnd = shouldSuppressNonUrgentAlert(dndEnabled, myState);
-  const visual = getDollLightVisual(myState, { dndEnabled: effectiveDnd });
+  const selection: DollLightSelectionState = {
+    myState,
+    dndEnabled: effectiveDnd,
+    missPulseActive: missStartMs !== null,
+  };
+  // 想念双脉期间爱心呈藕粉事件色，结束后融回底层真状态色；真状态本身不变。
+  const visual = getDollLightVisual(selection.missPulseActive ? 'miss' : myState, {
+    dndEnabled: effectiveDnd,
+  });
   const activeColor = visual.color;
   const missOverrideOpacity =
     missStartMs !== null ? computeMissDoublePulseOpacity(missElapsedMs) : null;
@@ -159,24 +170,43 @@ export default function DollLightScreen() {
     setNotice('已轻拍传暖（本地暖光散出）');
   };
 
-  const handleSelectState = (state: DollLightState) => {
-    setMyState(state);
-    if (state === 'dnd') {
-      setDndEnabled(true);
-      setMissStartMs(null);
-      setNotice('已开启守夜模式，屏蔽灯效扰动与非紧急提醒');
-      return;
+  const applySelection = (next: DollLightSelectionState) => {
+    if (next.myState !== myState) {
+      setMyState(next.myState);
     }
-    setDndEnabled(false);
-    lastActiveStateRef.current = state;
-    if (state === 'miss') {
+    if (next.dndEnabled !== effectiveDnd) {
+      setDndEnabled(next.dndEnabled);
+    }
+    if (next.missPulseActive && missStartMs === null) {
       setMissStartMs(Date.now());
       setMissElapsedMs(0);
-      triggerWarmRipple();
-      setNotice('已触发 8 秒双脉想念灯语');
+    } else if (!next.missPulseActive && missStartMs !== null) {
+      setMissStartMs(null);
+      setMissElapsedMs(0);
+    }
+  };
+
+  const handleSelectState = (state: DollLightState) => {
+    const next = reduceDollLightSelection(selection, { type: 'press', state });
+    applySelection(next);
+    if (state === 'dnd') {
+      setNotice(
+        next.dndEnabled
+          ? '已开启守夜模式，屏蔽灯效扰动与非紧急提醒'
+          : '已关闭守夜模式，灯语恢复',
+      );
       return;
     }
-    setMissStartMs(null);
+    if (state === 'miss') {
+      if (next.missPulseActive) {
+        triggerWarmRipple();
+        setNotice('已触发 8 秒双脉想念灯语');
+      } else {
+        // 守夜中想念寄存，不呈现双脉。
+        setNotice('当前处于守夜模式，已屏蔽灯效扰动与非紧急提醒');
+      }
+      return;
+    }
     setNotice(`已切换至「${DOLL_LIGHT_META[state].label}」`);
   };
 
@@ -344,15 +374,25 @@ export default function DollLightScreen() {
           <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>八态灯语</Text>
           <View style={styles.matrixGrid}>
             {DOLL_LIGHT_MATRIX_ORDER.map((state) => {
-              const selected = effectiveDnd ? state === 'dnd' : myState === state;
+              const selected = isDollLightCardSelected(state, selection);
+              const pressable = isDollLightPressable(state);
               const meta = DOLL_LIGHT_META[state];
               return (
                 <Pressable
                   key={state}
+                  disabled={!pressable}
+                  accessibilityRole={state === 'dnd' ? 'switch' : 'button'}
+                  accessibilityLabel={meta.label}
+                  accessibilityState={
+                    state === 'dnd'
+                      ? { checked: effectiveDnd }
+                      : { selected, disabled: !pressable }
+                  }
                   onPress={() => handleSelectState(state)}
                   style={[
                     styles.stateCell,
                     { borderColor: tokens.l1Border },
+                    !pressable && !selected && { opacity: 0.55 },
                     selected && {
                       borderColor: tokens.textAccent,
                       backgroundColor: tokens.tabBarActiveBg,
@@ -386,15 +426,10 @@ export default function DollLightScreen() {
             <Switch
               value={effectiveDnd}
               onValueChange={(next) => {
-                setDndEnabled(next);
-                if (next) {
-                  setMissStartMs(null);
-                  if (myState !== 'dnd') {
-                    lastActiveStateRef.current = myState;
-                  }
-                } else if (myState === 'dnd') {
-                  setMyState(lastActiveStateRef.current);
-                }
+                // 守夜纯覆盖：只切开关，不改底层真状态。
+                applySelection(
+                  reduceDollLightSelection(selection, { type: 'setDnd', enabled: next }),
+                );
               }}
               trackColor={{ false: tokens.l1Border, true: tokens.textAccent }}
               thumbColor="#FFF9EE"

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { DOLL_LIGHT_KIND } from '../state/dollLight';
 import type { DollLightState } from '../theme/tokens';
 import { useAuth } from './AuthProvider';
 
@@ -49,6 +50,11 @@ export function DollProvider({ children }: DollProviderProps) {
 
   const setMyState = useCallback(
     (next: DollLightState) => {
+      // 只有真状态可写：想念是事件、失联/待配对是系统态、守夜是覆盖开关，
+      // 接线后也不能把它们写成真状态。
+      if (DOLL_LIGHT_KIND[next] !== 'state') {
+        return;
+      }
       if (tier === 'guest') {
         guestSandbox.setDollState(next);
         setSandboxTick((t) => t + 1);
