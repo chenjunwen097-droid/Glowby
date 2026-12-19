@@ -54,3 +54,17 @@ room/live 使用独立序号。事件格式为 type、seq、data，resync 只有
 - room.lamp_resonance：房间状态行另加 by_user_id、at（Unix 整秒，与 lamp_lit_at 同值）。
 - room.print_added：wall_slot_index、photo_object_key，另加 print（id、slot_index、source_type、source_id、photo_object_key、photo_url=null 需按 wall_slot_index 预签名、thumbnail_width=512、thumbnail_height=384、note、author_id、created_at）。POST room/prints 可传 note（≤120）与 source_type（upload/status_card/memory，默认 upload）。
 - room.print_removed：slot_index 与 wall_slot_index（同值）。
+
+## 冲突复盘（reviews）
+
+严格遵守 `ADR-0005` 离散分档模式（`calm` / `fluctuating` / `heated`），**绝不返回任何数值关系分数或百分比**；双边同意前仅发起方可见本人视角。
+
+| 请求 | 输入 | 成功结果 |
+|---|---|---|
+| GET reviews | 可选 `before`（上页末项 ID）、`limit` | 复盘列表（按 `created_at` 倒序），含分享状态与离散结论 |
+| POST reviews/generate | 需 `Idempotency-Key`；可选 `trigger_source`（`manual`/`doll_tap_pause`/`conflict_prompt`）与窗口参数 | 生成或幂等返回复盘 DTO；证据不足返回 `sufficient_evidence=false` 与 `gaps` |
+| GET reviews/{id} | 无 | 复盘详情（含时间线节点、个人/双边序列，按同意状态裁剪） |
+| POST reviews/{id}/share | `action` 三选一：`invite` / `accept` / `decline` | 发起或响应双边共享邀请；同意后双方解锁双视角曲线 |
+| POST reviews/{id}/feedback | `helpful` 布尔或枚举反馈 | 更新 AI 介入有效性投票 |
+| POST reviews/{id}/archive | `target`（`private` / `memory`） | 归档复盘（归档到共同回忆要求双方已同意共享，否则 403） |
+| POST reviews/{id}/delete | 空对象 | 删除复盘记录（仅发起方可删；共享场景遵循单方隔离策略） |
