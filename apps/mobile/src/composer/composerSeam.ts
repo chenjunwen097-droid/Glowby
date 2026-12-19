@@ -20,6 +20,10 @@ export const COMPOSER_PARAMS = {
   voiceMinDurationMs: 300,
   /** Hard recording cap; reaching it auto-finalizes safely. */
   voiceMaxDurationMs: 60_000,
+  /** Panel slot expand/collapse duration when not an instant swap (#66). */
+  panelExpandMs: 250,
+  /** Panel content fade-in duration on open / emoji↔toolbar swap (#66). */
+  panelContentFadeMs: 180,
 } as const;
 
 const finiteOr = (value: number, fallback: number): number =>
@@ -206,4 +210,150 @@ export function micPermissionNotice(permission: MicPermissionState): string | nu
   return permission.canAskAgain
     ? '需要麦克风权限才能录制语音，点按住说话时请允许授权。'
     : '麦克风权限已被关闭，请到系统设置里为 TimeMate 打开麦克风权限后再试。';
+}
+
+export interface TextSelectionRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * Inserts `insertion` (an emoji) at the cursor / over the selected range
+ * instead of appending at the tail (#66, old `insertEmoji`). A null or
+ * non-finite selection appends at the end; out-of-range and reversed
+ * selections are clamped so text is never corrupted. The returned
+ * selection is the collapsed cursor right after the inserted text.
+ */
+export function insertAtSelection(
+  value: string,
+  insertion: string,
+  selection: TextSelectionRange | null | undefined,
+): { text: string; selection: TextSelectionRange } {
+  const clamp = (n: number): number =>
+    Number.isFinite(n) ? Math.max(0, Math.min(value.length, Math.floor(n))) : value.length;
+  const rawStart = selection ? clamp(selection.start) : value.length;
+  const rawEnd = selection ? clamp(selection.end) : value.length;
+  const start = Math.min(rawStart, rawEnd);
+  const end = Math.max(rawStart, rawEnd);
+  const cursor = start + insertion.length;
+  return {
+    text: value.slice(0, start) + insertion + value.slice(end),
+    selection: { start: cursor, end: cursor },
+  };
+}
+
+/**
+ * Normalizes recorder metering (dB, roughly -60..0) to a 0.08..1 level,
+ * matching the old overlay. Missing/NaN metering rests at the floor so
+ * the waveform never collapses or jumps on platforms without metering.
+ */
+export function normalizeMeteringLevel(metering: number | null | undefined): number {
+  if (metering == null || !Number.isFinite(metering)) {
+    return 0.08;
+  }
+  return Math.max(0.08, Math.min(1, (metering + 60) / 60));
+}
+
+const WAVEFORM_BAR_FACTORS = [0.58, 0.82, 1, 0.7, 0.9, 0.64, 0.84, 0.52, 0.76, 0.95, 0.62, 0.8];
+
+/** 12 waveform bar heights (dp) for a normalized metering level (#66). */
+export function waveformBarHeights(level: number): number[] {
+  const normalized = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0.08;
+  return WAVEFORM_BAR_FACTORS.map((factor) => 8 + 28 * factor * normalized);
+}
+
+/** Whole-second recording timer label, e.g. `3″` (#66). */
+export function formatRecordingSeconds(durationMs: number): string {
+  const seconds = Number.isFinite(durationMs) ? Math.max(0, Math.round(durationMs / 1000)) : 0;
+  return `${seconds}″`;
+}
+
+export type VoiceRecordingPhase = 'idle' | 'preparing' | 'recording';
+
+/** Notice shown when a press ends before the minimum recording length. */
+export const VOICE_TOO_SHORT_NOTICE = '说话时间太短啦，按住久一点再松手。';
+
+/**
+ * Releasing the hold bar while permission/recorder preparation is still
+ * pending used to abort silently (#66); it now gives the same too-short
+ * feedback as a sub-300ms recording. An interrupted gesture (system
+ * takeover) still cancels silently.
+ */
+export function voicePreparationReleaseNotice(gestureSucceeded: boolean): string | null {
+  return gestureSucceeded ? VOICE_TOO_SHORT_NOTICE : null;
+}
+
+export interface VoiceZonePresentation {
+  /** Hold-bar label for the current phase/zone. */
+  holdLabel: string;
+  /** Overlay hint line for the current phase/zone. */
+  overlayHint: string;
+  /** Bottom-glow gradient stops (transparent → zone colour), old overlay. */
+  gradientColors: readonly [string, string, string];
+  /** Solid zone colour for the hold bar / bubble / active target. */
+  accentColor: string;
+  /** Text/icon colour on top of `accentColor`. */
+  onAccentColor: string;
+}
+
+const VOICE_ZONE_COLORS: Record<
+  Exclude<VoiceGestureOutcome, 'too_short'>,
+  Pick<VoiceZonePresentation, 'gradientColors' | 'accentColor' | 'onAccentColor'>
+> = {
+  // Send: warm orange.
+  send_voice: {
+    gradientColors: ['rgba(221,161,94,0)', 'rgba(221,161,94,0.22)', 'rgba(148,96,46,0.92)'],
+    accentColor: '#DDA15E',
+    onAccentColor: '#3A2410',
+  },
+  // Cancel: red.
+  cancel: {
+    gradientColors: ['rgba(224,122,122,0)', 'rgba(224,122,122,0.24)', 'rgba(163,66,85,0.92)'],
+    accentColor: '#C65B6B',
+    onAccentColor: '#FFFFFF',
+  },
+  // Transcribe: blue.
+  transcribe: {
+    gradientColors: ['rgba(124,147,176,0)', 'rgba(124,147,176,0.24)', 'rgba(72,96,128,0.92)'],
+    accentColor: '#5B7CA6',
+    onAccentColor: '#FFFFFF',
+  },
+};
+
+/**
+ * Hold-bar + overlay wording/colours for a voice gesture zone (#66).
+ * `zone === null` / phase `idle` is the resting hold bar. Wording follows
+ * the old overlay: 松开 取消 / 松开 转文字 / 松开 结束 / 准备录音…;
+ * agent variant releases into transcription instead of sending voice.
+ */
+export function voiceZonePresentation(
+  zone: VoiceGestureOutcome | null,
+  variant: ComposerVariant,
+  phase: VoiceRecordingPhase,
+): VoiceZonePresentation {
+  const effectiveZone: Exclude<VoiceGestureOutcome, 'too_short'> =
+    zone === 'cancel' || zone === 'transcribe'
+      ? zone
+      : variant === 'agent'
+        ? 'transcribe'
+        : 'send_voice';
+  const colors = VOICE_ZONE_COLORS[effectiveZone];
+  if (phase === 'idle' || zone === null) {
+    return { holdLabel: '按住说话', overlayHint: '', ...colors };
+  }
+  if (phase === 'preparing') {
+    return { holdLabel: '准备录音…', overlayHint: '继续按住录音', ...colors };
+  }
+  switch (effectiveZone) {
+    case 'cancel':
+      return { holdLabel: '松开 取消', overlayHint: '松开取消', ...colors };
+    case 'transcribe':
+      return {
+        holdLabel: '松开 转文字',
+        overlayHint: variant === 'agent' ? '松手转文字' : '松开转文字',
+        ...colors,
+      };
+    default:
+      return { holdLabel: '松开 结束', overlayHint: '松手发送原声', ...colors };
+  }
 }
