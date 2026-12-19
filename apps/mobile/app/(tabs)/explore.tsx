@@ -112,7 +112,7 @@ export default function ExploreScreen() {
             <View style={styles.roomBody}>
               <Text style={[styles.roomTitle, { color: tokens.textPrimary }]}>沉浸房间</Text>
               <Text style={[styles.roomSub, { color: tokens.textSecondary }]}>
-                2400K 深夜暖灯书房、暗房冲印与 30 张双人共享照片墙
+                听光影流转晨昏，轻触暖灯传暖，把共同影像冲印挂上墙
               </Text>
               <View style={styles.ctaLinkRow}>
                 <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>推门进入</Text>
@@ -150,7 +150,7 @@ export default function ExploreScreen() {
             <View style={styles.memoriesHeadingBlock}>
               <Text style={[styles.memoriesTitle, { color: tokens.textPrimary }]}>共同回忆</Text>
               <Text style={[styles.memoriesSub, { color: tokens.textSecondary }]}>
-                状态卡片、情感胶囊和你们收藏的话，都在这里。
+                状态卡片、情感胶囊和你们收藏的话，都在这里
               </Text>
             </View>
 
