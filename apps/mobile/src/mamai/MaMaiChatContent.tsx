@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -10,6 +10,7 @@ import {
 import { ChevronLeft, RefreshCw } from 'lucide-react-native';
 import { GhostButton, IconButton, SecondaryButton } from '../components/Buttons';
 import { AgentComposer, type ComposerVoiceResult } from '../components/composer';
+import { getConfiguredAuthClient } from '../auth/authClient';
 import { useAuth } from '../providers/AuthProvider';
 import { useThemeTokens } from '../theme';
 import { createSecureTokenStorage } from '../transport/secureTokenStorage';
@@ -22,6 +23,7 @@ import {
 import {
   createFetchMaMaiTransports,
   createMaMaiClient,
+  createMaMaiHistoryAndRelayClient,
   type MaMaiClient,
 } from './mamaiClient';
 import {
@@ -106,6 +108,54 @@ export function MaMaiChatContent({
   const icebreakers = useMemo(() => pickIcebreakers(icebreakerGroup), [icebreakerGroup]);
 
   const isGuest = tier === 'guest';
+
+  // Hydrate persisted MaMai history on entry for signed-in users (`#70`).
+  useEffect(() => {
+    if (isGuest || injectedClient) {
+      return;
+    }
+    const authClient = getConfiguredAuthClient();
+    if (!authClient) {
+      return;
+    }
+    const gen = topicGenRef.current;
+    let cancelled = false;
+    void createMaMaiHistoryAndRelayClient(authClient.apiClient)
+      .listHistory()
+      .then((history) => {
+        if (cancelled || gen !== topicGenRef.current || history.length === 0) {
+          return;
+        }
+        setConversation((prev) => {
+          if (prev.items.length > 0) {
+            return prev;
+          }
+          const items: MaMaiConversationItem[] = history.map((entry, idx) =>
+            entry.role === 'user'
+              ? {
+                  kind: 'user' as const,
+                  id: `hist-${idx}-${entry.createdAt}`,
+                  text: entry.content,
+                }
+              : {
+                  kind: 'assistant' as const,
+                  id: `hist-${idx}-${entry.createdAt}`,
+                  text: entry.content,
+                  streaming: false,
+                  structuredBlocks: [],
+                  safetyCard: entry.safetyCard,
+                },
+          );
+          return { ...prev, items };
+        });
+      })
+      .catch(() => {
+        // Non-fatal; user can still start chatting immediately.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGuest, injectedClient]);
 
   const gateIfGuest = useCallback(
     (action: 'send' | 'voice_transcribe' | 'open_preferences'): boolean => {
