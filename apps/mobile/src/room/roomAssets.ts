@@ -1,7 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { RoomAtmosphere } from '../contracts/api';
 
-export const ROOM_OVERVIEW_COVER: ImageSourcePropType = require('../../assets/room/room-overview-cover.webp');
+export const ROOM_OVERVIEW_COVER: ImageSourcePropType = require('../../assets/room/room-overview-cover.jpg');
 
 export const ROOM_BACKDROP_SOURCES: Record<RoomAtmosphere, ImageSourcePropType> = {
   morning_glow: require('../../assets/room/backdrop-morning_glow.webp'),
