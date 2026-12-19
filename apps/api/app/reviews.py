@@ -1,9 +1,9 @@
-"""Conflict review API handlers (`ADR-0003`, `ADR-0005` Option A: discrete bands only).
+"""Conflict review API handlers (`ADR-0003`, `ADR-0005` strict discrete bands only).
 
-All responses keep `tension_mode='band'` (`calm | fluctuating | heated`) with zero
-numeric relationship scores or percentages. Safety-flagged messages are strictly
-excluded before evidence gating or curve sampling. Partner perspective curves are
-only returned once both sides consent (`conflict_review_shares.status == 'accepted'`).
+All responses use `tension_mode='band'` (`calm | fluctuating | heated`) with zero
+numeric relationship scores, percentages, or degree fields. Safety-flagged messages
+are strictly excluded before evidence gating or curve sampling. Partner perspective
+curves are only returned once both sides consent (`conflict_review_shares.status == 'accepted'`).
 """
 
 import re
@@ -14,7 +14,6 @@ from .db import one, rows, run
 from .guard import injection, normalize, risk, tense
 
 REVIEW_TTL_SECONDS = 30 * 24 * 60 * 60
-WINDOW_SECONDS_DEFAULT = 7 * 24 * 60 * 60
 VALID_TRIGGERS = ("doll_tap_pause", "guard_prompt", "manual")
 VALID_SHARE_ACTIONS = ("invite", "accept", "decline", "revoke")
 VALID_RATINGS = ("helpful", "neutral", "intrusive")
@@ -28,6 +27,7 @@ _WARM_WORDS = re.compile(
 )
 _BAND_RANK = {"calm": 0, "fluctuating": 1, "heated": 2}
 _BAND_TO_LIGHT = {"calm": "presleep", "fluctuating": "home", "heated": "miss"}
+_BAND_DEFAULT_TAGS = {"calm": ["平静"], "fluctuating": ["起伏"], "heated": ["紧绷"]}
 
 
 def _loads(raw, default):
@@ -55,13 +55,19 @@ def _share_row(review_id):
 
 def _share_view(review, viewer_id, share):
     is_owner = review["requester_user_id"] == viewer_id
-    role = "owner" if is_owner else "invitee"
     status = share["status"] if share else "none"
-    can_view_dual = bool(review["sufficient_evidence"] and status == "accepted")
     return {
         "status": status,
-        "role": role,
-        "can_view_dual_series": can_view_dual,
+        "role": "owner" if is_owner else "invitee",
+        "can_view_dual_series": bool(review["sufficient_evidence"] and status == "accepted"),
+    }
+
+
+def _share_response(review, viewer_id, share):
+    return {
+        "review_id": review["id"],
+        "visibility": review["visibility"],
+        "share": _share_view(review, viewer_id, share),
     }
 
 
@@ -77,19 +83,22 @@ def _check_access(review_id, couple_id, user_id, t):
     share = _share_row(review_id)
     if review["requester_user_id"] == user_id:
         return review, share
-    # Partner may only read a review that has been actively invited or accepted.
-    check(share and share["invitee_user_id"] == user_id and share["status"] in ("pending", "accepted"), 403, "Forbidden")
+    # Partner may read a review once invited or accepted (even if owner later hid their own copy).
+    check(
+        share and share["invitee_user_id"] == user_id and share["status"] in ("pending", "accepted"),
+        403,
+        "Forbidden",
+    )
     return review, share
 
 
 def _point_dto(row):
-    # Strictly omit raw owner_user_id and keep tension_deg null under ADR-0005 band mode.
+    # Strictly omit owner_user_id and keep only abstract text-band emotion labels (never vocal tags).
     return {
         "id": row["id"],
         "seq": row["seq"],
         "offset_sec": row["offset_sec"],
         "band": row["band"],
-        "tension_deg": row["tension_deg"],
         "pin_type": row["pin_type"],
         "pin_label": row["pin_label"],
         "emotion_tags": _loads(row["emotion_tags_json"], []),
@@ -135,18 +144,31 @@ def _review_dto(review, viewer_id, share, include_series=True):
     if sufficient:
         effectiveness = {
             "cooldown_label": review["cooldown_label"] or "逐步缓和",
-            "cooldown_delta_deg": review["cooldown_delta_deg"],
             "recovery_minutes": review["recovery_minutes"],
             "guidance_offered_count": review["guidance_offered_count"],
             "guidance_accepted_count": review["guidance_accepted_count"],
             "what_worked": _loads(review["what_worked_json"], []),
             "missed_items": _loads(review["missed_items_json"], []),
         }
-        my_p = _loads(review["my_perspective_json"], None)
-        partner_p = _loads(review["partner_perspective_json"], None)
+        owner_my = _loads(review["my_perspective_json"], None)
+        owner_partner = _loads(review["partner_perspective_json"], None)
+        if share_info["role"] == "owner":
+            viewer_my = owner_my
+            viewer_partner = owner_partner
+        else:
+            # Never display the owner's private "my feeling" verbatim as the invitee's own perspective.
+            viewer_my = {
+                "feeling": "在这段互动中，也可能有未被及时听见的压力或期待。",
+                "need": "希望先放慢节奏，各自把真实想法温和说完。",
+            }
+            viewer_partner = {
+                "possible_view": (owner_my or {}).get("feeling")
+                or "可能正担心自己的在意没有被接住。",
+                "uncertainty_note": "基于对方共享视角与已授权对话的温和整理，仅供参考。",
+            }
         review_card = {
-            "my_perspective": my_p,
-            "partner_perspective": partner_p,
+            "my_perspective": viewer_my,
+            "partner_perspective": viewer_partner,
             "misunderstanding_point": review["misunderstanding_point"],
             "icebreakers": _loads(review["icebreakers_json"], []),
         }
@@ -165,7 +187,7 @@ def _review_dto(review, viewer_id, share, include_series=True):
         "sufficient_evidence": sufficient,
         "evidence_counts": _loads(review["evidence_counts_json"], {}),
         "evidence_gap_reasons": _loads(review["evidence_gap_reasons_json"], []),
-        "tension_mode": review["tension_mode"],
+        "tension_mode": "band",
         "peak_band": review["peak_band"],
         "summary_text": review["summary_text"],
         "series": series,
@@ -245,7 +267,6 @@ def _analyze_messages(messages, requester_id, partner_id):
 
 
 def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
-    # Collapse into at most 12 evenly spaced points for clean mobile rendering.
     if not turns:
         return [], "calm", "保持平稳", None, 0
     window_start = turns[0]["start_at"]
@@ -258,14 +279,11 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
 
     peak_idx = max(range(len(sampled)), key=lambda i: _BAND_RANK[sampled[i]["band"]])
     peak_band = sampled[peak_idx]["band"]
-
-    # Choose AI intervention right after peak (or at peak if peak is last).
     ai_idx = min(peak_idx + 1, len(sampled) - 1) if len(sampled) > 1 else 0
-    turning_idx = None
-    for i in range(peak_idx + 1, len(sampled)):
-        if _BAND_RANK[sampled[i]["band"]] < _BAND_RANK[peak_band]:
-            turning_idx = i
-            break
+    turning_idx = next(
+        (i for i in range(peak_idx + 1, len(sampled)) if _BAND_RANK[sampled[i]["band"]] < _BAND_RANK[peak_band]),
+        None,
+    )
 
     end_rank = _BAND_RANK[sampled[-1]["band"]]
     peak_rank = _BAND_RANK[peak_band]
@@ -292,7 +310,7 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
         summary_text = None
         ai_action_text = None
         duration_hint = None
-        tags = ["平静"] if band == "calm" else (["起伏"] if band == "fluctuating" else ["紧绷"])
+        tags = list(_BAND_DEFAULT_TAGS[band])
 
         if seq == peak_idx and peak_rank > 0:
             pin_type = "peak"
@@ -326,7 +344,6 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
                 "series": "combined",
                 "owner_user_id": None,
                 "band": band,
-                "tension_deg": None,
                 "pin_type": pin_type,
                 "pin_label": pin_label,
                 "emotion_tags_json": json.dumps(tags, ensure_ascii=False),
@@ -337,10 +354,8 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
             }
         )
 
-        # Dual perspective tracks stored separately and gated server-side by mutual share.
         for series_name, owner_id in (("user_a", requester_id), ("user_b", partner_id)):
             is_speaker = turn["sender_id"] == owner_id
-            # Speaker's band reflects their turn; listener may experience one band calmer/offset.
             own_band = band if is_speaker else ("fluctuating" if band == "heated" else "calm")
             points.append(
                 {
@@ -351,13 +366,9 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
                     "series": series_name,
                     "owner_user_id": owner_id,
                     "band": own_band,
-                    "tension_deg": None,
                     "pin_type": None,
                     "pin_label": None,
-                    "emotion_tags_json": json.dumps(
-                        ["平静"] if own_band == "calm" else (["起伏"] if own_band == "fluctuating" else ["紧绷"]),
-                        ensure_ascii=False,
-                    ),
+                    "emotion_tags_json": json.dumps(_BAND_DEFAULT_TAGS[own_band], ensure_ascii=False),
                     "summary_text": None,
                     "ai_action_text": None,
                     "doll_light_state": _BAND_TO_LIGHT[own_band],
@@ -372,10 +383,10 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
 def _insert_point(p):
     run(
         """insert into conflict_review_points(
-            id,review_id,seq,offset_sec,series,owner_user_id,band,tension_deg,
+            id,review_id,seq,offset_sec,series,owner_user_id,band,
             pin_type,pin_label,emotion_tags_json,summary_text,ai_action_text,
             doll_light_state,duration_hint_sec
-        ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         p["id"],
         p["review_id"],
         p["seq"],
@@ -383,7 +394,6 @@ def _insert_point(p):
         p["series"],
         p["owner_user_id"],
         p["band"],
-        p["tension_deg"],
         p["pin_type"],
         p["pin_label"],
         p["emotion_tags_json"],
@@ -401,7 +411,6 @@ def handle_reviews(path, u, c, d, key, emit, params):
         emit(c, event, payload)
         return payload
 
-    # GET /api/v1/reviews
     if path == "reviews" and d is None:
         size = int(params.get("limit", 20))
         check(1 <= size <= 30)
@@ -421,7 +430,6 @@ def handle_reviews(path, u, c, d, key, emit, params):
         items = rows(sql + " order by r.created_at desc,r.id desc limit ?", *args, size)
         return [_review_dto(r, u, _share_row(r["id"]), include_series=False) for r in items]
 
-    # POST /api/v1/reviews/generate
     if path == "reviews/generate" and d is not None:
         check(key and len(key) <= 128, 400, "Missing Idempotency-Key")
         old = one(
@@ -448,10 +456,11 @@ def handle_reviews(path, u, c, d, key, emit, params):
 
         consent_cutoff = max(m["monitoring_consent_at"] for m in members) + 1
         start_at = max(t - window_hours * 3600, consent_cutoff)
+        # Only analyze text messages — voice `content` is an object storage key, not transcript text.
         msgs = rows(
             """select sender_id,content,created_at from messages
                where couple_id=? and created_at>=? and recalled_at is null
-                 and message_type in ('text','voice')
+                 and message_type='text'
                order by created_at,id""",
             c,
             start_at,
@@ -515,12 +524,11 @@ def handle_reviews(path, u, c, d, key, emit, params):
             """insert into conflict_reviews(
                 id,couple_id,requester_user_id,evaluation_id,window_start_at,window_end_at,
                 duration_sec,trigger_source,summary_text,sufficient_evidence,evidence_counts_json,
-                evidence_gap_reasons_json,tension_mode,peak_band,peak_deg,cooldown_delta_deg,
-                cooldown_label,recovery_minutes,guidance_offered_count,guidance_accepted_count,
-                what_worked_json,missed_items_json,my_perspective_json,partner_perspective_json,
-                misunderstanding_point,icebreakers_json,visibility,archived_memory_id,
-                idempotency_key,created_at,expires_at
-            ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                evidence_gap_reasons_json,tension_mode,peak_band,cooldown_label,recovery_minutes,
+                guidance_offered_count,guidance_accepted_count,what_worked_json,missed_items_json,
+                my_perspective_json,partner_perspective_json,misunderstanding_point,icebreakers_json,
+                visibility,archived_memory_id,idempotency_key,created_at,expires_at
+            ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             review_id,
             c,
             u,
@@ -535,8 +543,6 @@ def handle_reviews(path, u, c, d, key, emit, params):
             json.dumps(gaps, ensure_ascii=False),
             "band",
             peak_band,
-            None,
-            None,
             cooldown_label,
             recovery_minutes,
             offered,
@@ -556,14 +562,11 @@ def handle_reviews(path, u, c, d, key, emit, params):
         for p in points:
             _insert_point(p)
 
-        created = one("select * from conflict_reviews where id=?", review_id)
-        return _review_dto(created, u, None)
+        return _review_dto(one("select * from conflict_reviews where id=?", review_id), u, None)
 
     parts = path.split("/")
-    # GET /api/v1/reviews/{id}
     if len(parts) == 2 and d is None:
-        review_id = parts[1]
-        review, share = _check_access(review_id, c, u, t)
+        review, share = _check_access(parts[1], c, u, t)
         return _review_dto(review, u, share)
 
     if len(parts) == 3 and d is not None:
@@ -571,7 +574,6 @@ def handle_reviews(path, u, c, d, key, emit, params):
         review, share = _check_access(review_id, c, u, t)
         is_owner = review["requester_user_id"] == u
 
-        # POST /api/v1/reviews/{id}/share
         if action == "share":
             share_action = d.get("action")
             check(share_action in VALID_SHARE_ACTIONS, 422, "Invalid share action")
@@ -597,14 +599,7 @@ def handle_reviews(path, u, c, d, key, emit, params):
                     "review.share_invited",
                     {"review_id": review_id, "trigger_source": review["trigger_source"], "invited_at": t},
                 )
-                updated_share = _share_row(review_id)
-                return {
-                    "review_id": review_id,
-                    "visibility": review["visibility"],
-                    "share": _share_view(review, u, updated_share),
-                }
-
-            if share_action in ("accept", "decline"):
+            elif share_action in ("accept", "decline"):
                 check(share and share["invitee_user_id"] == u and share["status"] == "pending", 409, "No pending invite")
                 next_status = "accepted" if share_action == "accept" else "declined"
                 next_vis = "shared" if next_status == "accepted" else "private"
@@ -617,32 +612,21 @@ def handle_reviews(path, u, c, d, key, emit, params):
                 run("update conflict_reviews set visibility=? where id=?", next_vis, review_id)
                 if next_status == "accepted":
                     send("review.share_accepted", {"review_id": review_id, "accepted_at": t})
-                updated = one("select * from conflict_reviews where id=?", review_id)
-                updated_share = _share_row(review_id)
-                return {
-                    "review_id": review_id,
-                    "visibility": updated["visibility"],
-                    "share": _share_view(updated, u, updated_share),
-                }
+            else:
+                # Spec §4.1: only the owner may revoke visibility.
+                check(is_owner, 403, "Only owner can revoke")
+                check(share and share["status"] in ("pending", "accepted"), 409, "Nothing to revoke")
+                run(
+                    "update conflict_review_shares set status='revoked',responded_at=? where review_id=?",
+                    t,
+                    review_id,
+                )
+                run("update conflict_reviews set visibility='private' where id=?", review_id)
+                send("review.visibility_changed", {"review_id": review_id, "visibility": "private"})
 
-            # revoke (either side can withdraw shared visibility)
-            check(share and share["status"] in ("pending", "accepted"), 409, "Nothing to revoke")
-            run(
-                "update conflict_review_shares set status='revoked',responded_at=? where review_id=?",
-                t,
-                review_id,
-            )
-            run("update conflict_reviews set visibility='private' where id=?", review_id)
-            send("review.visibility_changed", {"review_id": review_id, "visibility": "private"})
             updated = one("select * from conflict_reviews where id=?", review_id)
-            updated_share = _share_row(review_id)
-            return {
-                "review_id": review_id,
-                "visibility": updated["visibility"],
-                "share": _share_view(updated, u, updated_share),
-            }
+            return _share_response(updated, u, _share_row(review_id))
 
-        # POST /api/v1/reviews/{id}/feedback
         if action == "feedback":
             rating = d.get("rating")
             check(rating in VALID_RATINGS, 422, "Invalid feedback rating")
@@ -657,25 +641,26 @@ def handle_reviews(path, u, c, d, key, emit, params):
             )
             return {"review_id": review_id, "rating": rating, "updated_at": t}
 
-        # POST /api/v1/reviews/{id}/archive
         if action == "archive":
+            check(key and len(key) <= 128, 400, "Missing Idempotency-Key")
             target = d.get("target")
             check(target in VALID_ARCHIVE_TARGETS, 422, "Invalid archive target")
             if target == "memory":
                 check(review["visibility"] == "shared", 403, "Mutual share required for common memory")
             archived_id = review["archived_memory_id"] or f"{target}_{uid()}"
-            run(
-                "update conflict_reviews set archived_memory_id=? where id=?",
-                archived_id,
-                review_id,
-            )
+            if not review["archived_memory_id"]:
+                run(
+                    "update conflict_reviews set archived_memory_id=? where id=?",
+                    archived_id,
+                    review_id,
+                )
             return {"review_id": review_id, "target": target, "archived_memory_id": archived_id}
 
-        # POST /api/v1/reviews/{id}/delete (aligned with status-cards POST convention)
         if action == "delete":
             if is_owner and (not share or share["status"] != "accepted"):
                 run("delete from conflict_reviews where id=?", review_id)
                 return {"review_id": review_id, "deleted": True, "mode": "removed"}
+            # Shared copy: hide only for the deleting user so the partner's accepted copy remains readable.
             run(
                 """insert into conflict_review_deletions(review_id,user_id,deleted_at)
                    values(?,?,?)
@@ -684,14 +669,6 @@ def handle_reviews(path, u, c, d, key, emit, params):
                 u,
                 t,
             )
-            if share and share["status"] in ("pending", "accepted"):
-                run(
-                    "update conflict_review_shares set status='revoked',responded_at=? where review_id=?",
-                    t,
-                    review_id,
-                )
-                run("update conflict_reviews set visibility='private' where id=?", review_id)
-                send("review.visibility_changed", {"review_id": review_id, "visibility": "private"})
             return {"review_id": review_id, "deleted": True, "mode": "hidden"}
 
     raise HTTPException(404)

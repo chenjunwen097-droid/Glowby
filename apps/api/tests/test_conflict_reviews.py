@@ -52,18 +52,18 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.post('couples/consent', self.a, {'enabled': True})
         self.post('couples/consent', self.b, {'enabled': True})
 
-    def seed_conversation(self, texts, base_ts=None):
-        # Directly insert timestamped post-consent messages to test window & curves deterministically.
+    def seed_conversation(self, texts, base_ts=None, message_type='text'):
         ts = base_ts if base_ts is not None else now() + 5
         for idx, (sender_id, text) in enumerate(texts):
             run(
                 """insert into messages(id,couple_id,sender_id,content,message_type,
                    metadata_json,idempotency_key,created_at,scheduled_deliver_at,delivered_at)
-                   values(?,?,?,?,'text','{"source":"chat"}',?,?,null,?)""",
+                   values(?,?,?,?,?,'{"source":"chat"}',?,?,null,?)""",
                 f'{idx:06d}' + uid(),
                 self.c,
                 sender_id,
                 text,
+                message_type,
                 uid(),
                 ts + idx * 120,
                 ts + idx * 120,
@@ -76,14 +76,13 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.post('reviews/generate', self.a, {'trigger_source': 'manual'}, status=403)
 
     def test_insufficient_evidence_and_no_pre_consent_backfill(self):
-        pre_ts = now() - 600
         self.seed_conversation(
             [
                 (self.uid_a, '以前的消息总是让人有点烦躁'),
                 (self.uid_b, '以前的消息我也在慢慢消化'),
             ]
             * 5,
-            base_ts=pre_ts,
+            base_ts=now() - 600,
         )
         self.enable_guard_both()
         rev = self.post('reviews/generate', self.a, {'trigger_source': 'manual'})
@@ -94,25 +93,30 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.assertIsNone(rev['series']['my_perspective'])
         self.assertIsNone(rev['series']['partner_perspective'])
 
-    def test_safety_flagged_messages_are_excluded(self):
+    def test_voice_object_keys_and_safety_messages_are_excluded(self):
         self.enable_guard_both()
         t0 = now() + 5
+        # Safety-flagged messages from A.
         self.seed_conversation(
             [
                 (self.uid_a, '我真的不想活了，非常痛苦'),
                 (self.uid_b, '你别这样说，我在听着呢'),
             ]
-            * 6,
+            * 5,
             base_ts=t0,
         )
+        # Voice object keys must not be counted as text transcript content.
+        self.seed_conversation(
+            [(self.uid_a, f'{self.c}/{self.uid_a}/voice/0123456789abcdef0123456789abcdef.m4a')] * 6,
+            base_ts=t0 + 1000,
+            message_type='voice',
+        )
         rev = self.post('reviews/generate', self.a, {'trigger_source': 'guard_prompt'})
-        # All messages from side A were safety-filtered -> insufficient evidence.
         self.assertFalse(rev['sufficient_evidence'])
         self.assertEqual(rev['evidence_counts']['my_count'], 0)
 
     def test_sufficient_review_band_mode_share_feedback_archive_and_delete(self):
         self.enable_guard_both()
-        t0 = now() + 5
         self.seed_conversation(
             [
                 (self.uid_a, '今天晚上有点忙，刚看到你发的消息'),
@@ -126,41 +130,42 @@ class ConflictReviewsApiTests(unittest.TestCase):
                 (self.uid_a, '嗯嗯，感觉现在平静很多了，谢谢你'),
                 (self.uid_b, '我也觉得舒服多了，今晚好好休息'),
             ],
-            base_ts=t0,
+            base_ts=now() + 5,
         )
         idem = uid()
         rev = self.post('reviews/generate', self.a, {'trigger_source': 'doll_tap_pause'}, key=idem)
-        # Idempotent replay returns exact same review ID.
         rev_replay = self.post('reviews/generate', self.a, {'trigger_source': 'doll_tap_pause'}, key=idem)
         self.assertEqual(rev['id'], rev_replay['id'])
 
+        # Strict ADR-0005 band mode: no degree/score fields anywhere.
         self.assertTrue(rev['sufficient_evidence'])
         self.assertEqual(rev['tension_mode'], 'band')
-        self.assertEqual(rev['visibility'], 'private')
-        self.assertIsNotNone(rev['effectiveness'])
-        self.assertIsNone(rev['effectiveness']['cooldown_delta_deg'])
+        self.assertNotIn('cooldown_delta_deg', rev['effectiveness'])
         for pt in rev['series']['combined']:
-            self.assertIsNone(pt['tension_deg'])
+            self.assertNotIn('tension_deg', pt)
             self.assertIn(pt['band'], ('calm', 'fluctuating', 'heated'))
 
-        # Dual series strictly gated before mutual share acceptance.
+        # Dual series gated before mutual share acceptance.
         self.assertIsNone(rev['series']['my_perspective'])
         self.assertIsNone(rev['series']['partner_perspective'])
         self.get(f"reviews/{rev['id']}", self.b, status=403)
         self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'memory'}, status=403)
 
-        # Private capsule archive works before sharing.
-        cap = self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'capsule'})
-        self.assertIn('archived_memory_id', cap)
+        # Idempotent private capsule archive works before sharing.
+        cap_key = uid()
+        cap1 = self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'capsule'}, key=cap_key)
+        cap2 = self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'capsule'}, key=cap_key)
+        self.assertEqual(cap1['archived_memory_id'], cap2['archived_memory_id'])
 
-        # Invite -> partner sees pending summary, still no dual series -> accept -> both unlock dual series.
+        # Invite -> partner pending (still no dual series) -> accept -> both unlock dual series.
         inv = self.post(f"reviews/{rev['id']}/share", self.a, {'action': 'invite'})
         self.assertEqual(inv['share']['status'], 'pending')
         partner_pending = self.get(f"reviews/{rev['id']}", self.b)
         self.assertIsNone(partner_pending['series']['partner_perspective'])
 
-        # Owner cannot self-accept.
+        # Owner cannot self-accept; invitee cannot revoke.
         self.post(f"reviews/{rev['id']}/share", self.a, {'action': 'accept'}, status=409)
+        self.post(f"reviews/{rev['id']}/share", self.b, {'action': 'revoke'}, status=403)
         accepted = self.post(f"reviews/{rev['id']}/share", self.b, {'action': 'accept'})
         self.assertEqual(accepted['visibility'], 'shared')
         self.assertTrue(accepted['share']['can_view_dual_series'])
@@ -171,8 +176,13 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.assertIsNotNone(dual_a['series']['partner_perspective'])
         self.assertIsNotNone(dual_b['series']['my_perspective'])
         self.assertIsNotNone(dual_b['series']['partner_perspective'])
+        # Invitee must not receive owner's private "my_perspective" verbatim as their own feeling.
+        self.assertNotEqual(
+            dual_a['review_card']['my_perspective']['feeling'],
+            dual_b['review_card']['my_perspective']['feeling'],
+        )
 
-        # Common memory archive now allowed.
+        # Common memory archive allowed once shared.
         self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'memory'})
 
         # Subjective feedback is idempotent upsert.
@@ -180,11 +190,13 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.post(f"reviews/{rev['id']}/feedback", self.a, {'rating': 'helpful'})
         self.assertEqual(self.get(f"reviews/{rev['id']}", self.a)['my_feedback'], 'helpful')
 
-        # Delete on shared review hides from deleting side & revokes share without wiping partner's view.
+        # Deleting a shared review hides ONLY for deleting user; partner's accepted copy stays readable!
         del_res = self.post(f"reviews/{rev['id']}/delete", self.a)
         self.assertTrue(del_res['deleted'])
         self.assertEqual(del_res['mode'], 'hidden')
         self.get(f"reviews/{rev['id']}", self.a, status=404)
+        partner_after_del = self.get(f"reviews/{rev['id']}", self.b)
+        self.assertTrue(partner_after_del['share']['can_view_dual_series'])
 
     def test_delete_unshared_review_removes_row(self):
         self.enable_guard_both()
