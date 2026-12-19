@@ -10,7 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Compass, Home, MessageCircle, User, type LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useThemeTokens } from '../theme';
+import { useThemeMode, useThemeTokens } from '../theme';
 import { GlassSurface } from './GlassSurface';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
@@ -68,7 +68,9 @@ export function FloatingTabBar({
   navigateToTab,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  const tokens = useThemeTokens();
+  const mode = useThemeMode();
+  const isDark = mode === 'dark';
+  const tokens = useThemeTokens(mode);
   const [barWidth, setBarWidth] = useState(0);
   const translateX = useRef(new Animated.Value(0)).current;
 
@@ -119,7 +121,7 @@ export function FloatingTabBar({
             <Animated.View
               pointerEvents="none"
               style={[
-                styles.activePill,
+                styles.activePillWrap,
                 {
                   width: tabWidth,
                   transform: [{ translateX }],
@@ -130,7 +132,7 @@ export function FloatingTabBar({
                 colors={tokens.tabBarActiveGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
-                style={styles.activePillFill}
+                style={styles.activeIconPill}
               />
             </Animated.View>
           ) : null}
@@ -162,7 +164,20 @@ export function FloatingTabBar({
             };
 
             const Icon = TAB_ICONS[route.name] ?? Home;
-            const tint = focused ? tokens.textAccent : tokens.textSecondary;
+            const iconTint = focused
+              ? isDark
+                ? '#FFFDF9'
+                : tokens.textAccent
+              : isDark
+                ? 'rgba(235,218,198,0.48)'
+                : tokens.textSecondary;
+            const labelTint = focused
+              ? isDark
+                ? '#F5DEC0'
+                : tokens.textAccent
+              : isDark
+                ? 'rgba(235,218,198,0.48)'
+                : tokens.textSecondary;
             return (
               <Pressable
                 key={route.key}
@@ -171,13 +186,15 @@ export function FloatingTabBar({
                 onPress={onPress}
                 style={styles.tabItem}
               >
-                <Icon size={20} color={tint} strokeWidth={focused ? 2.2 : 1.8} />
+                <View style={styles.iconSlot}>
+                  <Icon size={20} color={iconTint} strokeWidth={focused ? 2.2 : 1.8} />
+                </View>
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.tabLabel,
                     {
-                      color: tint,
+                      color: labelTint,
                       fontWeight: focused ? '600' : '500',
                     },
                   ]}
@@ -214,17 +231,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  activePill: {
+  activePillWrap: {
     position: 'absolute',
-    top: 2,
-    bottom: 2,
+    top: 4,
     left: 0,
-    borderRadius: 26,
-    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  activePillFill: {
-    flex: 1,
-    borderRadius: 26,
+  activeIconPill: {
+    width: 52,
+    height: 32,
+    borderRadius: 16,
   },
   tabItem: {
     flex: 1,
@@ -232,6 +249,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  iconSlot: {
+    width: 52,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
     fontSize: 11,

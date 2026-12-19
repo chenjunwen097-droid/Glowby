@@ -527,17 +527,43 @@ export default function HomeScreen() {
                     <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>
                       玩偶灯语
                     </Text>
-                    <View style={[styles.linkBadgeInline, { backgroundColor: tokens.tabBarActiveBg }]}>
-                      <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
+                    <View
+                      style={[
+                        styles.linkBadgeInline,
+                        {
+                          backgroundColor:
+                            mode === 'dark' ? 'rgba(212,165,112,0.16)' : tokens.tabBarActiveBg,
+                          borderColor:
+                            mode === 'dark' ? 'rgba(255,224,184,0.18)' : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.linkBadgeText,
+                          { color: mode === 'dark' ? '#E5C7A3' : tokens.textAccent },
+                        ]}
+                      >
+                        联动
+                      </Text>
                     </View>
                   </View>
                   <View
                     style={[
                       styles.quickArrowCircle,
-                      { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                      {
+                        borderColor:
+                          mode === 'dark' ? 'rgba(255,232,200,0.18)' : tokens.l1Border,
+                        backgroundColor:
+                          mode === 'dark' ? 'rgba(255,240,220,0.07)' : tokens.surfaceL1Bg,
+                      },
                     ]}
                   >
-                    <ChevronRight size={15} color={tokens.textSecondary} strokeWidth={2.2} />
+                    <ChevronRight
+                      size={15}
+                      color={mode === 'dark' ? 'rgba(255,242,226,0.75)' : tokens.textSecondary}
+                      strokeWidth={2.2}
+                    />
                   </View>
                 </View>
                 <View style={styles.quickArtifactSlot}>
@@ -566,10 +592,19 @@ export default function HomeScreen() {
                   <View
                     style={[
                       styles.quickArrowCircle,
-                      { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                      {
+                        borderColor:
+                          mode === 'dark' ? 'rgba(255,232,200,0.18)' : tokens.l1Border,
+                        backgroundColor:
+                          mode === 'dark' ? 'rgba(255,240,220,0.07)' : tokens.surfaceL1Bg,
+                      },
                     ]}
                   >
-                    <ChevronRight size={15} color={tokens.textSecondary} strokeWidth={2.2} />
+                    <ChevronRight
+                      size={15}
+                      color={mode === 'dark' ? 'rgba(255,242,226,0.75)' : tokens.textSecondary}
+                      strokeWidth={2.2}
+                    />
                   </View>
                 </View>
                 <View style={styles.quickArtifactSlot}>
@@ -901,15 +936,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   linkBadgeInline: {
-    borderRadius: 8,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  linkBadgeText: { fontSize: 10, fontWeight: '700' },
+  linkBadgeText: { fontSize: 10, fontWeight: '600' },
   quickArrowCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
