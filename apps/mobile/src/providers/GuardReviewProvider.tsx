@@ -88,7 +88,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
 
   const [preferences, setPreferences] = useState<PersonalPreference[]>(seed.preferences);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
-  const [evaluations] = useState<RelationshipEvaluation[]>(seed.evaluations);
+  const [evaluations, setEvaluations] = useState<RelationshipEvaluation[]>(seed.evaluations);
   const [reviews, setReviews] = useState<ConflictReviewCard[]>(seed.reviews);
 
   const [overlayState, dispatchOverlay] = useReducer(
@@ -100,6 +100,9 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const prevPartnerConsentRef = useRef<string | null>(
     couple?.partnerMonitoringConsentAt ?? null,
   );
+  // Bumped on every auth identity change so realtime envelopes captured under
+  // a previous account are dropped instead of surfacing in the next account.
+  const accountGenerationRef = useRef(0);
   const idSeqRef = useRef(0);
   const nextId = (prefix: string) => {
     idSeqRef.current += 1;
@@ -126,6 +129,30 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
+  // Reset all account-scoped guard/review state on sign-out or account switch
+  // so the previous account's preferences, reviews, notices, overlay history
+  // and toggles never leak into guest mode or the next account. Declared after
+  // the couple/vocal sync effects so it wins within the same commit (e.g. it
+  // clears a spurious pause notice derived from the old partner's consent).
+  // Consent/vocal values are re-derived from the incoming account, not kept.
+  useEffect(() => {
+    accountGenerationRef.current += 1;
+    const freshSeed = createInitialGuardReviewSeed();
+    setPreferences(freshSeed.preferences);
+    setEvaluations(freshSeed.evaluations);
+    setReviews(freshSeed.reviews);
+    setPreferenceError(null);
+    setGuardNotice(null);
+    setMyConsentAt(couple?.myMonitoringConsentAt ?? null);
+    setPartnerConsentAt(couple?.partnerMonitoringConsentAt ?? null);
+    prevPartnerConsentRef.current = couple?.partnerMonitoringConsentAt ?? null;
+    setVocalEmotionEnabled(user?.vocalEmotionEnabled ?? false);
+    dispatchOverlay({ type: 'RESET' });
+    // Intentionally keyed only on auth identity; couple/user are read from the
+    // commit in which the identity changed (signIn/signOut set them together).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
   const guardStatus = useMemo(
     () =>
       deriveGuardStatus({
@@ -145,7 +172,13 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
 
   // Subscribe to global realtime channel for conflict prompts and partner mediation invites.
   useEffect(() => {
+    const generation = accountGenerationRef.current;
     return subscribe((envelope) => {
+      // Drop envelopes delivered to a subscription from a previous account
+      // (e.g. queued before sign-out/switch unsubscribed it).
+      if (generation !== accountGenerationRef.current) {
+        return;
+      }
       if (guardStatus !== 'active') {
         return;
       }
@@ -171,7 +204,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
         });
       }
     });
-  }, [subscribe, guardStatus, partnerName]);
+  }, [subscribe, guardStatus, partnerName, user?.id]);
 
   const toggleMyGuard = useCallback(() => {
     if (!isPaired || tier !== 'paired') {

@@ -258,6 +258,74 @@ describe('FE-13 wiring & redline contracts', () => {
     expect(profile).not.toContain('将在 FE-13 接入');
   });
 
+  test('account reset clears active prompt and dismissed cooldown so nothing leaks to the next account', () => {
+    let state = createInitialConflictOverlayState();
+    state = reduceConflictOverlay(state, {
+      type: 'RECEIVE_PROMPT',
+      evaluationId: 'eval-acct-a',
+      state: 'conflict',
+      partnerName: '阿宁',
+      summary: '旧账号的紧绷提示',
+    });
+    state = reduceConflictOverlay(state, { type: 'DISMISS' });
+    state = reduceConflictOverlay(state, {
+      type: 'RECEIVE_PROMPT',
+      evaluationId: 'eval-acct-a2',
+      state: 'warning',
+      partnerName: '阿宁',
+      summary: '旧账号未处理的提示',
+    });
+    expect(state.activePrompt?.evaluationId).toBe('eval-acct-a2');
+    expect(state.dismissedEvaluationIds).toContain('eval-acct-a');
+
+    // Sign-out / account switch: full reset, unlike GUARD_PAUSED which keeps cooldown.
+    const reset = reduceConflictOverlay(state, { type: 'RESET' });
+    expect(reset.activePrompt).toBeNull();
+    expect(reset.dismissedEvaluationIds).toEqual([]);
+
+    // The next account must not be suppressed by the previous account's dismissal.
+    const nextAccount = reduceConflictOverlay(reset, {
+      type: 'RECEIVE_PROMPT',
+      evaluationId: 'eval-acct-a',
+      state: 'conflict',
+      partnerName: '小满',
+      summary: '新账号自己的提示',
+    });
+    expect(nextAccount.activePrompt?.evaluationId).toBe('eval-acct-a');
+
+    // ADR-0003 Safety isolation still holds after a reset.
+    const safety = reduceConflictOverlay(reset, {
+      type: 'RECEIVE_PROMPT',
+      evaluationId: 'eval-safety-after-reset',
+      state: 'high_risk',
+      isSafetyEvent: true,
+      partnerName: '小满',
+      summary: '安全事件绝不能触发双边悬浮窗',
+    });
+    expect(safety.activePrompt).toBeNull();
+  });
+
+  test('provider resets account-scoped guard/review state on sign-out or account switch', () => {
+    const provider = readApp('src/providers/GuardReviewProvider.tsx');
+    // Reset is keyed on the auth identity (user id), covering logout (id -> undefined).
+    expect(provider).toContain('}, [user?.id]);');
+    // Every account-scoped slice returns to a fresh seed / neutral default.
+    expect(provider).toContain('setPreferences(freshSeed.preferences)');
+    expect(provider).toContain('setEvaluations(freshSeed.evaluations)');
+    expect(provider).toContain('setReviews(freshSeed.reviews)');
+    expect(provider).toContain('setPreferenceError(null)');
+    expect(provider).toContain('setGuardNotice(null)');
+    expect(provider).toContain("dispatchOverlay({ type: 'RESET' })");
+    // Vocal-emotion toggle must not stay on for guest / next account after logout.
+    expect(provider).toContain('setVocalEmotionEnabled(user?.vocalEmotionEnabled ?? false)');
+  });
+
+  test('provider drops realtime envelopes captured under a previous account generation', () => {
+    const provider = readApp('src/providers/GuardReviewProvider.tsx');
+    expect(provider).toContain('accountGenerationRef');
+    expect(provider).toContain('generation !== accountGenerationRef.current');
+  });
+
   test('seed evaluations contain zero numeric scores or vocal emotion tags', () => {
     const seed = createInitialGuardReviewSeed(Date.parse('2026-12-19T08:00:00+08:00'));
     for (const ev of seed.evaluations) {
