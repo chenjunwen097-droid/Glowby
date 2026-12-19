@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { CloudUpload, PenLine } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
@@ -13,8 +14,6 @@ import { useAuth, useStatusCards, type StatusCardDraft } from '../../src/provide
 import { EMOTION_LABELS, EMOTION_TINTS } from '../../src/state/statusCard';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
 
-const ARCHIVE_DURATION_MS = 640;
-
 export default function StatusCardPreviewScreen() {
   const mode = useThemeMode();
   const isDark = mode === 'dark';
@@ -25,16 +24,14 @@ export default function StatusCardPreviewScreen() {
 
   const [archivedDraft, setArchivedDraft] = useState<StatusCardDraft | null>(null);
   const [isArchiving, setIsArchiving] = useState(false);
+  const [savedBanner, setSavedBanner] = useState(false);
 
   const cardScale = useRef(new Animated.Value(1)).current;
   const cardTranslateY = useRef(new Animated.Value(0)).current;
-  const cardRotate = useRef(new Animated.Value(-1.4)).current;
   const cardOpacity = useRef(new Animated.Value(1)).current;
-  const stampScale = useRef(new Animated.Value(0.65)).current;
-  const stampOpacity = useRef(new Animated.Value(0)).current;
-  const archivePillOpacity = useRef(new Animated.Value(0)).current;
-  const archivePillTranslateY = useRef(new Animated.Value(14)).current;
-  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapeScale = useRef(new Animated.Value(1)).current;
+  const flashOpacity = useRef(new Animated.Value(0)).current;
+  const ceremonyRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const activeDraft = archivedDraft ?? draft;
   const isGuest = shouldShowGuestDisclaimer(tier);
@@ -47,9 +44,7 @@ export default function StatusCardPreviewScreen() {
 
   useEffect(() => {
     return () => {
-      if (navTimerRef.current) {
-        clearTimeout(navTimerRef.current);
-      }
+      ceremonyRef.current?.stop();
     };
   }, []);
 
@@ -72,90 +67,70 @@ export default function StatusCardPreviewScreen() {
   const primaryInk = isDark ? '#FFF9EE' : '#2E1E12';
   const mutedInk = isDark ? 'rgba(228,212,199,0.72)' : '#6E5B4C';
 
-  const cardRotateInterpolate = cardRotate.interpolate({
-    inputRange: [-10, 10],
-    outputRange: ['-10deg', '10deg'],
-  });
+  // AUDIT-15 (#75): old runPublishCeremony — flash + tape spring, then the
+  // card lifts and fades. Parameters match the old version (767a360).
+  const runPublishCeremony = (onDone: () => void) => {
+    setSavedBanner(true);
+    const ceremony = Animated.sequence([
+      Animated.parallel([
+        Animated.timing(flashOpacity, {
+          toValue: 0.48,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+        Animated.spring(tapeScale, {
+          toValue: 1.15,
+          friction: 5,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(flashOpacity, {
+          toValue: 0,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tapeScale, {
+          toValue: 1,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(cardTranslateY, {
+          toValue: -28,
+          duration: 360,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cardScale, {
+          toValue: 0.94,
+          duration: 360,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cardOpacity, {
+          toValue: 0.14,
+          duration: 360,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+    ceremonyRef.current = ceremony;
+    ceremony.start(({ finished }) => {
+      if (finished) {
+        onDone();
+      }
+    });
+  };
 
   const handlePublish = () => {
     if (isArchiving) return;
     setIsArchiving(true);
     setArchivedDraft(activeDraft);
     publishCard(activeDraft);
-
-    // Beat 1: stamp & settle card upright; Beat 2: tuck/fold card smoothly down into home archive.
-    Animated.sequence([
-      Animated.parallel([
-        Animated.spring(stampScale, {
-          toValue: 1,
-          useNativeDriver: true,
-          damping: 12,
-          stiffness: 200,
-        }),
-        Animated.timing(stampOpacity, {
-          toValue: 1,
-          duration: 150,
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardRotate, {
-          toValue: 0,
-          duration: 150,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardScale, {
-          toValue: 0.96,
-          duration: 150,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(cardScale, {
-          toValue: 0.16,
-          duration: 420,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardTranslateY, {
-          toValue: 260,
-          duration: 420,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardRotate, {
-          toValue: 5,
-          duration: 420,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(cardOpacity, {
-          toValue: 0,
-          duration: 340,
-          delay: 80,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(archivePillOpacity, {
-          toValue: 1,
-          duration: 240,
-          delay: 120,
-          useNativeDriver: true,
-        }),
-        Animated.timing(archivePillTranslateY, {
-          toValue: 0,
-          duration: 280,
-          delay: 120,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    navTimerRef.current = setTimeout(() => {
+    runPublishCeremony(() => {
       setDraft(null);
       router.replace('/(tabs)' as never);
-    }, ARCHIVE_DURATION_MS);
+    });
   };
 
   // AUDIT-01 (#60): publish only writes local memory until #18 wiring.
@@ -195,14 +170,20 @@ export default function StatusCardPreviewScreen() {
                 transform: [
                   { translateY: cardTranslateY },
                   { scale: cardScale },
-                  { rotate: cardRotateInterpolate },
+                  { rotate: '-1.4deg' },
                 ],
               },
             ]}
           >
-            <View
+            <Animated.View
               pointerEvents="none"
-              style={[styles.tape, { backgroundColor: tapeBg }]}
+              style={[
+                styles.tape,
+                {
+                  backgroundColor: tapeBg,
+                  transform: [{ rotate: '2deg' }, { scale: tapeScale }],
+                },
+              ]}
             />
             <View
               style={[
@@ -281,46 +262,37 @@ export default function StatusCardPreviewScreen() {
                   </Text>
                 </View>
 
-                {/* Archive Stamp Badge */}
+                {/* Publish-ceremony flash overlay (AUDIT-15) */}
                 <Animated.View
                   pointerEvents="none"
                   style={[
-                    styles.stampBadge,
+                    styles.flashOverlay,
                     {
-                      borderColor: tokens.textAccent,
-                      backgroundColor: isDark
-                        ? 'rgba(35,25,16,0.9)'
-                        : 'rgba(252,249,242,0.94)',
-                      opacity: stampOpacity,
-                      transform: [{ scale: stampScale }, { rotate: '-8deg' }],
+                      backgroundColor: tokens.glowWarmColor,
+                      opacity: flashOpacity,
                     },
                   ]}
-                >
-                  <Text style={[styles.stampText, { color: tokens.textAccent }]}>
-                    本机已保存
-                  </Text>
-                </Animated.View>
+                />
               </View>
             </View>
           </Animated.View>
 
-          {/* Archive Confirmation Cue shown while card tucks away */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.archiveToast,
-              {
-                backgroundColor: isDark ? '#2B2017' : '#FFF8EE',
-                borderColor: tokens.textAccent,
-                opacity: archivePillOpacity,
-                transform: [{ translateY: archivePillTranslateY }],
-              },
-            ]}
-          >
-            <Text style={[styles.archiveToastText, { color: primaryInk }]}>
-              已收进首页本机演示 · 不会同步给 TA
-            </Text>
-          </Animated.View>
+          {savedBanner ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.archiveToast,
+                {
+                  backgroundColor: isDark ? '#2B2017' : '#FFF8EE',
+                  borderColor: tokens.textAccent,
+                },
+              ]}
+            >
+              <Text style={[styles.archiveToastText, { color: primaryInk }]}>
+                已保存到本机演示 · 不会同步给 TA
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Side-by-Side Action Buttons */}
@@ -336,7 +308,7 @@ export default function StatusCardPreviewScreen() {
               (pressed || isArchiving) && styles.btnDimmed,
             ]}
           >
-            <Text style={[styles.secondaryIcon, { color: tokens.textAccent }]}>✎</Text>
+            <PenLine size={18} color={tokens.textAccent} />
             <Text style={[styles.secondaryText, { color: primaryInk }]}>返回修改</Text>
           </Pressable>
 
@@ -356,7 +328,7 @@ export default function StatusCardPreviewScreen() {
               end={{ x: 1, y: 0.9 }}
               style={styles.primaryBtn}
             >
-              <Text style={styles.primaryIcon}>↑</Text>
+              <CloudUpload size={18} color="#260F00" />
               <Text style={styles.primaryText}>{publishLabel}</Text>
             </LinearGradient>
           </Pressable>
@@ -443,7 +415,6 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 3,
     zIndex: 10,
-    transform: [{ rotate: '2deg' }],
   },
   polaroidShadow: {
     shadowOpacity: 0.14,
@@ -536,19 +507,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
-  stampBadge: {
+  flashOverlay: {
     position: 'absolute',
-    top: 22,
-    right: 22,
-    borderWidth: 2,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  stampText: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 24,
   },
   archiveToast: {
     position: 'absolute',
@@ -582,10 +547,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  secondaryIcon: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
   secondaryText: {
     fontSize: 15,
     fontWeight: '600',
@@ -603,11 +564,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 12,
-  },
-  primaryIcon: {
-    color: '#260F00',
-    fontSize: 15,
-    fontWeight: '700',
   },
   primaryText: {
     color: '#260F00',
