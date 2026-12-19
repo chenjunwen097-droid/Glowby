@@ -265,9 +265,11 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
         if (generation !== accountGenerationRef.current) return;
         setRealReviewDetails(items);
       })
-      .catch(() => {
+      .catch((err) => {
         if (generation !== accountGenerationRef.current) return;
-        setGuardNotice('矛盾复盘加载失败，请检查网络后重新打开本页。');
+        setGuardNotice(
+          reviewErrorMessage(err, '矛盾复盘加载失败，请检查网络后重新打开本页。'),
+        );
       });
     // tier is read for the paired gate; reloads key on identity + pairing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -303,23 +305,39 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (envelope.type === 'relationship.conflict_prompt') {
-        const payload = (envelope.payload ?? {}) as RealtimeConflictPayload;
-        if (!payload.evaluationId || !payload.state) return;
+        const payload = (envelope.payload ?? {}) as RealtimeConflictPayload & {
+          evaluation_id?: string;
+          is_safety_event?: boolean;
+        };
+        if (!payload.state) return;
+        const evalId =
+          payload.evaluationId ??
+          payload.evaluation_id ??
+          `conflict-${couple?.id ?? 'live'}-${Math.floor(Date.now() / 60000)}`;
         dispatchOverlay({
           type: 'RECEIVE_PROMPT',
-          evaluationId: payload.evaluationId,
+          evaluationId: evalId,
           state: payload.state,
-          isSafetyEvent: payload.isSafetyEvent,
+          isSafetyEvent: payload.isSafetyEvent ?? payload.is_safety_event,
           partnerName,
           summary:
             payload.summary ?? '麦麦感知到刚刚对话有些紧绷，要不要一起换个柔和方式聊聊？',
         });
       } else if (envelope.type === 'bilateral.invite') {
-        const payload = (envelope.payload ?? {}) as RealtimeBilateralInvitePayload;
-        if (!payload.evaluationId) return;
+        const payload = (envelope.payload ?? {}) as RealtimeBilateralInvitePayload & {
+          evaluation_id?: string;
+          invitation_id?: string;
+          invitationId?: string;
+        };
+        const evalId =
+          payload.evaluationId ??
+          payload.evaluation_id ??
+          payload.invitation_id ??
+          payload.invitationId;
+        if (!evalId) return;
         dispatchOverlay({
           type: 'PARTNER_INVITED_MEDIATION',
-          evaluationId: payload.evaluationId,
+          evaluationId: evalId,
           partnerName,
         });
       } else if (envelope.type === 'review.share_invited') {

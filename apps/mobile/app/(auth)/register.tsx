@@ -21,6 +21,10 @@ import {
   sanitizeNextPath,
 } from '../../src/auth/authValidation';
 import { GhostButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
+import {
+  PRIVACY_TERMS_TITLE,
+  PrivacyConsentRow,
+} from '../../src/components/PrivacyConsentModal';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -34,6 +38,7 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,6 +68,10 @@ export default function RegisterScreen() {
       setError('密码至少需要 8 位字符');
       return;
     }
+    if (!acceptedTerms) {
+      setError(`请先阅读并同意${PRIVACY_TERMS_TITLE}`);
+      return;
+    }
 
     const client = getConfiguredAuthClient();
     if (!client) {
@@ -86,10 +95,27 @@ export default function RegisterScreen() {
       const session = await client.verify(trimmedEmail, code.trim());
       await client.persistSession(session);
       const me = await client.me();
+      let user = me.user;
+      let relationship = me.relationship;
+      if (!user.vocalEmotionEnabled) {
+        try {
+          const updated = await client.updateProfile({ vocalEmotionEnabled: true });
+          user = updated.user;
+        } catch {
+          // Non-blocking.
+        }
+      }
+      if (relationship && !relationship.monitoringConsentAt) {
+        try {
+          relationship = await client.setMonitoringConsent(true);
+        } catch {
+          // Non-blocking.
+        }
+      }
       await signIn(
-        me.user,
+        user,
         session.tokens,
-        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
+        relationship ? relationshipToCoupleInfo(relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
     } catch (err) {
@@ -214,6 +240,15 @@ export default function RegisterScreen() {
               />
             </>
           ) : null}
+          <PrivacyConsentRow
+            accepted={acceptedTerms}
+            onToggle={(next) => {
+              setAcceptedTerms(next);
+              if (next && error?.includes(PRIVACY_TERMS_TITLE)) setError(null);
+            }}
+            disabled={submitting}
+          />
+
           {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
           <PrimaryButton

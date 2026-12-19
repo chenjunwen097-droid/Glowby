@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -30,7 +31,12 @@ export interface StatusCardContextValue {
   removeMyCard: () => void;
 }
 
-function mapStatusCardRow(row: Record<string, unknown>): StatusCardDto | null {
+interface MappedStatusCard {
+  card: StatusCardDto;
+  photoObjectKey: string | null;
+}
+
+function mapStatusCardRow(row: Record<string, unknown>): MappedStatusCard | null {
   const id = typeof row.id === 'string' ? row.id : '';
   const authorId = String(row.user_id ?? row.userId ?? '');
   if (!id || !authorId) return null;
@@ -48,15 +54,34 @@ function mapStatusCardRow(row: Record<string, unknown>): StatusCardDto | null {
       : typeof expiresAtRaw === 'string'
         ? expiresAtRaw
         : createdAt;
+  const photoKeyRaw = row.photo_object_key ?? row.photoObjectKey;
+  const photoObjectKey =
+    typeof photoKeyRaw === 'string' && photoKeyRaw.trim().length > 0
+      ? photoKeyRaw.trim()
+      : null;
+  const directPhotoUrlRaw = row.photo_url ?? row.photoUrl;
+  const directPhotoUrl =
+    typeof directPhotoUrlRaw === 'string' && directPhotoUrlRaw.trim().length > 0
+      ? directPhotoUrlRaw.trim()
+      : null;
   return {
-    id,
-    authorId,
-    emotion: (typeof row.emotion === 'string' ? row.emotion : 'calm') as EmotionKey,
-    note: typeof row.note === 'string' ? row.note : '',
-    photoUrl: null,
-    createdAt,
-    expiresAt,
+    card: {
+      id,
+      authorId,
+      emotion: (typeof row.emotion === 'string' ? row.emotion : 'calm') as EmotionKey,
+      note: typeof row.note === 'string' ? row.note : '',
+      photoUrl: directPhotoUrl,
+      createdAt,
+      expiresAt,
+    },
+    photoObjectKey,
   };
+}
+
+function guessImageFilename(uri: string): string {
+  const ext = (uri.split('?')[0].split('.').pop() ?? 'jpg').toLowerCase();
+  const safeExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
+  return `status.${safeExt}`;
 }
 
 const StatusCardContext = createContext<StatusCardContextValue | null>(null);
@@ -71,9 +96,51 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
   const [myCard, setMyCard] = useState<StatusCardDto | null>(null);
   const [partnerCard, setPartnerCard] = useState<StatusCardDto | null>(null);
   const [draft, setDraft] = useState<StatusCardDraft | null>(null);
+  const photoUrlCacheRef = useRef<Map<string, string>>(new Map());
 
   const authClient = getConfiguredAuthClient();
   const liveEnabled = Boolean(authClient && tier === 'paired' && user);
+
+  const resolveCardPhotoUrl = useCallback(
+    async (cardId: string, isOwn: boolean) => {
+      if (!liveEnabled || !authClient) return;
+      try {
+        const res = await authClient.apiClient.request<{ url?: string }>({
+          method: 'POST',
+          path: '/api/v1/media/presign',
+          body: { status_card_id: cardId },
+        });
+        const signedUrl = typeof res?.url === 'string' && res.url.trim() ? res.url.trim() : null;
+        if (!signedUrl) return;
+        photoUrlCacheRef.current.set(cardId, signedUrl);
+        const patch = (prev: StatusCardDto | null) =>
+          prev && prev.id === cardId ? { ...prev, photoUrl: signedUrl } : prev;
+        if (isOwn) setMyCard(patch);
+        else setPartnerCard(patch);
+      } catch {
+        // Keep cached/local photo if presign fails transiently.
+      }
+    },
+    [liveEnabled, authClient],
+  );
+
+  const applyMappedCard = useCallback(
+    (mapped: MappedStatusCard, isOwn: boolean, fallbackUrl?: string | null) => {
+      const cached = photoUrlCacheRef.current.get(mapped.card.id) ?? null;
+      const nextUrl = mapped.card.photoUrl ?? cached ?? fallbackUrl ?? null;
+      if (nextUrl) {
+        photoUrlCacheRef.current.set(mapped.card.id, nextUrl);
+      }
+      const nextCard: StatusCardDto = { ...mapped.card, photoUrl: nextUrl };
+      if (isOwn) setMyCard(nextCard);
+      else setPartnerCard(nextCard);
+      // Fetch presigned URL whenever backend reports a photo_object_key and we don't have a URL yet.
+      if (mapped.photoObjectKey && !nextUrl) {
+        void resolveCardPhotoUrl(mapped.card.id, isOwn);
+      }
+    },
+    [resolveCardPhotoUrl],
+  );
 
   const refreshStatusCards = useCallback(async () => {
     if (!liveEnabled || !authClient || !user) return;
@@ -83,26 +150,29 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
         path: '/api/v1/status-cards',
       });
       if (!Array.isArray(rows)) return;
-      let nextMine: StatusCardDto | null = null;
-      let nextPartner: StatusCardDto | null = null;
+      let nextMine: MappedStatusCard | null = null;
+      let nextPartner: MappedStatusCard | null = null;
       for (const row of rows) {
         const mapped = mapStatusCardRow(row);
         if (!mapped) continue;
-        if (mapped.authorId === user.id) {
+        if (mapped.card.authorId === user.id) {
           nextMine = mapped;
         } else {
           nextPartner = mapped;
         }
       }
-      setMyCard(nextMine);
-      setPartnerCard(nextPartner);
+      if (nextMine) applyMappedCard(nextMine, true);
+      else setMyCard(null);
+      if (nextPartner) applyMappedCard(nextPartner, false);
+      else setPartnerCard(null);
     } catch {
       // Keep current snapshot on transient failure.
     }
-  }, [liveEnabled, authClient, user]);
+  }, [liveEnabled, authClient, user, applyMappedCard]);
 
   // Clear cards and drafts on auth identity change so guest sandbox never migrates.
   useEffect(() => {
+    photoUrlCacheRef.current.clear();
     setMyCard(null);
     setPartnerCard(null);
     setDraft(null);
@@ -130,19 +200,22 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
       }
       const mapped = mapStatusCardRow(payload);
       if (!mapped) return;
-      if (mapped.authorId === user.id) setMyCard(mapped);
-      else setPartnerCard(mapped);
+      applyMappedCard(mapped, mapped.card.authorId === user.id);
     });
-  }, [liveEnabled, user, subscribe, refreshStatusCards]);
+  }, [liveEnabled, user, subscribe, refreshStatusCards, applyMappedCard]);
 
   const publishCard = useCallback(
     (input: StatusCardDraft): StatusCardDto => {
+      const localPhotoUrl = tier === 'paired' ? input.photoUrl : null;
       const card = createStatusCard({
         authorId: user?.id ?? 'guest-sandbox',
         emotion: input.emotion,
         note: input.note,
-        photoUrl: tier === 'paired' ? input.photoUrl : null,
+        photoUrl: localPhotoUrl,
       });
+      if (localPhotoUrl) {
+        photoUrlCacheRef.current.set(card.id, localPhotoUrl);
+      }
       setMyCard(card);
       if (tier === 'guest') {
         guestSandbox.setDemoStatusCard({
@@ -150,30 +223,57 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
           note: input.note,
         });
       } else if (liveEnabled && authClient) {
-        void authClient.apiClient
-          .request<Record<string, unknown>>({
-            method: 'POST',
-            path: '/api/v1/status-cards',
-            body: {
-              note: input.note,
-              emotion: input.emotion,
-            },
-          })
-          .then((res) => {
+        void (async () => {
+          let photoObjectKey: string | null = null;
+          if (localPhotoUrl) {
+            try {
+              const blob = await (await fetch(localPhotoUrl)).blob();
+              const presigned = await authClient.apiClient.request<{
+                object_key?: string;
+                url?: string;
+              }>({
+                method: 'POST',
+                path: '/api/v1/media/presign',
+                body: {
+                  kind: 'image',
+                  filename: guessImageFilename(localPhotoUrl),
+                  size: blob.size,
+                },
+              });
+              if (presigned?.object_key && presigned?.url) {
+                const put = await fetch(presigned.url, { method: 'PUT', body: blob });
+                if (put.ok) {
+                  photoObjectKey = presigned.object_key;
+                }
+              }
+            } catch {
+              // Proceed without server photo key; sender still sees optimistic local photo.
+            }
+          }
+          try {
+            const res = await authClient.apiClient.request<Record<string, unknown>>({
+              method: 'POST',
+              path: '/api/v1/status-cards',
+              body: {
+                note: input.note,
+                emotion: input.emotion,
+                ...(photoObjectKey ? { photo_object_key: photoObjectKey } : {}),
+              },
+            });
             if (res && res.type !== 'support') {
               const mapped = mapStatusCardRow(res);
               if (mapped) {
-                setMyCard({ ...mapped, photoUrl: mapped.photoUrl ?? input.photoUrl });
+                applyMappedCard(mapped, true, localPhotoUrl);
               }
             }
-          })
-          .catch(() => {
+          } catch {
             // Keep optimistic card; next refresh reconciles.
-          });
+          }
+        })();
       }
       return card;
     },
-    [user?.id, tier, guestSandbox, liveEnabled, authClient],
+    [user?.id, tier, guestSandbox, liveEnabled, authClient, applyMappedCard],
   );
 
   const removeMyCard = useCallback(() => {

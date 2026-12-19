@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, CircleX, Heart, PenLine, X } from 'lucide-react-native';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import {
@@ -46,7 +47,7 @@ import {
   getRemainingHoursLabel,
   isStatusCardActive,
 } from '../../src/state/statusCard';
-import { resolvePartnerLamp } from '../../src/state/dollLight';
+import { DOLL_LIGHT_META, resolvePartnerLamp } from '../../src/state/dollLight';
 import { useThemeMode, useThemeTokens, type ThemeMode } from '../../src/theme';
 import {
   HOME_ARTIFACT,
@@ -155,13 +156,26 @@ export default function HomeScreen() {
   const mode = useThemeMode();
   const tokens = useThemeTokens(mode);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const compact = height < 760;
+
+  // Available vertical space between top safe area and floating tab bar (68dp + 10dp gap).
+  const tabBarReserved = Math.max(insets.bottom, 0) + 78;
+  const availableHeight = height - insets.top - tabBarReserved;
+  const layoutTier: 'tight' | 'compact' | 'roomy' =
+    availableHeight < 630 ? 'tight' : availableHeight < 710 ? 'compact' : 'roomy';
+  const compact = layoutTier !== 'roomy';
+  const sectionGap = layoutTier === 'tight' ? 12 : layoutTier === 'compact' ? 16 : 22;
+  const heroPadV = layoutTier === 'tight' ? 16 : layoutTier === 'compact' ? 22 : 28;
+  const quickHeight = layoutTier === 'tight' ? 98 : layoutTier === 'compact' ? 106 : 114;
+  const noticeMinH = layoutTier === 'tight' ? 60 : layoutTier === 'compact' ? 66 : 72;
+  const bottomPad = tabBarReserved + (layoutTier === 'tight' ? 12 : 16);
 
   const { user, tier, requestAccess } = useAuth();
   const { couple } = useCouple();
   const { myState, partnerState, partnerStateKnown, dndEnabled } = useDoll();
   const partnerLamp = resolvePartnerLamp(tier, partnerState, partnerStateKnown);
+  const myLampLabel = `你 · ${DOLL_LIGHT_META[dndEnabled ? 'dnd' : myState].label}`;
   const { myCard, partnerCard, removeMyCard } = useStatusCards();
   const { capsules } = useCapsules();
   const { messages: partnerMessages } = usePartnerChat();
@@ -220,7 +234,11 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { gap: compact ? 18 : 26, paddingTop: compact ? 12 : 20 },
+          {
+            gap: sectionGap,
+            paddingTop: layoutTier === 'tight' ? 8 : layoutTier === 'compact' ? 12 : 18,
+            paddingBottom: bottomPad,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -269,7 +287,7 @@ export default function HomeScreen() {
                 ]}
               >
                 <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
-                <Text style={[styles.pillText, { color: tokens.textPrimary }]}>你状态</Text>
+                <Text style={[styles.pillText, { color: tokens.textPrimary }]}>{myLampLabel}</Text>
               </Pressable>
             </View>
 
@@ -287,7 +305,7 @@ export default function HomeScreen() {
         {/* 2. Hero Main Card (Surface L3) */}
         <GlassSurface
           level="L3"
-          contentStyle={[styles.heroCard, { paddingVertical: compact ? 24 : 34 }]}
+          contentStyle={[styles.heroCard, { paddingVertical: heroPadV }]}
         >
           <View style={styles.heroLeft}>
             <View style={styles.heroTextWrap}>
@@ -425,12 +443,20 @@ export default function HomeScreen() {
                           {item.label} · {EMOTION_LABELS[currentCard.emotion]}
                         </Text>
                       </View>
-                      <Text
-                        numberOfLines={2}
-                        style={[styles.statusNote, { color: tokens.textPrimary }]}
-                      >
-                        {currentCard.note}
-                      </Text>
+                      <View style={styles.pairBodyRow}>
+                        <Text
+                          numberOfLines={2}
+                          style={[styles.statusNote, styles.pairNoteFlex, { color: tokens.textPrimary }]}
+                        >
+                          {currentCard.note}
+                        </Text>
+                        {currentCard.photoUrl ? (
+                          <Image
+                            source={{ uri: currentCard.photoUrl }}
+                            style={styles.pairThumb}
+                          />
+                        ) : null}
+                      </View>
                       <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
                         {getRemainingHoursLabel(currentCard)}
                       </Text>
@@ -448,7 +474,10 @@ export default function HomeScreen() {
           accessibilityLabel={`麦麦小纸条：${homeNotice.body}`}
           onPress={handleNoticePress}
         >
-          <GlassSurface level="L2" contentStyle={styles.noticeCard}>
+          <GlassSurface
+            level="L2"
+            contentStyle={[styles.noticeCard, { minHeight: noticeMinH }]}
+          >
             <Image source={MAMAI_AVATAR} style={styles.noticeAvatar} resizeMode="contain" />
             <View style={styles.noticeBody}>
               <View style={styles.noticeTopRow}>
@@ -489,7 +518,10 @@ export default function HomeScreen() {
               onPress={() => router.push('/doll/light' as never)}
               style={styles.halfCardWrap}
             >
-              <GlassSurface level="L2" contentStyle={styles.quickCardCompact}>
+              <GlassSurface
+                level="L2"
+                contentStyle={[styles.quickCardCompact, { height: quickHeight }]}
+              >
                 <View style={styles.quickCardLeft}>
                   <View style={styles.quickTitleRow}>
                     <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>
@@ -525,7 +557,10 @@ export default function HomeScreen() {
               onPress={() => router.push('/emotion/capsule' as never)}
               style={styles.halfCardWrap}
             >
-              <GlassSurface level="L2" contentStyle={styles.quickCardCompact}>
+              <GlassSurface
+                level="L2"
+                contentStyle={[styles.quickCardCompact, { height: quickHeight }]}
+              >
                 <View style={styles.quickCardLeft}>
                   <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                   <View
@@ -732,6 +767,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 5,
     minHeight: 28,
+    minWidth: 96,
   },
   pillText: { fontSize: 11, fontWeight: '600' },
   mamaiBtn: {
@@ -822,6 +858,13 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
+  pairBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pairNoteFlex: { flex: 1 },
+  pairThumb: { width: 38, height: 38, borderRadius: 8 },
   pairEmotionIcon: { width: 24, height: 24 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionAccentBar: { width: 3, height: 16, borderRadius: 2 },

@@ -16,6 +16,10 @@ import {
 } from '../../src/auth/authClient';
 import { isValidEmail, isValidPassword, sanitizeNextPath } from '../../src/auth/authValidation';
 import { GhostButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
+import {
+  PRIVACY_TERMS_TITLE,
+  PrivacyConsentRow,
+} from '../../src/components/PrivacyConsentModal';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -27,6 +31,7 @@ export default function LoginScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,6 +47,10 @@ export default function LoginScreen() {
       setError('密码至少需要 8 位字符');
       return;
     }
+    if (!acceptedTerms) {
+      setError(`请先阅读并同意${PRIVACY_TERMS_TITLE}`);
+      return;
+    }
     const client = getConfiguredAuthClient();
     if (!client) {
       setError(BACKEND_NOT_CONFIGURED_MESSAGE);
@@ -53,10 +62,28 @@ export default function LoginScreen() {
       const session = await client.login(trimmedEmail, password);
       await client.persistSession(session);
       const me = await client.me();
+      // Best-effort sync of the onboarding privacy & guard consent agreed above.
+      let user = me.user;
+      let relationship = me.relationship;
+      if (!user.vocalEmotionEnabled) {
+        try {
+          const updated = await client.updateProfile({ vocalEmotionEnabled: true });
+          user = updated.user;
+        } catch {
+          // Non-blocking: user can still adjust later in settings.
+        }
+      }
+      if (relationship && !relationship.monitoringConsentAt) {
+        try {
+          relationship = await client.setMonitoringConsent(true);
+        } catch {
+          // Non-blocking.
+        }
+      }
       await signIn(
-        me.user,
+        user,
         session.tokens,
-        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
+        relationship ? relationshipToCoupleInfo(relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
     } catch (err) {
@@ -97,6 +124,15 @@ export default function LoginScreen() {
             placeholderTextColor={tokens.textSecondary}
             secureTextEntry
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
+          />
+
+          <PrivacyConsentRow
+            accepted={acceptedTerms}
+            onToggle={(next) => {
+              setAcceptedTerms(next);
+              if (next && error?.includes(PRIVACY_TERMS_TITLE)) setError(null);
+            }}
+            disabled={submitting}
           />
 
           {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
