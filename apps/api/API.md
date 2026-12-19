@@ -26,6 +26,7 @@
 - 状态卡 POST status-cards 传 note（≤120），可选 emotion（同上枚举）、photo_object_key（kind=image 上传键）；GET 返回含 emotion、photo_object_key，relationship.state_card 事件同带两字段。照片下载传 status_card_id 给 media/presign。
 - POST messages/{id}/read 返回 id、user_id。favorite 或 archive 传 enabled 布尔值，archive 只用于已拆胶囊。feedback 传 feedback 为 helpful 或 unhelpful。后三者返回 id、updated。
 - POST media/presign 上传参数 kind、filename、size（字节正整数）。image 支持 jpg/jpeg/png/webp，voice 与 capsule（胶囊原声）用 m4a，video 用 mp4，file 用 pdf/txt/docx。音视频与 capsule 另传 duration 秒（≤60）。头像传 avatar=true 和 kind=image。返回 object_key、url。5 分钟内按声明长度 PUT 到原始 URL，15 分钟内用返回的 object_key 发消息、上墙或更新头像。客户端不要自行拼接存储路径。首次使用时服务端检查上传记录、归属、HEAD 大小、文件头和 ETag，复制至正式键。
+- POST media/transcribe 传 audio_base64、format（m4a/wav/mp3）、duration_sec（≤60），登录即可（未配对可用），60 次/小时/人；服务端用智谱 GLM-ASR-2512 转写（复用 ZHIPU_API_KEY，约 0.0002 元/秒），m4a 或超 30 秒先 ffmpeg 转码切分。未配密钥或服务不可用返回 503，客户端诚实降级不伪造转写。返回 text。
 - 下载仍 POST media/presign，四选一传 message_id（胶囊原声：发送方随时、收件人须已投递且已拆封）、wall_slot_index、status_card_id，或 download_avatar=true 加可选 user_id。返回 url，2 分钟有效。撤回后禁止新签名，已签 URL 到期前仍可能有效。
 - POST bilateral/invite 返回 invitation_id、user_id，邀请 24 小时内有效，每人每小时最多 30 次。由另一人 POST bilateral/accept 传 invitation_id。GET bilateral/invitations 返回近 30 项，含 id、couple_id、sender_id、created_at、accepted_at。
 

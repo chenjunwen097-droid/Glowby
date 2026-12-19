@@ -12,7 +12,7 @@ def validate_request(data: dict) -> None:
     for field,value in data.items():
         if isinstance(value,(dict,list)):
             raise HTTPException(422,"Expected scalar fields")
-        if isinstance(value,str) and ("\x00" in value or len(value)>8192):
+        if isinstance(value,str) and ("\x00" in value or (len(value)>8192 and field!="audio_base64")):
             raise HTTPException(422,"Invalid text field")
         if field in ("code","email","password","idempotency_key","refresh_token",
                      "content","client_request_id","message_type","source","photo_object_key",

@@ -21,6 +21,7 @@ import {
 } from '../src/components';
 import { AgentComposer, type ComposerVoiceResult } from '../src/components/composer';
 import { MediaPreviewModal, MessageBubble } from '../src/components/conversation';
+import { transcribeAudioUri } from '../src/media/transcribeClient';
 import { useAuth, useCouple, usePartnerChat } from '../src/providers';
 import {
   buildLocalRelaySuggestions,
@@ -57,7 +58,8 @@ export default function MediationScreen() {
   const params = useLocalSearchParams<{ mode?: string; draft?: string; evalId?: string }>();
   const { tier } = useAuth();
   const { couple } = useCouple();
-  const { messages, viewerId, partnerName, sendConfirmedMediationMessage } = usePartnerChat();
+  const { messages, viewerId, partnerName, replaceMessage, sendConfirmedMediationMessage } =
+    usePartnerChat();
 
   const mode: MediationMode = params.mode === 'bilateral' ? 'bilateral' : 'solo';
   const sessionIdRef = useRef(
@@ -102,9 +104,14 @@ export default function MediationScreen() {
     dispatch({ type: 'RELAY_READY', relay: buildLocalRelaySuggestions(trimmed) });
   };
 
-  const handleTranscribeVoice = (_voice: ComposerVoiceResult) => {
-    // No STT backend wired yet; never fabricate a transcript.
-    setNotice('语音转文字服务尚未接入，先打字让麦麦帮你整理表达吧。');
+  const handleTranscribeVoice = (voice: ComposerVoiceResult) => {
+    setNotice('转文字中…');
+    transcribeAudioUri(voice.uri, Math.max(1, Math.round(voice.durationMs / 1000)))
+      .then((text) => {
+        setNotice(null);
+        dispatch({ type: 'SET_DRAFT', text });
+      })
+      .catch(() => setNotice('转文字暂时不可用，先打字让麦麦帮你整理表达吧。'));
   };
 
   const handleConfirmSend = () => {
@@ -203,7 +210,19 @@ export default function MediationScreen() {
               onPressCapsule={() =>
                 setNotice('情感胶囊拆封在胶囊页完成，拆封前内容保持封存。')
               }
-              onRequestTranscript={() => setNotice('语音转文字服务尚未接入。')}
+              onRequestTranscript={(message) => {
+                if (!message.mediaUrl) {
+                  setNotice('这条语音的原声还没同步到本机，暂时转不了文字。');
+                  return;
+                }
+                setNotice('转文字中…');
+                transcribeAudioUri(message.mediaUrl, message.voiceDurationSec ?? 1)
+                  .then((text) => {
+                    replaceMessage({ ...message, transcript: text });
+                    setNotice(null);
+                  })
+                  .catch(() => setNotice('转文字暂时不可用，稍后再试。'));
+              }}
             />
           )}
         />

@@ -11,6 +11,7 @@ import { ChevronLeft, RefreshCw } from 'lucide-react-native';
 import { GhostButton, IconButton, SecondaryButton } from '../components/Buttons';
 import { AgentComposer, type ComposerVoiceResult } from '../components/composer';
 import { getConfiguredAuthClient } from '../auth/authClient';
+import { transcribeAudioUri } from '../media/transcribeClient';
 import { useAuth } from '../providers/AuthProvider';
 import { useThemeTokens } from '../theme';
 import { createSecureTokenStorage } from '../transport/secureTokenStorage';
@@ -46,11 +47,7 @@ export interface MaMaiChatContentProps {
   onOpenPreferences?: () => void;
   /** Injectable client for tests / host wiring; defaults to fetch transports. */
   client?: MaMaiClient;
-  /**
-   * 2-zone voice-to-text hook. TODO(联调): STT endpoint is not in the FE-02
-   * contract yet; without this prop the recording is acknowledged honestly
-   * instead of pretending a transcript exists.
-   */
+  /** Voice-to-text hook; defaults to backend cloud STT when not injected. */
   transcribeVoice?: (voice: ComposerVoiceResult) => Promise<string>;
   /** Prefilled draft, e.g. from long-press「跟麦麦聊这句」in partner chat. */
   initialDraft?: string;
@@ -228,12 +225,13 @@ export function MaMaiChatContent({
       if (gateIfGuest('voice_transcribe')) {
         return;
       }
-      if (!transcribeVoice) {
-        setNotice('语音转文字将在联调后开通，先打字和麦麦聊吧。');
-        return;
-      }
       try {
-        const transcript = await transcribeVoice(voice);
+        const transcript = transcribeVoice
+          ? await transcribeVoice(voice)
+          : await transcribeAudioUri(
+              voice.uri,
+              Math.max(1, Math.round(voice.durationMs / 1000)),
+            );
         if (transcript.trim()) {
           await sendText(transcript);
         }
