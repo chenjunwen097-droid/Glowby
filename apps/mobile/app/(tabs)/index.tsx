@@ -136,18 +136,7 @@ function QuickArtifact({
         resizeMode="contain"
         pointerEvents="none"
       />
-      {visual.backdropColor ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.artifactBackdrop,
-            {
-              backgroundColor: visual.backdropColor,
-              borderColor: visual.backdropBorderColor ?? 'transparent',
-            },
-          ]}
-        />
-      ) : null}
+      {/* No hard circular backdrop behind bear/capsule — soft warm ambient glow only. */}
       <Image source={source} style={styles.artifactIcon} resizeMode="contain" />
     </View>
   );
@@ -177,6 +166,9 @@ export default function HomeScreen() {
   };
   const layout = getHomeStatusLayout(myCard, partnerCard);
 
+  const isLivePaired = Boolean(
+    tier === 'paired' && process.env.EXPO_PUBLIC_API_BASE_URL?.trim(),
+  );
   const handleMaMaiShortcut = () => {
     const decision = requestAccess('mamai_chat', '/mamai');
     if (decision.outcome === 'allow') {
@@ -242,7 +234,7 @@ export default function HomeScreen() {
         {/* 2. Hero Main Card (Surface L3) */}
         <GlassSurface
           level="L3"
-          contentStyle={[styles.heroCard, { paddingVertical: compact ? 20 : 28 }]}
+          contentStyle={[styles.heroCard, { paddingVertical: compact ? 24 : 34 }]}
         >
           <View style={styles.heroLeft}>
             <View style={styles.heroTextWrap}>
@@ -287,10 +279,10 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
             <GhostButton
               compact
-              label="本机演示 · 不会同步 · 48 小时后下线"
+              label={isLivePaired ? '已连接 · 48 小时后下线' : '本机演示 · 不会同步 · 48 小时后下线'}
               trailingIcon={ChevronRight}
               color={tokens.textSecondary}
-              accessibilityLabel="写状态卡，本机演示不会同步，48 小时后下线"
+              accessibilityLabel="写状态卡，48 小时后下线"
               onPress={() => router.push('/emotion/card' as never)}
             />
           </View>
@@ -308,7 +300,9 @@ export default function HomeScreen() {
                     还没有此刻的状态卡片
                   </Text>
                   <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-                    点这里留下一句今天的心情或照片（本机演示，48 小时后下线，不会同步给 TA）
+                    {isLivePaired
+                      ? '点这里留下一句今天的心情或照片，48 小时后自动下线'
+                      : '点这里留下一句今天的心情或照片（本机演示，48 小时后下线，不会同步给 TA）'}
                   </Text>
                 </View>
               </GlassSurface>
@@ -426,7 +420,7 @@ export default function HomeScreen() {
                 />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  轻拍传暖 · 本机演示
+                  {isLivePaired ? '轻拍传暖 · 实时联动' : '轻拍传暖 · 本机演示'}
                 </Text>
               </GlassSurface>
             </Pressable>
@@ -446,7 +440,7 @@ export default function HomeScreen() {
                 />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  封存心意 · 本机演示
+                  {isLivePaired ? '封存心意 · 到点送达' : '封存心意 · 本机演示'}
                 </Text>
               </GlassSurface>
             </Pressable>
@@ -625,17 +619,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  dollStack: { gap: 4 },
+  dollStack: { gap: 6 },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderRadius: 14,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    minHeight: 28,
+    shadowColor: '#000',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  pillText: { fontSize: 10, fontWeight: '600' },
+  pillText: { fontSize: 11, fontWeight: '600' },
   mamaiBtn: {
     width: 46,
     height: 46,
@@ -666,8 +666,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
-  heroHalo: { position: 'absolute', width: 190, height: 190 },
-  heroArt: { width: 112, height: 84 },
+  heroHalo: { position: 'absolute', width: 210, height: 210 },
+  heroArt: { width: 128, height: 96 },
   artifactWrap: { alignItems: 'center', justifyContent: 'center' },
   artifactHalo: { position: 'absolute' },
   artifactBackdrop: {
