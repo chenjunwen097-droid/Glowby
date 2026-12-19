@@ -108,7 +108,7 @@ def shared(path,u,c,d,key,emit,params):
             if e['state']=='conflict' and e['rounds']%5==0:
                 if not one('select 1 from relationship_evaluations where couple_id=? and window_end_at>?',c,t-3600):
                     run('insert into relationship_evaluations(id,couple_id,state,window_end_at,expires_at) values(?,?,?,?,?)',uid(),c,'conflict',t,t+2592000)
-                    send('relationship.conflict_prompt',dict(state='conflict'))
+                    send('relationship.conflict_prompt',dict(state='conflict',user_id=u))
         return send('message.new',m)
     if path.startswith('messages/'):
         _,mid,action=path.split('/')
@@ -241,8 +241,9 @@ def shared(path,u,c,d,key,emit,params):
         check(d['state'] in ('miss','out','bedtime','sleep','home','offline','waiting','night'))
         b=d.get('brightness_percent',50)
         check(type(b)==int and 10<=b<=100)
+        prev=one('select state from doll_light_states where user_id=?',u)
         run('''insert into doll_light_states values(?,?,?,?,?,1,?) on conflict(user_id) do update set
           state=excluded.state,dnd_enabled=excluded.dnd_enabled,brightness_percent=excluded.brightness_percent,
           rev=doll_light_states.rev+1,heartbeat_at=excluded.heartbeat_at''',c,u,d['state'],int(bool(d.get('dnd_enabled'))),b,t)
-        return send('doll_light',one('select * from doll_light_states where user_id=?',u))
+        return send('doll_light',dict(one('select * from doll_light_states where user_id=?',u),state_changed=not prev or prev['state']!=d['state']))
     raise HTTPException(404)

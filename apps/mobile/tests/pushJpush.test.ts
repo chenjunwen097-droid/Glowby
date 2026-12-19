@@ -33,6 +33,9 @@ describe('parsePushRoute whitelist', () => {
     expect(parsePushRoute({ kind: 'capsule' })).toBe('/emotion/capsule');
     expect(parsePushRoute({ kind: 'miss' })).toBe('/doll/light');
     expect(parsePushRoute({ kind: 'status' })).toBe('/');
+    expect(parsePushRoute({ kind: 'review' })).toBe('/review');
+    expect(parsePushRoute({ kind: 'archive' })).toBe('/relationship-profile');
+    expect(parsePushRoute({ kind: 'light' })).toBe('/doll/light');
   });
 
   test('unknown kind or mismatched route is rejected', () => {

@@ -102,6 +102,33 @@ class PushFlow(unittest.TestCase):
             self.assertNotIn('for you', json.dumps(payload, ensure_ascii=False))
             self.assertNotIn('at home', json.dumps(payload, ensure_ascii=False))
 
+    def test_review_archive_light_kinds(self):
+        self.register(self.b)
+        a_id = self.user_id(self.a)
+        push.dispatch_events([
+            (self.c, 'review.share_invited', dict(user_id=a_id, review_id='r1')),
+            (self.c, 'relationship.archive_updated', dict(user_id=a_id)),
+            (self.c, 'relationship.conflict_prompt', dict(user_id=a_id, state='conflict')),
+        ])
+        kinds = [p[1]['notification']['android']['extras']['kind'] for p in self.sent]
+        self.assertEqual(kinds, ['review', 'archive', 'archive'])
+        bodies = [p[1]['notification']['android']['alert'] for p in self.sent]
+        # Lock-screen copy stays neutral: no conflict wording leaks.
+        for body in bodies:
+            self.assertNotIn('矛盾', body)
+            self.assertNotIn('冲突', body)
+        self.assertEqual(bodies[0], '麦麦有一条新提醒')
+        # Light state change pushes with the state name; same state again does not.
+        self.sent.clear()
+        self.post('doll/light', self.a, dict(state='home'))
+        self.post('doll/light', self.a, dict(state='home'))
+        self.post('doll/light', self.a, dict(state='out'))
+        kinds = [p[1]['notification']['android']['extras']['kind'] for p in self.sent]
+        self.assertEqual(kinds, ['light', 'light'])
+        bodies = [p[1]['notification']['android']['alert'] for p in self.sent]
+        self.assertIn('在家', bodies[0])
+        self.assertIn('出门', bodies[1])
+
     def test_unconfigured_is_silent_noop(self):
         self.register(self.b)
         os.environ.pop('JPUSH_APP_KEY')

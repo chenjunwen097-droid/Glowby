@@ -597,7 +597,7 @@ def handle_reviews(path, u, c, d, key, emit, params):
                 )
                 send(
                     "review.share_invited",
-                    {"review_id": review_id, "trigger_source": review["trigger_source"], "invited_at": t},
+                    {"review_id": review_id, "trigger_source": review["trigger_source"], "invited_at": t, "user_id": u},
                 )
             elif share_action in ("accept", "decline"):
                 check(share and share["invitee_user_id"] == u and share["status"] == "pending", 409, "No pending invite")
@@ -611,7 +611,7 @@ def handle_reviews(path, u, c, d, key, emit, params):
                 )
                 run("update conflict_reviews set visibility=? where id=?", next_vis, review_id)
                 if next_status == "accepted":
-                    send("review.share_accepted", {"review_id": review_id, "accepted_at": t})
+                    send("review.share_accepted", {"review_id": review_id, "accepted_at": t, "user_id": u})
             else:
                 # Spec §4.1: only the owner may revoke visibility.
                 check(is_owner, 403, "Only owner can revoke")
@@ -654,6 +654,8 @@ def handle_reviews(path, u, c, d, key, emit, params):
                     archived_id,
                     review_id,
                 )
+                if target == "memory":
+                    send("relationship.archive_updated", {"user_id": u})
             return {"review_id": review_id, "target": target, "archived_memory_id": archived_id}
 
         if action == "delete":
