@@ -126,10 +126,11 @@ export function getButtonStyleContract(
     outerStyle,
     faceStyle: {
       ...faceStyle,
-      backgroundColor: tokens.surfaceL1Bg,
+      backgroundColor: mode === 'light' ? 'rgba(255,252,248,0.92)' : tokens.surfaceL1Bg,
       borderWidth: 1,
       borderColor: tokens.l1Border,
-      borderTopColor: tokens.cardRimHighlight,
+      // Light mode cardRimHighlight (white 0.12) vanishes on cream bg; use visible warm border.
+      borderTopColor: mode === 'light' ? tokens.l1Border : tokens.cardRimHighlight,
     },
     labelColor: tokens.textPrimary,
     iconColor: tokens.textAccent,

@@ -101,23 +101,23 @@ test('light L2/L3 layers cannot form a rectangular frame band or white strip (#7
   expect(l3.glowAlpha).toBeLessThanOrEqual(0.25);
 });
 
-test('dark surface layer parameters are unchanged by the light fix (#76)', () => {
+test('dark surface layer parameters match PDF-aligned rim contrast', () => {
   const tokens = THEME_TOKENS.dark;
-  expect(tokens.l2Bg).toBe('rgba(58,42,28,0.58)');
+  expect(tokens.l2Bg).toBe('rgba(58,42,28,0.62)');
   expect(tokens.l2BorderGradient).toEqual([
-    'rgba(255,244,224,0.28)',
+    'rgba(255,244,224,0.36)',
+    'rgba(243,211,156,0.16)',
     'rgba(243,211,156,0.10)',
-    'rgba(243,211,156,0.05)',
   ]);
   expect(tokens.l3Gradient).toEqual([
-    'rgba(74,52,32,0.72)',
-    'rgba(52,36,22,0.66)',
-    'rgba(38,26,17,0.62)',
+    'rgba(74,52,32,0.76)',
+    'rgba(52,36,22,0.70)',
+    'rgba(38,26,17,0.66)',
   ]);
   expect(tokens.l3BorderGradient).toEqual([
-    'rgba(255,244,224,0.36)',
-    'rgba(243,211,156,0.14)',
-    'rgba(244,196,130,0.06)',
+    'rgba(255,244,224,0.42)',
+    'rgba(243,211,156,0.20)',
+    'rgba(244,196,130,0.10)',
   ]);
   expect(tokens.cardRimHighlight).toBe('rgba(255,244,224,0.30)');
   expect(tokens.cardInnerShade).toEqual(['rgba(10,6,3,0)', 'rgba(10,6,3,0.18)']);

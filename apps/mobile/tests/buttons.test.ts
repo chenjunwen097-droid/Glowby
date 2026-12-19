@@ -33,9 +33,13 @@ test('secondary button is a glass face with warm border and glass top highlight 
     const tokens = THEME_TOKENS[mode];
     const c = getButtonStyleContract('secondary', mode);
     expect(c.gradient).toBeNull();
-    expect(c.faceStyle.backgroundColor).toBe(tokens.surfaceL1Bg);
+    expect(c.faceStyle.backgroundColor).toBe(
+      mode === 'light' ? 'rgba(255,252,248,0.92)' : tokens.surfaceL1Bg,
+    );
     expect(c.faceStyle.borderColor).toBe(tokens.l1Border);
-    expect(c.faceStyle.borderTopColor).toBe(tokens.cardRimHighlight);
+    expect(c.faceStyle.borderTopColor).toBe(
+      mode === 'light' ? tokens.l1Border : tokens.cardRimHighlight,
+    );
     expect(c.faceStyle.borderWidth).toBe(1);
     expect(c.labelColor).toBe(tokens.textPrimary);
     expect(c.iconColor).toBe(tokens.textAccent);

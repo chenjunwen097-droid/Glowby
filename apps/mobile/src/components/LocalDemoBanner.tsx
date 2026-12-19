@@ -17,6 +17,10 @@ export interface LocalDemoBannerProps {
 export function LocalDemoBanner({ subject, style }: LocalDemoBannerProps) {
   const tokens = useThemeTokens();
   const { tier } = useAuth();
+  // Paired accounts connected to a live backend must not see "本机演示" banners.
+  if (tier === 'paired' && process.env.EXPO_PUBLIC_API_BASE_URL?.trim()) {
+    return null;
+  }
   return (
     <View
       style={[

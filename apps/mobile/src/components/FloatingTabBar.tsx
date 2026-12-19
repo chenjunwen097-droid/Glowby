@@ -8,9 +8,17 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Compass, Home, MessageCircle, User, type LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../theme';
 import { GlassSurface } from './GlassSurface';
+
+const TAB_ICONS: Record<string, LucideIcon> = {
+  index: Home,
+  explore: Compass,
+  messages: MessageCircle,
+  profile: User,
+};
 
 export interface FloatingTabRoute {
   key: string;
@@ -65,8 +73,9 @@ export function FloatingTabBar({
   const translateX = useRef(new Animated.Value(0)).current;
 
   const routeCount = Math.max(1, state.routes.length);
-  const innerPadding = 6;
-  const tabWidth = barWidth > innerPadding * 2 ? (barWidth - innerPadding * 2) / routeCount : 0;
+  // `onLayout` measures the inner `row` (already inset by `pillContent` padding: 6),
+  // so dividing `barWidth` directly keeps the active pill centered under each tab.
+  const tabWidth = barWidth > 0 ? barWidth / routeCount : 0;
 
   useEffect(() => {
     if (tabWidth <= 0) {
@@ -152,6 +161,8 @@ export function FloatingTabBar({
               }
             };
 
+            const Icon = TAB_ICONS[route.name] ?? Home;
+            const tint = focused ? tokens.textAccent : tokens.textSecondary;
             return (
               <Pressable
                 key={route.key}
@@ -160,12 +171,13 @@ export function FloatingTabBar({
                 onPress={onPress}
                 style={styles.tabItem}
               >
+                <Icon size={20} color={tint} strokeWidth={focused ? 2.2 : 1.8} />
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.tabLabel,
                     {
-                      color: focused ? tokens.textAccent : tokens.textSecondary,
+                      color: tint,
                       fontWeight: focused ? '600' : '500',
                     },
                   ]}
@@ -219,9 +231,10 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
   },
   tabLabel: {
-    fontSize: 13,
+    fontSize: 11,
     letterSpacing: 0.2,
   },
 });

@@ -116,9 +116,9 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 112,
-    gap: 16,
+    paddingTop: 14,
+    paddingBottom: 92,
+    gap: 14,
   },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -8 },

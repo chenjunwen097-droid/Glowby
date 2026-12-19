@@ -438,9 +438,9 @@ export default function DollLightScreen() {
 const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 40,
-    gap: 14,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 10,
   },
   topBar: {
     flexDirection: 'row',
@@ -452,9 +452,9 @@ const styles = StyleSheet.create({
   heroCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 22,
-    paddingHorizontal: 18,
-    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 8,
   },
   warmPill: {
     flexDirection: 'row',
@@ -492,20 +492,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.4,
   },
-  matrixCard: { padding: 16, gap: 10 },
+  matrixCard: { padding: 12, gap: 8 },
   sectionTitle: { fontSize: 12, fontWeight: '600' },
   matrixGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   stateCell: {
     width: '23%',
     alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    gap: 4,
+    gap: 3,
   },
   stateLabel: { fontSize: 12, fontWeight: '600' },
   controlCard: { paddingHorizontal: 16, paddingVertical: 8 },
