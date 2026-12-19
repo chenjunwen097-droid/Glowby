@@ -118,18 +118,214 @@ for (const [key, [cr, cg, cb]] of Object.entries(EMOTION_COLORS)) {
   writeAsset(`emotions/${key}.png`, png);
 }
 
-// 1. Feathered heart alpha mask (RGB strictly 255,255,255)
-writeAsset(
-  'doll/heart-feathered.png',
-  encodeRgbaPng(256, 256, (x, y, w, h) => {
-    const px = ((x + 0.5) / w) * 2.6 - 1.3;
-    const py = 1.15 - ((y + 0.5) / h) * 2.6;
-    const aTerm = px * px + py * py - 0.72;
-    const implicit = aTerm * aTerm * aTerm - px * px * py * py * py;
-    const alpha = clamp01(1 - smoothstep(-0.08, 0.28, implicit));
-    return [255, 255, 255, Math.round(alpha * 255)];
-  }),
-);
+function cubicBezier(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  return [
+    uu * u * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + tt * t * p3[0],
+    uu * u * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + tt * t * p3[1],
+  ];
+}
+
+function gaussianBlurField(src, w, h, sigma) {
+  const radius = Math.max(1, Math.ceil(sigma * 2.8));
+  const kernel = new Float32Array(radius * 2 + 1);
+  let sum = 0;
+  for (let i = -radius; i <= radius; i += 1) {
+    const v = Math.exp(-((i * i) / (2 * sigma * sigma)));
+    kernel[i + radius] = v;
+    sum += v;
+  }
+  for (let i = 0; i < kernel.length; i += 1) kernel[i] /= sum;
+
+  const tmp = new Float32Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k += 1) {
+        const sx = Math.max(0, Math.min(w - 1, x + k));
+        acc += src[row + sx] * kernel[k + radius];
+      }
+      tmp[row + x] = acc;
+    }
+  }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k += 1) {
+        const sy = Math.max(0, Math.min(h - 1, y + k));
+        acc += tmp[sy * w + x] * kernel[k + radius];
+      }
+      out[y * w + x] = acc;
+    }
+  }
+  return out;
+}
+
+function alphaOver(dst, src) {
+  const sa = src[3] / 255;
+  const da = dst[3] / 255;
+  const outA = sa + da * (1 - sa);
+  if (outA <= 0) return [0, 0, 0, 0];
+  return [
+    (src[0] * sa + dst[0] * da * (1 - sa)) / outA,
+    (src[1] * sa + dst[1] * da * (1 - sa)) / outA,
+    (src[2] * sa + dst[2] * da * (1 - sa)) / outA,
+    outA * 255,
+  ];
+}
+
+// Plump symmetric curved heart contour (right half mirrored across x = 0 for exact symmetry).
+const HEART_POLY = (() => {
+  const rightHalf = [];
+  const seg1 = [
+    [0.0, 0.31], // top cleft
+    [0.08, 0.61], // smooth rise out of cleft
+    [0.57, 0.72], // full rounded lobe crest
+    [0.64, 0.22], // broad plush outer cheek
+  ];
+  const seg2 = [
+    [0.64, 0.22], // outer cheek
+    [0.67, -0.09], // gently convex flank
+    [0.33, -0.40], // sweeping curved taper
+    [0.0, -0.62], // crisp-soft bottom tip
+  ];
+  const steps = 160;
+  for (let i = 0; i <= steps; i += 1) {
+    rightHalf.push(cubicBezier(seg1[0], seg1[1], seg1[2], seg1[3], i / steps));
+  }
+  for (let i = 1; i <= steps; i += 1) {
+    rightHalf.push(cubicBezier(seg2[0], seg2[1], seg2[2], seg2[3], i / steps));
+  }
+  const poly = [...rightHalf];
+  for (let i = rightHalf.length - 2; i >= 1; i -= 1) {
+    poly.push([-rightHalf[i][0], rightHalf[i][1]]);
+  }
+  return poly;
+})();
+
+function sdCurvedHeart(px, py) {
+  let d = Infinity;
+  let s = 1.0;
+  const n = HEART_POLY.length;
+  for (let i = 0, j = n - 1; i < n; j = i, i += 1) {
+    const ax = HEART_POLY[i][0];
+    const ay = HEART_POLY[i][1];
+    const bx = HEART_POLY[j][0];
+    const by = HEART_POLY[j][1];
+    const ex = bx - ax;
+    const ey = by - ay;
+    const wx = px - ax;
+    const wy = py - ay;
+    const denom = ex * ex + ey * ey;
+    const t = denom > 0 ? clamp01((wx * ex + wy * ey) / denom) : 0;
+    const cx = wx - ex * t;
+    const cy = wy - ey * t;
+    const distSq = cx * cx + cy * cy;
+    if (distSq < d) d = distSq;
+
+    const c1 = py >= ay;
+    const c2 = py < by;
+    const c3 = ex * wy > ey * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) {
+      s = -s;
+    }
+  }
+  return s * Math.sqrt(d);
+}
+
+// 1. Layered 3D curved heart assets (body mask + wide halo mask + color-neutral cushion shading)
+{
+  const size = 256;
+  const scale = 1.98;
+  const yOffset = -0.04;
+  const coreField = new Float32Array(size * size);
+  const edgeField = new Float32Array(size * size);
+  const pxArr = new Float32Array(size * size);
+  const pyArr = new Float32Array(size * size);
+  const offsets = [-0.25, 0.25];
+
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const idx = y * size + x;
+      let coreSum = 0;
+      for (const oy of offsets) {
+        for (const ox of offsets) {
+          const px = ((x + 0.5 + ox) / size - 0.5) * scale;
+          const py = (0.5 - (y + 0.5 + oy) / size) * scale + yOffset;
+          const d = sdCurvedHeart(px, py);
+          coreSum += 1 - smoothstep(-0.012, 0.014, d);
+        }
+      }
+      const cpx = ((x + 0.5) / size - 0.5) * scale;
+      const cpy = (0.5 - (y + 0.5) / size) * scale + yOffset;
+      const dCenter = sdCurvedHeart(cpx, cpy);
+      pxArr[idx] = cpx;
+      pyArr[idx] = cpy;
+      coreField[idx] = coreSum * 0.25;
+      edgeField[idx] = Math.exp(-(((dCenter + 0.006) / 0.018) ** 2));
+    }
+  }
+
+  const haloTight = gaussianBlurField(coreField, size, size, 12);
+  const haloWide = gaussianBlurField(coreField, size, size, 28);
+  const pillowField = gaussianBlurField(coreField, size, size, 20);
+  const softRimBlur = gaussianBlurField(edgeField, size, size, 2.8);
+
+  const canvasFadeAt = (x, y) => {
+    const rNorm = Math.hypot(((x + 0.5) / size) * 2 - 1, ((y + 0.5) / size) * 2 - 1);
+    return 1 - smoothstep(0.76, 0.99, rNorm);
+  };
+
+  // 1a. Curved heart body alpha mask (RGB strictly 255,255,255)
+  writeAsset(
+    'doll/heart-feathered.png',
+    encodeRgbaPng(size, size, (x, y) => {
+      const idx = y * size + x;
+      const alpha = clamp01(Math.max(coreField[idx], haloTight[idx] * 0.28 * canvasFadeAt(x, y)));
+      return [255, 255, 255, Math.round(alpha * 255)];
+    }),
+  );
+
+  // 1b. Wide soft outer bloom mask hugging the curved heart silhouette (RGB strictly 255,255,255)
+  writeAsset(
+    'doll/heart-halo.png',
+    encodeRgbaPng(size, size, (x, y) => {
+      const idx = y * size + x;
+      const bloom = (haloTight[idx] * 0.58 + haloWide[idx] * 0.78) * canvasFadeAt(x, y) * 0.88;
+      return [255, 255, 255, Math.round(clamp01(bloom) * 255)];
+    }),
+  );
+
+  // 1c. Color-neutral 3D cushion shading overlay (works cleanly over all 8 doll-light colors)
+  writeAsset(
+    'doll/heart-shading.png',
+    encodeRgbaPng(size, size, (x, y) => {
+      const idx = y * size + x;
+      const core = coreField[idx];
+      const px = pxArr[idx];
+      const py = pyArr[idx];
+      const pillow = smoothstep(0.36, 0.99, pillowField[idx]);
+      const domeRadial = Math.exp(-(((px * 1.15) ** 2 + ((py - 0.1) * 1.12) ** 2) / 0.26));
+      const domeHighlight = clamp01(pillow ** 1.45 * (0.28 + 0.72 * domeRadial) * 0.62);
+
+      const innerEdge = clamp01((1 - smoothstep(0.38, 0.86, pillowField[idx])) * core);
+      const bevelAlpha = clamp01(innerEdge * (0.2 + 0.12 * clamp01(0.35 - py * 0.75)));
+      const rimGlow = clamp01(softRimBlur[idx] * 0.18 * core);
+
+      let col = [48, 22, 10, bevelAlpha * 255];
+      col = alphaOver(col, [255, 252, 248, (domeHighlight + rimGlow) * core * 255]);
+      const lobeL = Math.exp(-((px + 0.25) ** 2 / 0.08 + (py - 0.24) ** 2 / 0.07));
+      const lobeR = Math.exp(-((px - 0.25) ** 2 / 0.08 + (py - 0.24) ** 2 / 0.07));
+      const lobeSheen = clamp01((lobeL + lobeR) * 0.16 * pillow * core);
+      col = alphaOver(col, [255, 253, 250, lobeSheen * 255]);
+      return col.map((v) => Math.max(0, Math.min(255, Math.round(v))));
+    }),
+  );
+}
 
 function writeRadialAlphaMask(relativePath, innerEdge, outerEdge, power) {
   writeAsset(
