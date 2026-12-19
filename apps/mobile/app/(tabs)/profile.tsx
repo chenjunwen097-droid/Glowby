@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { shouldShowGuestDisclaimer } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
-import { LineIcon, LineIconTile } from '../../src/components/LineIcon';
+import { AppIcon, AppIconTile } from '../../src/components/AppIcon';
 import { useAuth, useCouple } from '../../src/providers';
 import { getCooldownRemainingDays } from '../../src/state/pairing';
 import { useTheme, useThemeTokens } from '../../src/theme';
@@ -77,7 +77,7 @@ export default function ProfileScreen() {
                   {avatarLetter}
                 </Text>
               ) : (
-                <LineIcon name="smile" mode={mode} size={28} />
+                <AppIcon name="smile" mode={mode} size={28} />
               )}
             </View>
             <View style={styles.profileInfo}>
@@ -109,7 +109,7 @@ export default function ProfileScreen() {
         <Pressable onPress={handlePairingPress}>
           <GlassSurface level="L2" contentStyle={styles.bindCard}>
             <View style={styles.bindRow}>
-              <LineIconTile name="link" mode={mode} />
+              <AppIconTile name="link" mode={mode} />
               <View style={styles.bindTextWrap}>
                 <Text style={[styles.bindTitle, { color: tokens.textPrimary }]}>
                   {couple
@@ -139,7 +139,7 @@ export default function ProfileScreen() {
 
         {/* 4. Brand quote */}
         <View style={styles.quoteRow}>
-          <LineIcon
+          <AppIcon
             name="heart"
             mode={mode}
             size={17}
@@ -154,7 +154,7 @@ export default function ProfileScreen() {
         <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>产品设置</Text>
         <GlassSurface level="L1" contentStyle={styles.settingsList}>
           <Pressable onPress={toggleMode} style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}>
-            <LineIconTile name="moon" mode={mode} />
+            <AppIconTile name="moon" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>外观主题切换</Text>
             <Text style={[styles.settingValue, { color: tokens.textAccent }]}>
               {mode === 'dark' ? '深夜暖灯' : '晨光暖白'}
@@ -165,7 +165,7 @@ export default function ProfileScreen() {
             onPress={handleMaMaiSettingsPress}
             style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}
           >
-            <LineIconTile name="shield" mode={mode} />
+            <AppIconTile name="shield" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>麦麦守护与偏好</Text>
             <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
           </Pressable>
@@ -174,13 +174,13 @@ export default function ProfileScreen() {
             onPress={handleAccountPress}
             style={[styles.settingRow, { borderBottomColor: tokens.l1Border }]}
           >
-            <LineIconTile name="key" mode={mode} />
+            <AppIconTile name="key" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>账号与安全</Text>
             <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
           </Pressable>
 
           <Pressable onPress={handleDollConnectPress} style={styles.settingRowLast}>
-            <LineIconTile name="bluetooth" mode={mode} />
+            <AppIconTile name="bluetooth" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>连接玩偶</Text>
             <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
           </Pressable>
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   bindSub: { fontSize: 12 },
   chevron: { fontSize: 13, fontWeight: '600', marginLeft: 58 },
   // Brand-quote heart stays pink (deliberate exception to the gold icons);
-  // drawn as a LineIcon because the text glyph rendered thin and washed out.
+  // drawn as a AppIcon because the text glyph rendered thin and washed out.
   quoteRow: {
     flexDirection: 'row',
     alignItems: 'center',

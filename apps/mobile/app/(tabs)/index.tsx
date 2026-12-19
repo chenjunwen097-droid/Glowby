@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
-import { LineIcon } from '../../src/components/LineIcon';
+import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
 import {
@@ -171,7 +171,7 @@ export default function HomeScreen() {
           {layout === 'empty' ? (
             <Pressable onPress={() => router.push('/emotion/card' as never)}>
               <GlassSurface level="L1" contentStyle={styles.emptyStatusCard}>
-                <LineIcon name="cloudUpload" mode={mode} size={30} />
+                <AppIcon name="cloudUpload" mode={mode} size={30} />
                 <View style={styles.emptyTextWrap}>
                   <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
                     还没有此刻的状态卡片
