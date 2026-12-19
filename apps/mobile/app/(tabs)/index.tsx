@@ -30,7 +30,16 @@ import {
 import { AdaptiveStatusPhoto } from '../../src/components/AdaptiveStatusPhoto';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
-import { useAuth, useDoll, useStatusCards } from '../../src/providers';
+import {
+  useAuth,
+  useCapsules,
+  useCouple,
+  useDoll,
+  useGuardReview,
+  usePartnerChat,
+  useStatusCards,
+} from '../../src/providers';
+import { selectHomeNotice } from '../../src/state/homeNotice';
 import {
   EMOTION_LABELS,
   getHomeStatusLayout,
@@ -149,10 +158,40 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const compact = height < 760;
 
-  const { tier, requestAccess } = useAuth();
+  const { user, tier, requestAccess } = useAuth();
+  const { couple } = useCouple();
   const { myState, partnerState, partnerStateKnown, dndEnabled } = useDoll();
   const partnerLamp = resolvePartnerLamp(tier, partnerState, partnerStateKnown);
   const { myCard, partnerCard, removeMyCard } = useStatusCards();
+  const { capsules } = useCapsules();
+  const { messages: partnerMessages } = usePartnerChat();
+  const { overlayState, pendingShareInviteId } = useGuardReview();
+
+  const latestPartnerMessage =
+    partnerMessages.length > 0 ? partnerMessages[partnerMessages.length - 1] : null;
+  const homeNotice = selectHomeNotice({
+    tier,
+    partnerName: couple?.partnerNickname,
+    hasConflictOverlay: overlayState.activePrompt !== null,
+    pendingReviewInviteId: pendingShareInviteId,
+    capsules,
+    latestPartnerMessage,
+    viewerUserId: user?.id,
+  });
+
+  const handleNoticePress = () => {
+    if (homeNotice.route === '/review') {
+      const decision = requestAccess('communication_guard', '/review');
+      if (decision.outcome !== 'allow') return;
+    } else if (homeNotice.route === '/conversation') {
+      const decision = requestAccess('partner_chat', '/conversation');
+      if (decision.outcome !== 'allow') return;
+    } else if (homeNotice.route === '/mediation') {
+      const decision = requestAccess('partner_chat', '/mediation');
+      if (decision.outcome !== 'allow') return;
+    }
+    router.push(homeNotice.route as never);
+  };
 
   const [selectedCard, setSelectedCard] = useState<{
     card: StatusCardDto;
@@ -202,7 +241,14 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="查看 TA 的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
-                style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: mode === 'light' ? '#FFFBF5' : tokens.surfaceL1Bg,
+                    borderColor:
+                      mode === 'light' ? 'rgba(184,116,42,0.22)' : tokens.l1Border,
+                  },
+                ]}
               >
                 <DollGlowDot state={partnerLamp.dotState} size={8} />
                 <Text style={[styles.pillText, { color: tokens.textSecondary }]}>
@@ -213,7 +259,14 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="查看我的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
-                style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: mode === 'light' ? '#FFFBF5' : tokens.surfaceL1Bg,
+                    borderColor:
+                      mode === 'light' ? 'rgba(184,116,42,0.22)' : tokens.l1Border,
+                  },
+                ]}
               >
                 <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
                 <Text style={[styles.pillText, { color: tokens.textPrimary }]}>你状态</Text>
@@ -389,10 +442,38 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* 4. Do It Now Row (Strictly ONLY 2 half-width cards: Doll Light + Capsule) */}
+        {/* 3.5 MaMai Note Notice Banner (Surface L2, 1 priority item) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`麦麦小纸条：${homeNotice.body}`}
+          onPress={handleNoticePress}
+        >
+          <GlassSurface level="L2" contentStyle={styles.noticeCard}>
+            <Image source={MAMAI_AVATAR} style={styles.noticeAvatar} resizeMode="contain" />
+            <View style={styles.noticeBody}>
+              <View style={styles.noticeTopRow}>
+                <Text style={[styles.noticeLabel, { color: tokens.textAccent }]}>
+                  {homeNotice.badge}
+                </Text>
+              </View>
+              <Text
+                numberOfLines={2}
+                style={[styles.noticeText, { color: tokens.textPrimary }]}
+              >
+                {homeNotice.body}
+              </Text>
+            </View>
+            <ChevronRight size={16} color={tokens.textSecondary} strokeWidth={2} />
+          </GlassSurface>
+        </Pressable>
+
+        {/* 4. Do It Now Row (Compact horizontal 2 half-width cards: Doll Light + Capsule) */}
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
+            <View style={styles.sectionTitleRow}>
+              <View style={[styles.sectionAccentBar, { backgroundColor: tokens.textAccent }]} />
+              <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
+            </View>
             <View style={styles.sectionMetaRow}>
               <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
                 轻轻开始就好
@@ -408,20 +489,33 @@ export default function HomeScreen() {
               onPress={() => router.push('/doll/light' as never)}
               style={styles.halfCardWrap}
             >
-              <GlassSurface level="L2" contentStyle={styles.quickCard}>
-                <View style={[styles.linkBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
-                  <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
+              <GlassSurface level="L2" contentStyle={styles.quickCardCompact}>
+                <View style={styles.quickCardLeft}>
+                  <View style={styles.quickTitleRow}>
+                    <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>
+                      玩偶灯语
+                    </Text>
+                    <View style={[styles.linkBadgeInline, { backgroundColor: tokens.tabBarActiveBg }]}>
+                      <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.quickArrowCircle,
+                      { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                    ]}
+                  >
+                    <ChevronRight size={15} color={tokens.textSecondary} strokeWidth={2.2} />
+                  </View>
                 </View>
-                <QuickArtifact
-                  source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
-                  mode={mode}
-                  glowColor={tokens.glowWarmColor}
-                  delayMs={0}
-                />
-                <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
-                <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  {isLivePaired ? '轻拍传暖 · 实时联动' : '轻拍传暖 · 本机演示'}
-                </Text>
+                <View style={styles.quickArtifactSlot}>
+                  <QuickArtifact
+                    source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
+                    mode={mode}
+                    glowColor={tokens.glowWarmColor}
+                    delayMs={0}
+                  />
+                </View>
               </GlassSurface>
             </Pressable>
 
@@ -431,17 +525,26 @@ export default function HomeScreen() {
               onPress={() => router.push('/emotion/capsule' as never)}
               style={styles.halfCardWrap}
             >
-              <GlassSurface level="L2" contentStyle={styles.quickCard}>
-                <QuickArtifact
-                  source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
-                  mode={mode}
-                  glowColor={tokens.glowWarmColor}
-                  delayMs={HOME_ARTIFACT.staggerMs}
-                />
-                <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
-                <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  {isLivePaired ? '封存心意 · 到点送达' : '封存心意 · 本机演示'}
-                </Text>
+              <GlassSurface level="L2" contentStyle={styles.quickCardCompact}>
+                <View style={styles.quickCardLeft}>
+                  <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
+                  <View
+                    style={[
+                      styles.quickArrowCircle,
+                      { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                    ]}
+                  >
+                    <ChevronRight size={15} color={tokens.textSecondary} strokeWidth={2.2} />
+                  </View>
+                </View>
+                <View style={styles.quickArtifactSlot}>
+                  <QuickArtifact
+                    source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
+                    mode={mode}
+                    glowColor={tokens.glowWarmColor}
+                    delayMs={HOME_ARTIFACT.staggerMs}
+                  />
+                </View>
               </GlassSurface>
             </Pressable>
           </View>
@@ -629,11 +732,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 5,
     minHeight: 28,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   pillText: { fontSize: 11, fontWeight: '600' },
   mamaiBtn: {
@@ -725,24 +823,61 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pairEmotionIcon: { width: 24, height: 24 },
-  quickCard: {
-    paddingVertical: 20,
-    paddingHorizontal: 14,
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionAccentBar: { width: 3, height: 16, borderRadius: 2 },
+  noticeCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 72,
+    gap: 12,
   },
-  linkBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    borderRadius: 10,
-    paddingHorizontal: 8,
+  noticeAvatar: { width: 36, height: 36 },
+  noticeBody: { flex: 1, gap: 3 },
+  noticeTopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  noticeLabel: { fontSize: 11, fontWeight: '700' },
+  noticeText: { fontSize: 13, lineHeight: 18 },
+  quickCardCompact: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+    height: 114,
+    paddingVertical: 12,
+    paddingLeft: 14,
+    paddingRight: 8,
+  },
+  quickCardLeft: {
+    flex: 1,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 2,
+  },
+  quickTitleRow: {
+    gap: 5,
+    alignItems: 'flex-start',
+  },
+  linkBadgeInline: {
+    borderRadius: 8,
+    paddingHorizontal: 7,
     paddingVertical: 2,
   },
   linkBadgeText: { fontSize: 10, fontWeight: '700' },
+  quickArrowCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickArtifactSlot: {
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    width: HOME_ARTIFACT.iconSize,
+  },
   artifactIcon: { width: HOME_ARTIFACT.iconSize, height: HOME_ARTIFACT.iconSize },
   quickTitle: { fontSize: 15, fontWeight: '700' },
-  quickSub: { fontSize: 11 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.65)',

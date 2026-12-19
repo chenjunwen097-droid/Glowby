@@ -18,8 +18,8 @@ import { BREATHING_CLOCK, type ThemeMode } from './tokens';
  * 深色保持旧 halo 尺寸量级与 0.58 峰值、无底衬，只由静态改呼吸。
  */
 export const HOME_ARTIFACT = {
-  iconSize: 92,
-  backdropSize: 100,
+  iconSize: 72,
+  backdropSize: 80,
   breathPeriodMs: BREATHING_CLOCK.periodMs,
   breathMinRatio: BREATHING_CLOCK.minOpacity,
   staggerMs: 650,
