@@ -280,7 +280,7 @@ def shared(path,u,c,d,key,emit,params):
         check(result.rowcount,404)
         return dict(id=alert_id,dismissed=True)
     if path=='doll/light':
-        check(d['state'] in ('home','out','presleep','sleep','miss','lost','idle','dnd'))
+        check(d['state'] in ('miss','out','bedtime','presleep','sleep','home','offline','lost','waiting','idle','night','dnd'))
         b=d.get('brightness_percent',50)
         check(type(b)==int and 10<=b<=100)
         prev=one('select state from doll_light_states where user_id=?',u)
