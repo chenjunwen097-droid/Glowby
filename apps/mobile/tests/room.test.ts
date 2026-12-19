@@ -136,7 +136,7 @@ describe('room bridgeProtocol', () => {
   test('maps every TM_Hit_01..08 proxy and R2 node alias to room actions', () => {
     expect(resolveRoomNodeAction(['TM_Hit_01'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'sofa_cat',
+      stationId: 'sofa',
     });
     expect(resolveRoomNodeAction(['TM_Hit_02'])?.action).toBe('warm_lamp');
     expect(resolveRoomNodeAction(['TM_Hit_03'])?.action).toBe('cycle_atmosphere');
@@ -144,31 +144,31 @@ describe('room bridgeProtocol', () => {
     expect(resolveRoomNodeAction(['TM_Hit_05'])?.action).toBe('open_darkroom');
     expect(resolveRoomNodeAction(['TM_Hit_06'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'lamp_desk',
+      stationId: 'desk',
     });
     expect(resolveRoomNodeAction(['TM_Hit_07'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'sofa_cat',
+      stationId: 'sofa',
     });
     expect(resolveRoomNodeAction(['TM_Hit_08'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'overview',
+      stationId: 'bed',
     });
     expect(resolveRoomNodeAction(['Hero_AI01_SleepingCat'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'sofa_cat',
+      stationId: 'sofa',
     });
     expect(resolveRoomNodeAction(['Diary_Cover'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'lamp_desk',
+      stationId: 'desk',
     });
     expect(resolveRoomNodeAction(['LIB01_FabricSofaBlanket'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'sofa_cat',
+      stationId: 'sofa',
     });
     expect(resolveRoomNodeAction(['LIB02_AI_NeutralBed'])).toMatchObject({
       action: 'focus_station',
-      stationId: 'overview',
+      stationId: 'bed',
     });
     expect(resolveRoomNodeAction(['WinGlass'])?.action).toBe('cycle_atmosphere');
     expect(resolveRoomNodeAction(['Door_HandleLever'])?.action).toBe('exit_room');
@@ -389,6 +389,104 @@ describe('room state & 30-slot photo wall', () => {
       'leave',
       'dispose',
     ]);
+  });
+});
+
+import {
+  ROOM_ATMOSPHERES,
+  ROOM_STATION_ORDER,
+  ROOM_STATIONS,
+  softClampAngle,
+} from '../src/room/roomConfig';
+
+describe('room presentation config', () => {
+  test('seven in-room stations with center free-look and bounded focus stations', () => {
+    expect(ROOM_STATION_ORDER).toEqual([
+      'center',
+      'desk',
+      'bookshelf',
+      'photowall',
+      'sofa',
+      'bed',
+      'door',
+    ]);
+    const center = ROOM_STATIONS.center;
+    expect(center.position).toEqual([0, 1.48, 0.42]);
+    expect(center.yawLimitDeg).toBeNull();
+    for (const id of ROOM_STATION_ORDER) {
+      const station = ROOM_STATIONS[id];
+      expect(station.fov).toBe(52);
+      expect(station.label.length).toBeGreaterThan(0);
+      expect(station.hint.length).toBeGreaterThan(0);
+      // Every camera sits inside the room volume, never outside looking in.
+      expect(Math.abs(station.position[0])).toBeLessThan(2.4);
+      expect(Math.abs(station.position[2])).toBeLessThan(2.2);
+      if (id !== 'center') {
+        expect(station.yawLimitDeg).not.toBeNull();
+        expect(station.pitchMinDeg).toBeLessThan(station.pitchMaxDeg);
+      }
+    }
+  });
+
+  test('five manual atmospheres carry baked-light rig parameters', () => {
+    expect(Object.keys(ROOM_ATMOSPHERES).sort()).toEqual([
+      'morning_glow',
+      'rainy_night',
+      'sunny_afternoon',
+      'sunset_blush',
+      'warm_lamp',
+    ]);
+    expect(ROOM_ATMOSPHERES.warm_lamp.lightMapIntensity).toBeCloseTo(2.3);
+    expect(ROOM_ATMOSPHERES.sunny_afternoon.lightMapIntensity).toBeCloseTo(0.65);
+    expect(ROOM_ATMOSPHERES.sunny_afternoon.lampPointIntensity).toBe(0);
+    for (const preset of Object.values(ROOM_ATMOSPHERES)) {
+      expect(preset.fogDensity).toBeGreaterThan(0);
+      expect(preset.bloomStrength).toBeGreaterThan(0);
+      expect(preset.exposure).toBeGreaterThan(0);
+    }
+  });
+
+  test('softClampAngle rubber-bands past the limit instead of hard-stopping', () => {
+    const limit = Math.PI / 6;
+    expect(softClampAngle(0.1, -limit, limit)).toBeCloseTo(0.1);
+    const beyond = softClampAngle(limit + 0.5, -limit, limit);
+    expect(beyond).toBeGreaterThan(limit);
+    expect(beyond).toBeLessThan(limit + 0.09);
+    const below = softClampAngle(-limit - 0.5, -limit, limit);
+    expect(below).toBeLessThan(-limit);
+    expect(below).toBeGreaterThan(-limit - 0.09);
+  });
+
+  test('node actions carry their focus station for walk-closer taps', () => {
+    expect(resolveRoomNodeAction(['TM_Hit_02'])).toMatchObject({
+      action: 'warm_lamp',
+      stationId: 'desk',
+    });
+    expect(resolveRoomNodeAction(['TM_Hit_04'])).toMatchObject({
+      action: 'open_mamai',
+      stationId: 'bookshelf',
+    });
+    expect(resolveRoomNodeAction(['TM_Hit_05'])).toMatchObject({
+      action: 'open_darkroom',
+      stationId: 'desk',
+    });
+    expect(resolveRoomNodeAction(['PolaroidPhoto_07'])).toMatchObject({
+      action: 'flip_polaroid',
+      slotIndex: 7,
+      stationId: 'photowall',
+    });
+    expect(resolveRoomNodeAction(['Bookshelf_Furn_WalnutDark'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'bookshelf',
+    });
+    expect(resolveRoomNodeAction(['Darkroom_Sideboard_Body'])).toMatchObject({
+      action: 'open_darkroom',
+      stationId: 'photowall',
+    });
+    expect(resolveRoomNodeAction(['Door_Arch_WalnutDark'])).toMatchObject({
+      action: 'exit_room',
+      stationId: 'door',
+    });
   });
 });
 
