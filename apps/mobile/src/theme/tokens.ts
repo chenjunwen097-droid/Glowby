@@ -58,6 +58,10 @@ export const THEME_TOKENS = {
     ctaHighlight: 'rgba(255,250,240,0.62)',
     tabBarActiveGradient: ['rgba(244,196,130,0.42)', 'rgba(223,164,92,0.22)'] as const,
     mamaiBtnBg: 'rgba(66,48,30,0.85)',
+    ctaText: '#260F00',
+    danger: '#F28B82',
+    dangerBg: 'rgba(242,139,130,0.14)',
+    dangerBorder: 'rgba(242,139,130,0.55)',
   },
   light: {
     bgGradient: ['#FFF7EE', '#FDEBD8', '#F9DFC4'] as const,
@@ -87,6 +91,10 @@ export const THEME_TOKENS = {
     ctaHighlight: 'rgba(255,255,255,0.72)',
     tabBarActiveGradient: ['rgba(249,212,167,0.72)', 'rgba(241,180,111,0.34)'] as const,
     mamaiBtnBg: '#FCE8CF',
+    ctaText: '#260F00',
+    danger: '#B3261E',
+    dangerBg: 'rgba(179,38,30,0.08)',
+    dangerBorder: 'rgba(179,38,30,0.45)',
   },
 } as const;
 
