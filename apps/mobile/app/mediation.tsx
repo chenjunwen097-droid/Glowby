@@ -47,18 +47,25 @@ function reduceOnlyState(
 export default function MediationScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; draft?: string; evalId?: string }>();
   const { tier } = useAuth();
   const { couple } = useCouple();
   const { messages, viewerId, partnerName, sendConfirmedMediationMessage } = usePartnerChat();
 
   const mode: MediationMode = params.mode === 'bilateral' ? 'bilateral' : 'solo';
-  const sessionIdRef = useRef(`med-${Date.now().toString(36)}`);
+  const sessionIdRef = useRef(
+    params.evalId ? `med-${params.evalId}` : `med-${Date.now().toString(36)}`,
+  );
 
   const [state, dispatch] = useReducer(
     reduceOnlyState,
     undefined,
-    () => initialMediationState(mode, sessionIdRef.current),
+    () => {
+      const initial = initialMediationState(mode, sessionIdRef.current);
+      return params.draft
+        ? { ...initial, draft: params.draft }
+        : initial;
+    },
   );
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

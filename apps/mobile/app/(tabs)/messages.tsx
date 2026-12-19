@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { ProtectedAction } from '../../src/auth/permissions';
 import { GlassSurface, Screen } from '../../src/components';
-import { useAuth, useCouple } from '../../src/providers';
+import { useAuth, useCouple, useGuardReview } from '../../src/providers';
+import { GUARD_STATUS_LABELS } from '../../src/state/guardReview';
 import {
   formatConversationPreview,
   shouldShowPartnerConversation,
@@ -17,23 +16,14 @@ export default function MessagesScreen() {
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
-  const [inlineHint, setInlineHint] = useState<string | null>(null);
+  const { guardStatus, preferences, evaluations } = useGuardReview();
+  const latestEval = guardStatus === 'active' ? (evaluations[0] ?? null) : null;
 
   const showPartner = shouldShowPartnerConversation(tier);
-  const guardActive = Boolean(
-    couple?.myMonitoringConsentAt && couple?.partnerMonitoringConsentAt,
-  );
   const partnerPreview = formatConversationPreview({
     draft: null,
     lastMessage: null,
   });
-
-  const handleEntryPress = (action: ProtectedAction, route: string, fallbackHint: string) => {
-    const decision = requestAccess(action, route);
-    if (decision.outcome === 'allow') {
-      setInlineHint(fallbackHint);
-    }
-  };
 
   return (
     <Screen>
@@ -115,41 +105,49 @@ export default function MessagesScreen() {
         <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>关系洞察</Text>
         <View style={styles.list}>
           <Pressable
-            onPress={() =>
-              handleEntryPress('communication_guard', '/review', '矛盾复盘将在 FE-13 接入')
-            }
+            accessibilityLabel="打开矛盾复盘"
+            onPress={() => {
+              const decision = requestAccess('communication_guard', '/review');
+              if (decision.outcome === 'allow') {
+                router.push('/review' as never);
+              }
+            }}
           >
             <GlassSurface level="L2" contentStyle={styles.insightCard}>
               <View style={styles.insightHeader}>
                 <Text style={[styles.insightTitle, { color: tokens.textPrimary }]}>矛盾复盘</Text>
                 <View style={[styles.pill, { borderColor: tokens.l1Border }]}>
                   <Text style={[styles.pillText, { color: tokens.textAccent }]}>
-                    {guardActive ? '沟通守护已生效' : '未开启沟通守护'}
+                    {GUARD_STATUS_LABELS[guardStatus]}
                   </Text>
                 </View>
               </View>
               <Text style={[styles.insightSub, { color: tokens.textSecondary }]}>
                 {tier === 'paired'
-                  ? '基于双授权沟通守护周期，查看双视角需要与破冰起手句'
+                  ? latestEval
+                    ? `最近提醒（${latestEval.windowLabel}）：${latestEval.summary}`
+                    : '基于双授权沟通守护周期，查看双视角需要与破冰起手句'
                   : '登录并配对、双方开启沟通守护后解锁阶段评估与复盘'}
               </Text>
             </GlassSurface>
           </Pressable>
 
           <Pressable
-            onPress={() =>
-              handleEntryPress(
-                'mamai_preferences',
-                '/relationship-profile',
-                '相处档案将在 FE-13 接入',
-              )
-            }
+            accessibilityLabel="打开相处档案"
+            onPress={() => {
+              const decision = requestAccess('mamai_preferences', '/relationship-profile');
+              if (decision.outcome === 'allow') {
+                router.push('/relationship-profile' as never);
+              }
+            }}
           >
             <GlassSurface level="L2" contentStyle={styles.insightCard}>
               <View style={styles.insightHeader}>
                 <Text style={[styles.insightTitle, { color: tokens.textPrimary }]}>相处档案</Text>
                 <View style={[styles.pill, { borderColor: tokens.l1Border }]}>
-                  <Text style={[styles.pillText, { color: tokens.textAccent }]}>个人偏好 · 0 条</Text>
+                  <Text style={[styles.pillText, { color: tokens.textAccent }]}>
+                    个人偏好 · {preferences.length} 条
+                  </Text>
                 </View>
               </View>
               <View style={styles.tagRow}>
@@ -171,10 +169,6 @@ export default function MessagesScreen() {
             </GlassSurface>
           </Pressable>
         </View>
-
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -258,5 +252,4 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 11, fontWeight: '500' },
   insightSub: { fontSize: 12, lineHeight: 18 },
-  inlineHint: { fontSize: 12, textAlign: 'center', marginTop: 4 },
 });

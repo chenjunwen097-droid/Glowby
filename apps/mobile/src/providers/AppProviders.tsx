@@ -12,6 +12,7 @@ import { ConflictOverlaySlot } from './ConflictOverlaySlot';
 import { CoupleProvider } from './CoupleProvider';
 import { DollProvider } from './DollProvider';
 import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
+import { GuardReviewProvider } from './GuardReviewProvider';
 import { PartnerChatProvider } from './PartnerChatProvider';
 import { PushProvider } from './PushProvider';
 import { RoomProvider } from './RoomProvider';
@@ -63,12 +64,14 @@ export function AppProviders({ children }: AppProvidersProps) {
                         <CapsuleProvider>
                           <CommonMemoriesProvider>
                             <PartnerChatProvider>
-                              <RoomProvider>
-                                <ConflictOverlaySlot />
-                                {children}
-                                <AccessGateModal />
-                                <LaunchSplashOverlay visible={splashVisible} />
-                              </RoomProvider>
+                              <GuardReviewProvider>
+                                <RoomProvider>
+                                  {children}
+                                  <ConflictOverlaySlot />
+                                  <AccessGateModal />
+                                  <LaunchSplashOverlay visible={splashVisible} />
+                                </RoomProvider>
+                              </GuardReviewProvider>
                             </PartnerChatProvider>
                           </CommonMemoriesProvider>
                         </CapsuleProvider>
