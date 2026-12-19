@@ -19,6 +19,14 @@ export {
   type PolaroidDetailSheetProps,
 } from './PolaroidDetailSheet';
 export {
+  AgentComposer,
+  MessageComposer,
+  type AgentComposerProps,
+  type ComposerToolAction,
+  type ComposerVoiceResult,
+  type MessageComposerProps,
+} from './composer';
+export {
   getSurfaceStyleContract,
   type SurfaceLevel,
   type SurfaceStyleContract,
