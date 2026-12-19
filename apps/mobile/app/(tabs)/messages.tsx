@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GlassSurface, Screen } from '../../src/components';
-import { useAuth, useCouple, useGuardReview } from '../../src/providers';
+import { useAuth, useCouple, useGuardReview, usePartnerChat } from '../../src/providers';
 import { GUARD_STATUS_LABELS } from '../../src/state/guardReview';
 import {
   formatConversationPreview,
   shouldShowPartnerConversation,
 } from '../../src/state/messagesSummary';
+import { formatMessageTime } from '../../src/state/partnerChat';
 import { useThemeTokens } from '../../src/theme';
 
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
@@ -17,13 +18,25 @@ export default function MessagesScreen() {
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
   const { guardStatus, preferences, evaluations, isGuestExample } = useGuardReview();
+  const { messages: partnerMessages } = usePartnerChat();
   const latestEval = guardStatus === 'active' ? (evaluations[0] ?? null) : null;
 
   const showPartner = shouldShowPartnerConversation(tier);
+  const lastPartnerMsg =
+    partnerMessages.length > 0 ? partnerMessages[partnerMessages.length - 1] : null;
   const partnerPreview = formatConversationPreview({
     draft: null,
-    lastMessage: null,
+    lastMessage: lastPartnerMsg
+      ? {
+          messageType:
+            lastPartnerMsg.messageType === 'bilateral_invite'
+              ? 'text'
+              : lastPartnerMsg.messageType,
+          content: lastPartnerMsg.recalledAt ? '撤回了一条消息' : lastPartnerMsg.content,
+        }
+      : null,
   });
+  const partnerTimeLabel = lastPartnerMsg ? formatMessageTime(lastPartnerMsg.createdAt) : '伴侣';
 
   return (
     <Screen>
@@ -48,7 +61,6 @@ export default function MessagesScreen() {
             <GlassSurface level="L1" contentStyle={styles.convCard}>
               <View style={styles.avatarWrap}>
                 <Image source={MAMAI_AVATAR} style={styles.mamaiAvatar} resizeMode="contain" />
-                <View style={styles.unreadDot} />
               </View>
               <View style={styles.convBody}>
                 <View style={styles.convTop}>
@@ -87,7 +99,9 @@ export default function MessagesScreen() {
                     <Text style={[styles.convTitle, { color: tokens.textPrimary }]}>
                       {couple.partnerNickname}
                     </Text>
-                    <Text style={[styles.convTime, { color: tokens.textSecondary }]}>伴侣</Text>
+                    <Text style={[styles.convTime, { color: tokens.textSecondary }]}>
+                      {partnerTimeLabel}
+                    </Text>
                   </View>
                   <Text
                     numberOfLines={1}

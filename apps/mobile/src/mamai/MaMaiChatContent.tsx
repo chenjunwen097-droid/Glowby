@@ -329,7 +329,6 @@ export function MaMaiChatContent({
         )}
         <View style={styles.avatarWrap}>
           <Image source={MAMAI_AVATAR} style={styles.headerAvatar} resizeMode="contain" />
-          <View style={styles.onlineDot} />
         </View>
         <View style={styles.headerTitles}>
           <Text style={[styles.headerTitle, { color: tokens.textPrimary }]}>麦麦</Text>

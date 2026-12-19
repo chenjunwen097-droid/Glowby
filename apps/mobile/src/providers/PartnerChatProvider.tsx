@@ -66,7 +66,7 @@ export interface PartnerChatProviderProps {
 export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
   const { user } = useAuth();
   const { couple, isPaired } = useCouple();
-  const { subscribe } = useGlobalRealtime();
+  const { status: realtimeStatus, subscribe } = useGlobalRealtime();
 
   const viewerId = user?.id ?? 'me';
   const partnerId = couple?.partnerId ?? 'partner';
@@ -154,6 +154,17 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       }
     });
   }, [liveEnabled, subscribe, refreshMessages, viewerId, coupleId]);
+
+  // Safety-net HTTP poll while WS is not connected so partner messages still arrive.
+  useEffect(() => {
+    if (!liveEnabled || realtimeStatus === 'connected') {
+      return;
+    }
+    const timer = setInterval(() => {
+      void refreshMessages();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [liveEnabled, realtimeStatus, refreshMessages]);
 
   const appendMessage = useCallback(
     (message: ChatMessage) => {

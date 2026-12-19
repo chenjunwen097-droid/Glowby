@@ -1,9 +1,18 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Check, X } from 'lucide-react-native';
 import type { RoomAtmosphere } from '../contracts/api';
 import { ROOM_ATMOSPHERES, ROOM_ATMOSPHERE_ORDER } from '../room/roomConfig';
 import { useThemeTokens } from '../theme';
-import { GhostButton } from './Buttons';
+import { IconButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
+
+const ATMOSPHERE_TIME_HINTS: Record<RoomAtmosphere, string> = {
+  morning_glow: '06:00–10:59 · 晨光斜照',
+  sunny_afternoon: '11:00–16:59 · 蓝天流云',
+  sunset_blush: '17:00–19:59 · 玫瑰暮色',
+  warm_lamp: '20:00–05:59 · 琥珀守候',
+  rainy_night: '专属情绪 · 细雨微凉',
+};
 
 export interface RoomAtmosphereSheetProps {
   visible: boolean;
@@ -28,14 +37,16 @@ export function RoomAtmosphereSheet({
         <Pressable style={styles.sheetWrap} onPress={() => {}}>
           <GlassSurface level="L2" opaque borderRadius={24} contentStyle={styles.content}>
             <View style={styles.header}>
-              <Text style={[styles.title, { color: tokens.textPrimary }]}>切换房间氛围</Text>
-              <GhostButton label="完成" color={tokens.textSecondary} onPress={onClose} />
+              <View style={styles.headerText}>
+                <Text style={[styles.title, { color: tokens.textPrimary }]}>窗景氛围与房间偏好</Text>
+                <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
+                  切换后双人房间天色同步；静态光影按需刷新一次
+                </Text>
+              </View>
+              <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
             </View>
-            <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-              静态阴影与窗景光影将随氛围同步刷新一次（平时保持低功耗静止）
-            </Text>
 
-            <View style={styles.list}>
+            <View style={styles.grid}>
               {ROOM_ATMOSPHERE_ORDER.map((id) => {
                 const preset = ROOM_ATMOSPHERES[id];
                 const active = id === current;
@@ -47,24 +58,23 @@ export function RoomAtmosphereSheet({
                       onClose();
                     }}
                     style={[
-                      styles.row,
+                      styles.card,
                       {
                         borderColor: active ? tokens.textAccent : tokens.l1Border,
-                        backgroundColor: active ? tokens.tabBarActiveBg : 'transparent',
+                        backgroundColor: active ? tokens.tabBarActiveBg : tokens.surfaceL1Bg,
                       },
                     ]}
                   >
-                    <View style={[styles.swatch, { backgroundColor: preset.swatchHex }]} />
-                    <View style={styles.rowText}>
-                      <Text style={[styles.rowTitle, { color: tokens.textPrimary }]}>
+                    <View style={styles.cardText}>
+                      <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
                         {preset.label}
                       </Text>
-                      <Text style={[styles.rowDesc, { color: tokens.textSecondary }]}>
-                        {preset.description}
+                      <Text style={[styles.cardDesc, { color: tokens.textSecondary }]}>
+                        {ATMOSPHERE_TIME_HINTS[id]}
                       </Text>
                     </View>
                     {active ? (
-                      <Text style={[styles.activeTag, { color: tokens.textAccent }]}>当前</Text>
+                      <Check size={16} color={tokens.textAccent} strokeWidth={2.4} />
                     ) : null}
                   </Pressable>
                 );
@@ -90,12 +100,17 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 18,
-    gap: 10,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 10,
+  },
+  headerText: {
+    flex: 1,
+    gap: 4,
   },
   title: {
     fontSize: 18,
@@ -105,38 +120,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-  list: {
-    gap: 8,
-    marginTop: 4,
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  row: {
+  card: {
+    width: '48%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 8,
   },
-  swatch: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  cardText: {
+    flex: 1,
+    gap: 4,
   },
-  rowText: {
-    flexShrink: 1,
-    flexGrow: 1,
-    gap: 2,
-  },
-  rowTitle: {
+  cardTitle: {
     fontSize: 14,
     fontWeight: '700',
   },
-  rowDesc: {
-    fontSize: 12,
-  },
-  activeTag: {
-    fontSize: 12,
-    fontWeight: '700',
+  cardDesc: {
+    fontSize: 11,
+    lineHeight: 15,
   },
 });

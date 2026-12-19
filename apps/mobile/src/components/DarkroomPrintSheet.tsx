@@ -59,10 +59,15 @@ export function DarkroomPrintSheet({
     }
   }, [visible]);
 
+  // Only show status cards that actually have a photo (darkroom prints require an image).
   const statusCardChoices = useMemo(
     () => [
-      ...(myCard ? [{ id: myCard.id, label: `我的状态卡 · ${myCard.note || myCard.emotion}`, photoUrl: myCard.photoUrl }] : []),
-      ...(partnerCard ? [{ id: partnerCard.id, label: `TA 的状态卡 · ${partnerCard.note || partnerCard.emotion}`, photoUrl: partnerCard.photoUrl }] : []),
+      ...(myCard && myCard.photoUrl
+        ? [{ id: myCard.id, label: `我的状态卡 · ${myCard.note || myCard.emotion}`, photoUrl: myCard.photoUrl }]
+        : []),
+      ...(partnerCard && partnerCard.photoUrl
+        ? [{ id: partnerCard.id, label: `TA 的状态卡 · ${partnerCard.note || partnerCard.emotion}`, photoUrl: partnerCard.photoUrl }]
+        : []),
     ],
     [myCard, partnerCard],
   );
