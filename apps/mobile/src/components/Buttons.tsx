@@ -254,16 +254,25 @@ export function IconButton({
 export interface BackButtonProps {
   onPress?: (event: GestureResponderEvent) => void;
   label?: string;
+  accessibilityLabel?: string;
   mode?: ThemeMode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
 /** Back row: lucide ChevronLeft + label, replaces glyph Text. */
-export function BackButton({ onPress, label = '返回', mode, style, testID }: BackButtonProps) {
+export function BackButton({
+  onPress,
+  label = '返回',
+  accessibilityLabel,
+  mode,
+  style,
+  testID,
+}: BackButtonProps) {
   return (
     <GhostButton
       label={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       icon={ChevronLeft}
       onPress={onPress}
       mode={mode}

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -175,7 +174,6 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -195,20 +193,6 @@ const styles = StyleSheet.create({
   },
   codeRow: { flexDirection: 'row', gap: 10 },
   codeInput: { flex: 1 },
-  sendBtn: {
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnText: { fontSize: 13, fontWeight: '600' },
   error: { fontSize: 13 },
   success: { fontSize: 13 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
-  backBtn: { alignItems: 'center', paddingVertical: 18 },
-  backText: { fontSize: 14 },
 });

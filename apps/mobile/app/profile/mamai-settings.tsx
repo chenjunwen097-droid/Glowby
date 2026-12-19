@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import {
@@ -279,8 +279,6 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   card: { padding: 18, gap: 10 },
@@ -317,9 +315,6 @@ const styles = StyleSheet.create({
   countMeta: { fontSize: 11 },
   metaHint: { fontSize: 12 },
   confirmInline: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  inlineLink: { fontSize: 12, fontWeight: '600' },
-  inlineCancel: { fontSize: 12 },
-  inlineDanger: { fontSize: 12, fontWeight: '700' },
   emptyText: { fontSize: 13, paddingVertical: 8 },
   prefList: { gap: 2 },
   prefRow: {
@@ -332,14 +327,6 @@ const styles = StyleSheet.create({
   prefContent: { flex: 1, gap: 3 },
   prefTag: { fontSize: 11, fontWeight: '600' },
   prefSummary: { fontSize: 13, lineHeight: 19 },
-  deleteText: { fontSize: 12, paddingTop: 2 },
-  archiveLink: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    marginTop: 2,
-    alignItems: 'center',
-  },
-  archiveLinkText: { fontSize: 13, fontWeight: '600' },
   gateWrap: {
     flex: 1,
     padding: 24,
@@ -347,12 +334,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

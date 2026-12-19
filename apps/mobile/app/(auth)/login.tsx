@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -137,7 +136,6 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -156,15 +154,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   error: { fontSize: 13 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
   linkRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 6,
   },
-  linkText: { fontSize: 13, fontWeight: '500' },
-  guestBtn: { alignItems: 'center', paddingVertical: 18 },
-  guestText: { fontSize: 14 },
 });

@@ -1,7 +1,6 @@
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -450,8 +449,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   guardPill: {
     borderWidth: 1,
     borderRadius: 14,
@@ -528,13 +525,4 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  modalBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBtnText: { fontSize: 13, fontWeight: '700' },
 });

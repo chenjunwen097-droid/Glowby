@@ -8,7 +8,9 @@ import {
   View,
 } from 'react-native';
 import { maMaiSheetHeight } from '../../state/partnerChat';
+import { X } from 'lucide-react-native';
 import { useThemeTokens } from '../../theme';
+import { IconButton } from '../Buttons';
 
 export interface MaMaiSheetProps {
   visible: boolean;
@@ -73,15 +75,7 @@ export function MaMaiSheet({
                 <Text style={[styles.title, { color: tokens.textPrimary }]}>
                   {title}
                 </Text>
-                <Pressable
-                  accessibilityLabel="关闭"
-                  onPress={onClose}
-                  style={[styles.closeButton, { backgroundColor: tokens.tabBarActiveBg }]}
-                >
-                  <Text style={[styles.closeGlyph, { color: tokens.textAccent }]}>
-                    ✕
-                  </Text>
-                </Pressable>
+                <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
               </View>
             ) : null}
           </View>
@@ -135,14 +129,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: { fontSize: 16, fontWeight: '700' },
-  closeButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeGlyph: { fontSize: 14, fontWeight: '700' },
   contentSlot: {
     flex: 1,
     paddingTop: 14,

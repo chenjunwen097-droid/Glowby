@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -289,8 +289,6 @@ export default function AccountSecurityScreen() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 16 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   card: { paddingHorizontal: 18 },
   section: { padding: 18, gap: 12 },
@@ -311,27 +309,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
-  actionBtn: {
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionText: { fontSize: 14, fontWeight: '600' },
-  linkText: { fontSize: 13, fontWeight: '500' },
   notice: { fontSize: 13, fontWeight: '600' },
   error: { fontSize: 13, lineHeight: 19 },
-  dangerText: { color: '#F28B82', fontSize: 14, fontWeight: '600' },
-  signOutBtn: {
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  signOutText: { fontSize: 14, fontWeight: '600' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.65)',
@@ -343,15 +322,5 @@ const styles = StyleSheet.create({
   modalCard: { padding: 22, gap: 12 },
   modalTitle: { fontSize: 17, fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  modalBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   gateSub: { fontSize: 14, lineHeight: 21 },
-  gateBtn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  gateBtnText: { fontSize: 15, fontWeight: '700' },
 });

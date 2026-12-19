@@ -9,7 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { ChevronRight, Heart } from 'lucide-react-native';
@@ -145,6 +145,7 @@ export default function HomeScreen() {
             <PrimaryButton
               compact
               label="写下此刻心情"
+              accessibilityLabel="写下此刻心情"
               trailingIcon={ChevronRight}
               onPress={() => router.push('/emotion/card' as never)}
               style={styles.heroCtaWrap}
@@ -497,23 +498,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  heroCta: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  heroCtaHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: StyleSheet.hairlineWidth,
-  },
-  heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
   heroHalo: { position: 'absolute', width: 190, height: 190 },
   heroArt: { width: 128, height: 96 },
@@ -601,12 +585,4 @@ const styles = StyleSheet.create({
   modalPhoto: { width: '100%', height: 180, borderRadius: 14 },
   modalNote: { fontSize: 15, lineHeight: 22 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  modalBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

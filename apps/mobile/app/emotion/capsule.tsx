@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
@@ -289,8 +289,6 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13 },
   tabBar: {
@@ -336,20 +334,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   timeText: { fontSize: 11 },
-  cancelBtn: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  cancelText: { color: '#F28B82', fontSize: 11, fontWeight: '600' },
-  archiveBtn: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  archiveText: { fontSize: 11, fontWeight: '600' },
   emptyCard: { padding: 22, alignItems: 'center', gap: 6 },
   emptyTitle: { fontSize: 14, fontWeight: '600' },
   emptySub: { fontSize: 12, textAlign: 'center', lineHeight: 18 },
@@ -373,17 +357,4 @@ const styles = StyleSheet.create({
     bottom: 24,
     alignItems: 'center',
   },
-  fabPress: {
-    width: '100%',
-    maxWidth: 320,
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
-  },
-  fabGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

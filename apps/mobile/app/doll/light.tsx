@@ -11,7 +11,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChevronRight } from 'lucide-react-native';
@@ -277,9 +277,10 @@ export default function DollLightScreen() {
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <BackButton onPress={() => router.back()} />
+          <BackButton accessibilityLabel="返回" onPress={() => router.back()} />
           <GhostButton
             label="连接玩偶"
+            accessibilityLabel="连接玩偶"
             trailingIcon={ChevronRight}
             color={tokens.textSecondary}
             onPress={() => router.push('/doll/connect' as never)}
@@ -549,9 +550,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  connectLink: { fontSize: 13, fontWeight: '500' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   heroCard: {
@@ -714,7 +712,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   notice: { fontSize: 12, textAlign: 'center' },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

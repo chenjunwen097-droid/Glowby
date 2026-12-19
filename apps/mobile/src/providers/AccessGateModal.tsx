@@ -1,7 +1,7 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Modal, StyleSheet, Text, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
-import { GlassSurface } from '../components';
+import { GlassSurface, PrimaryButton, SecondaryButton } from '../components';
 import { useThemeTokens } from '../theme';
 import { useAuth } from './AuthProvider';
 
@@ -34,19 +34,8 @@ export function AccessGateModal() {
           <Text style={[styles.title, { color: tokens.textPrimary }]}>{gatePrompt.title}</Text>
           <Text style={[styles.message, { color: tokens.textSecondary }]}>{gatePrompt.message}</Text>
           <View style={styles.actions}>
-            <Pressable onPress={dismissGate} style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}>
-              <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>先看看</Text>
-            </Pressable>
-            <Pressable onPress={handleConfirm} style={styles.primaryWrap}>
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.primaryBtn}
-              >
-                <Text style={styles.primaryText}>{primaryLabel}</Text>
-              </LinearGradient>
-            </Pressable>
+            <SecondaryButton flex label="先看看" onPress={dismissGate} />
+            <PrimaryButton flex label={primaryLabel} onPress={handleConfirm} />
           </View>
         </GlassSurface>
       </View>
@@ -82,33 +71,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 6,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  primaryWrap: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
   },
 });

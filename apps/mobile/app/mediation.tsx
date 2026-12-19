@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   BackButton,
@@ -301,13 +301,6 @@ const styles = StyleSheet.create({
   headerMeta: { flex: 1, gap: 1 },
   headerTitle: { fontSize: 15, fontWeight: '700' },
   headerSub: { fontSize: 11 },
-  exitPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  exitPillText: { fontSize: 11, fontWeight: '700' },
   bannerBar: {
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -340,7 +333,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   choiceTitle: { fontSize: 13, fontWeight: '700' },
-  cancelLink: { fontSize: 12, fontWeight: '600' },
   choiceScroll: { maxHeight: 210 },
   choiceScrollInner: { gap: 8 },
   optionCard: {
@@ -357,37 +349,12 @@ const styles = StyleSheet.create({
     padding: 0,
     minHeight: 24,
   },
-  confirmBtnWrap: {
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  confirmBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  confirmBtnText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
-  },
   gateWrap: {
     flex: 1,
     padding: 24,
     justifyContent: 'center',
     gap: 12,
   },
-  backRow: { position: 'absolute', top: 16, left: 20 },
-  backText: { fontSize: 18, fontWeight: '700' },
   gateTitle: { fontSize: 22, fontWeight: '700' },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

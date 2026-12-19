@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { EMOTION_KEYS, type EmotionKey } from '../../src/assets/placeholderSpec';
@@ -347,21 +347,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backChevron: {
-    fontSize: 24,
-    lineHeight: 26,
-    fontWeight: '400',
-    marginTop: -2,
-    marginLeft: -1,
-  },
   headerTitle: {
     fontSize: 19,
     fontWeight: '700',
@@ -457,16 +442,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  photoChoiceBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  photoChoiceText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -560,26 +535,5 @@ const styles = StyleSheet.create({
   },
   emotionLabel: {
     fontSize: 11,
-  },
-  ctaWrap: {
-    height: 54,
-    borderRadius: 27,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  ctaPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.985 }],
-  },
-  ctaBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    color: '#260F00',
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
 import { BackButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
@@ -56,14 +56,9 @@ export default function DollConnectScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 14, gap: 14 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   card: { padding: 20, gap: 14 },
   cardTitle: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 13, lineHeight: 21 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

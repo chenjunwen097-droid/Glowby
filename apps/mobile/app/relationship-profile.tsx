@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import {
@@ -386,15 +386,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  shortcutPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  shortcutText: { fontSize: 12, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   evalCard: { padding: 18, gap: 10 },
@@ -419,12 +410,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 4,
   },
-  addPill: {
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  addPillText: { fontSize: 12, fontWeight: '700' },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filterChip: {
     borderWidth: 1,
@@ -463,23 +448,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 10,
   },
-  cancelBtn: {
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: { fontSize: 13, fontWeight: '600' },
-  saveBtnWrap: { height: 36, borderRadius: 18, overflow: 'hidden' },
-  saveBtn: {
-    flex: 1,
-    paddingHorizontal: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveBtnText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   list: { gap: 10 },
   emptyCard: { padding: 18 },
   emptyText: { fontSize: 13, textAlign: 'center' },
@@ -497,7 +465,6 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 11, fontWeight: '600' },
   prefActions: { flexDirection: 'row', gap: 14 },
-  actionLink: { fontSize: 12, fontWeight: '600' },
   prefText: { fontSize: 14, lineHeight: 20 },
   gateWrap: {
     flex: 1,
@@ -506,12 +473,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

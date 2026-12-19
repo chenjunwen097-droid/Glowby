@@ -553,9 +553,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  headerBack: { width: 32, alignItems: 'center' },
-  backRow: { paddingVertical: 8 },
-  backText: { fontSize: 22, fontWeight: '700' },
   avatarBadge: {
     width: 42,
     height: 42,
@@ -608,7 +605,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   quoteBarText: { flex: 1, fontSize: 12 },
-  quoteBarClose: { fontSize: 14, fontWeight: '700' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   mediationSheet: {
@@ -626,11 +622,4 @@ const styles = StyleSheet.create({
   gateWrap: { paddingHorizontal: 22, paddingTop: 16, gap: 14 },
   gateTitle: { fontSize: 24, fontWeight: '700' },
   gateSub: { fontSize: 14, lineHeight: 21 },
-  gateButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-  },
-  gateButtonText: { fontSize: 14, fontWeight: '700' },
 });

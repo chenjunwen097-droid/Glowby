@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import {
@@ -373,22 +373,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  backChevron: {
-    fontSize: 24,
-    lineHeight: 26,
-    fontWeight: '400',
-    marginTop: -2,
-    marginLeft: -1,
-  },
   headerCenter: {
     flex: 1,
     alignItems: 'center',
@@ -398,12 +382,6 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '700',
     letterSpacing: 0.3,
-  },
-  headerSub: {
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    paddingHorizontal: 4,
   },
   headerSpacer: {
     width: 38,
@@ -554,51 +532,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginTop: 4,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  secondaryIcon: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  secondaryText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  primaryWrap: {
-    flex: 1.2,
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  primaryIcon: {
-    color: '#260F00',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  btnDimmed: {
-    opacity: 0.72,
   },
   footerDisclaimer: {
     fontSize: 12,

@@ -388,14 +388,6 @@ const styles = StyleSheet.create({
   },
   errorTitle: { color: '#FFF9EE', fontSize: 16, fontWeight: '700' },
   errorDesc: { color: 'rgba(228,212,199,0.78)', fontSize: 12, textAlign: 'center' },
-  errorBtn: {
-    marginTop: 6,
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    backgroundColor: '#F3D39C',
-  },
-  errorBtnText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   topBar: {
     position: 'absolute',
     left: 14,

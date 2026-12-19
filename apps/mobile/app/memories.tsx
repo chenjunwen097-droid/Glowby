@@ -207,8 +207,6 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -256,7 +254,6 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   readonlyTag: { fontSize: 11 },
-  removeText: { fontSize: 12, fontWeight: '500' },
   emptyCard: { padding: 24, alignItems: 'center', gap: 8 },
   emptyTitle: { fontSize: 15, fontWeight: '600' },
   emptySub: { fontSize: 12, textAlign: 'center', lineHeight: 19 },
@@ -272,12 +269,4 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700' },
   modalHint: { fontSize: 13, lineHeight: 20 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  modalBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

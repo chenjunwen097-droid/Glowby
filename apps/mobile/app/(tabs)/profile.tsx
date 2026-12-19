@@ -301,13 +301,4 @@ const styles = StyleSheet.create({
   },
   settingLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
   settingValue: { fontSize: 13 },
-  bottomBtn: {
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  bottomBtnText: { fontSize: 14, fontWeight: '600' },
 });

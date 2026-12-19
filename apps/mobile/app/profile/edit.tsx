@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import {
@@ -246,8 +246,6 @@ export default function ProfileEditScreen() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 16 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   card: { padding: 20, gap: 12 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
@@ -261,15 +259,6 @@ const styles = StyleSheet.create({
   },
   avatarLetter: { fontSize: 28, fontWeight: '700' },
   avatarActions: { gap: 8 },
-  secondaryBtn: {
-    height: 38,
-    paddingHorizontal: 16,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: { fontSize: 13, fontWeight: '600' },
   label: { fontSize: 13, fontWeight: '500' },
   input: {
     height: 46,
@@ -290,10 +279,5 @@ const styles = StyleSheet.create({
   genderChipText: { fontSize: 13, fontWeight: '600' },
   notice: { fontSize: 13, fontWeight: '600' },
   error: { fontSize: 13 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
   gateSub: { fontSize: 14, lineHeight: 21 },
-  gateBtn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  gateBtnText: { fontSize: 15, fontWeight: '700' },
 });

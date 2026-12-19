@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -390,21 +390,11 @@ export default function PairingScreen() {
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 16 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   card: { padding: 20, gap: 12 },
   cardTitle: { fontSize: 17, fontWeight: '700' },
   label: { fontSize: 13, fontWeight: '500', marginTop: 4 },
   hint: { fontSize: 13, lineHeight: 19 },
-  secondaryBtn: {
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: { fontSize: 14, fontWeight: '600' },
   codeBox: { alignItems: 'center', paddingVertical: 8, gap: 4 },
   generatedCode: { fontSize: 28, fontWeight: '700', letterSpacing: 6 },
   input: {
@@ -416,25 +406,6 @@ const styles = StyleSheet.create({
   },
   error: { fontSize: 13 },
   notice: { fontSize: 13, fontWeight: '600' },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
-  consentRow: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  consentText: { fontSize: 14 },
-  dangerBtn: {
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  dangerText: { color: '#F28B82', fontSize: 14, fontWeight: '600' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.65)',
@@ -446,12 +417,4 @@ const styles = StyleSheet.create({
   modalCard: { padding: 22, gap: 12 },
   modalTitle: { fontSize: 17, fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  modalBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

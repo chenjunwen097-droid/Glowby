@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { ArrowRight, Sparkles } from 'lucide-react-native';
 import {
@@ -360,15 +359,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  guardPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  guardPillText: { fontSize: 11, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -4 },
   noticeCard: { paddingHorizontal: 14, paddingVertical: 10 },
@@ -377,23 +367,6 @@ const styles = StyleSheet.create({
   inviteTitle: { fontSize: 14, fontWeight: '700' },
   inviteSub: { fontSize: 12, lineHeight: 18 },
   inviteActions: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  inviteBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inviteBtnText: { fontSize: 12, fontWeight: '700' },
-  generateBtn: {
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  generateBtnText: { fontSize: 14, fontWeight: '700' },
   inlineNotice: { fontSize: 12, textAlign: 'center', lineHeight: 18 },
   sectionLabel: { fontSize: 12, fontWeight: '600', marginLeft: 4, marginTop: 6 },
   list: { gap: 10 },
@@ -428,17 +401,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
-  icebreakerUseBtn: { alignSelf: 'flex-end', paddingVertical: 2 },
-  icebreakerUseText: { fontSize: 12, fontWeight: '600' },
-  detailLinkBtn: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailLinkText: { fontSize: 13, fontWeight: '700' },
   gapCard: { padding: 16, gap: 8 },
   gapTitle: { fontSize: 15, fontWeight: '700' },
   gapIntro: { fontSize: 13, lineHeight: 19 },
@@ -449,9 +411,6 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 14,
   },
-  ctaWrap: { height: 46, borderRadius: 23, overflow: 'hidden' },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 14, fontWeight: '700' },
   gateWrap: {
     flex: 1,
     padding: 24,
@@ -459,12 +418,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });
