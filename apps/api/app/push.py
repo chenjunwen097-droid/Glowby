@@ -23,20 +23,21 @@ from .db import one, rows, run, session
 # kind -> (title, body, in-app route). Routes are whitelisted again
 # client-side before navigation.
 COPY = {
-    'chat': ('TimeMate', '伴侣发来一条消息', '/messages'),
-    'capsule': ('TimeMate', '一枚情感胶囊到了', '/emotion/capsule'),
-    'status': ('TimeMate', '伴侣更新了状态卡', '/'),
-    'miss': ('TimeMate', '有人在想你', '/doll/light'),
+    'chat': ('Glowby', '伴侣发来一条消息', '/messages'),
+    'capsule': ('Glowby', '一枚情感胶囊到了', '/emotion/capsule'),
+    'status': ('Glowby', '伴侣更新了状态卡', '/'),
+    'miss': ('Glowby', '有人在想你', '/doll/light'),
     # Neutral lock-screen copy: review/archive never expose conflict
     # wording or content; detail is only visible inside the app.
-    'review': ('TimeMate', '麦麦有一条新提醒', '/review'),
-    'archive': ('TimeMate', '相处档案有更新', '/relationship-profile'),
-    'light': ('TimeMate', '伴侣的灯语更新了', '/doll/light'),
+    'review': ('Glowby', '麦麦有一条新提醒', '/review'),
+    'archive': ('Glowby', '相处档案有更新', '/relationship-profile'),
+    'light': ('Glowby', '伴侣的灯语更新了', '/doll/light'),
 }
 
 LIGHT_STATE_NAMES = {
-    'home': '在家', 'out': '出门', 'bedtime': '睡前', 'sleep': '睡了',
-    'offline': '失联', 'waiting': '待配对', 'night': '守夜',
+    'home': '在家', 'out': '出门', 'bedtime': '睡前', 'presleep': '睡前',
+    'sleep': '睡了', 'offline': '失联', 'lost': '失联',
+    'waiting': '待配对', 'idle': '待配对', 'night': '守夜', 'dnd': '守夜',
 }
 
 # transport(url, body_bytes, headers) -> HTTP status; tests inject a fake.
