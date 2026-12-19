@@ -47,7 +47,9 @@ export function getDollLightVisual(
 ): DollLightVisual {
   const effectiveState: DollLightState = options.dndEnabled ? 'dnd' : state;
   const isOutlineOnly = effectiveState === 'dnd';
-  const shouldPulse = effectiveState !== 'dnd' && effectiveState !== 'lost';
+  // 旧版口径：除守夜全黑外都参与统一呼吸（含失联散点/待配对），
+  // 范围差异由光晕范围表达，不靠停呼吸。
+  const shouldPulse = effectiveState !== 'dnd';
 
   return {
     state: effectiveState,

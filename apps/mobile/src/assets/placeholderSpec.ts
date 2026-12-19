@@ -31,12 +31,8 @@ export const PLACEHOLDER_MANIFEST: readonly PlaceholderAssetSpec[] = [
     kind: 'emotion' as const,
     maxBytes: 30 * 1024,
   })),
-  {
-    relativePath: 'doll/heart-feathered.png',
-    width: 256,
-    height: 256,
-    kind: 'alpha-mask',
-  },
+  // doll/heart-feathered.png 已是旧版真实资产（AUDIT-17 #77 移植，
+  // 768×768 带 PNG 行过滤），不再是占位图，不进本清单。
   {
     relativePath: 'doll/glow-dot.png',
     width: 256,

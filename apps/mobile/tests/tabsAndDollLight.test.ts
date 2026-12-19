@@ -4,7 +4,6 @@ import {
   DOLL_LIGHT_META,
   DOLL_MISS_PULSE_WINDOW_MS,
   clampBrightnessPercent,
-  computeMissDoublePulseOpacity,
   shouldSuppressNonUrgentAlert,
 } from '../src/state/dollLight';
 import {
@@ -39,17 +38,7 @@ test('miss 8s double pulse, brightness clamping, and dnd suppression behave accu
   expect(clampBrightnessPercent(65.4)).toBe(65);
   expect(clampBrightnessPercent(150)).toBe(100);
 
-  // Two distinct bright peaks inside 0..8000ms, null outside
-  const peak1 = computeMissDoublePulseOpacity(450);
-  const trough = computeMissDoublePulseOpacity(1200);
-  const peak2 = computeMissDoublePulseOpacity(1750);
-  expect(peak1).not.toBeNull();
-  expect(peak2).not.toBeNull();
-  expect(trough).not.toBeNull();
-  expect(peak1!).toBeGreaterThan(trough!);
-  expect(peak2!).toBeGreaterThan(trough!);
-  expect(computeMissDoublePulseOpacity(-10)).toBeNull();
-  expect(computeMissDoublePulseOpacity(8000)).toBeNull();
+  // 想念双脉波形（呼吸打底叠加）见 tests/dollBigHeart.test.ts。
 
   expect(shouldSuppressNonUrgentAlert(true, 'home')).toBe(true);
   expect(shouldSuppressNonUrgentAlert(false, 'dnd')).toBe(true);

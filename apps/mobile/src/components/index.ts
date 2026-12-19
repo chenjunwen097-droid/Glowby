@@ -1,6 +1,7 @@
 export { GlassSurface, Surface, type GlassSurfaceProps } from './GlassSurface';
 export { Screen, type ScreenProps } from './Screen';
 export { DollGlowDot, type DollGlowDotProps } from './DollGlowDot';
+export { DollBigHeart, type DollBigHeartProps } from './DollBigHeart';
 export { LocalDemoBanner, type LocalDemoBannerProps } from './LocalDemoBanner';
 export { FloatingTabBar, type FloatingTabBarProps } from './FloatingTabBar';
 export { LaunchSplashOverlay, type LaunchSplashOverlayProps } from './LaunchSplashOverlay';

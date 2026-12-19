@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +11,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { DollGlowDot, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
+import { DollBigHeart, DollGlowDot, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
   DOLL_LIGHT_MATRIX_ORDER,
@@ -23,25 +20,20 @@ import {
   DOLL_MIN_BRIGHTNESS,
   DOLL_MISS_PULSE_WINDOW_MS,
   clampBrightnessPercent,
-  computeMissDoublePulseOpacity,
   isDollLightCardSelected,
   isDollLightPressable,
   reduceDollLightSelection,
   shouldSuppressNonUrgentAlert,
   type DollLightSelectionState,
 } from '../../src/state/dollLight';
-import { getDollLightVisual, useBreathingOpacity } from '../../src/theme/breathingClock';
+import { useBreathingOpacity } from '../../src/theme/breathingClock';
+import { PAT_SCATTER_DURATION_MS } from '../../src/state/dollHeart';
 import {
-  BREATHING_CLOCK,
   DOLL_LIGHT_COLORS,
   useThemeMode,
   useThemeTokens,
   type DollLightState,
 } from '../../src/theme';
-
-const HEART_FEATHERED = require('../../assets/doll/heart-feathered.png');
-const HEART_HALO = require('../../assets/doll/heart-halo.png');
-const HEART_SHADING = require('../../assets/doll/heart-shading.png');
 
 export default function DollLightScreen() {
   const mode = useThemeMode();
@@ -62,12 +54,10 @@ export default function DollLightScreen() {
   const breathingOpacity = useBreathingOpacity();
   const [missStartMs, setMissStartMs] = useState<number | null>(null);
   const [missElapsedMs, setMissElapsedMs] = useState(0);
+  const [patStartMs, setPatStartMs] = useState<number | null>(null);
+  const [patElapsedMs, setPatElapsedMs] = useState<number | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const rippleScale = useRef(new Animated.Value(0.85)).current;
-  const rippleOpacity = useRef(new Animated.Value(0)).current;
-  const breathScale = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (missStartMs === null) {
@@ -85,6 +75,22 @@ export default function DollLightScreen() {
     return () => clearInterval(timer);
   }, [missStartMs]);
 
+  useEffect(() => {
+    if (patStartMs === null) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - patStartMs;
+      if (elapsed >= PAT_SCATTER_DURATION_MS) {
+        setPatStartMs(null);
+        setPatElapsedMs(null);
+        return;
+      }
+      setPatElapsedMs(elapsed);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [patStartMs]);
+
   const effectiveDnd = shouldSuppressNonUrgentAlert(dndEnabled, myState);
   const selection: DollLightSelectionState = {
     myState,
@@ -92,76 +98,20 @@ export default function DollLightScreen() {
     missPulseActive: missStartMs !== null,
     missPending,
   };
-  // 想念双脉期间爱心呈藕粉事件色，结束后融回底层真状态色；真状态本身不变。
-  const visual = getDollLightVisual(selection.missPulseActive ? 'miss' : myState, {
-    dndEnabled: effectiveDnd,
-  });
-  const activeColor = visual.color;
-  const missOverrideOpacity =
-    missStartMs !== null ? computeMissDoublePulseOpacity(missElapsedMs) : null;
-  const rawPulse = visual.shouldPulse ? (missOverrideOpacity ?? breathingOpacity) : 0.72;
-  // Keep a warm bedside-lamp glow floor while breathing smoothly with the global clock.
-  const bodyPulse = visual.shouldPulse ? 0.62 + 0.38 * rawPulse : rawPulse;
-  const brightnessFactor = brightnessPercent / 100;
-  const heartOpacity = visual.isOutlineOnly ? 1 : bodyPulse * brightnessFactor;
-  const haloOpacity = visual.isOutlineOnly
-    ? 0
-    : (visual.shouldPulse ? 0.38 + 0.48 * rawPulse : 0.34) * brightnessFactor;
-
-  useEffect(() => {
-    if (!visual.shouldPulse) {
-      breathScale.stopAnimation();
-      breathScale.setValue(0);
-      return;
-    }
-    const halfPeriod = BREATHING_CLOCK.periodMs / 2;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breathScale, {
-          toValue: 1,
-          duration: halfPeriod,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(breathScale, {
-          toValue: 0,
-          duration: halfPeriod,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-    };
-  }, [breathScale, visual.shouldPulse]);
-
-  const heartCoreScale = breathScale.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.985, 1.038],
-  });
-  const heartHaloScale = breathScale.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1.08, 1.2],
-  });
+  // 显示态：守夜覆盖 > 想念事件（藕粉双脉，融回底层真状态）> 真状态。
+  // 想念不写 myState、不保持选中（#63 语义）；呼吸增益与 8 灯点同源同相位。
+  const displayState: DollLightState = effectiveDnd
+    ? 'dnd'
+    : selection.missPulseActive
+      ? 'miss'
+      : myState;
+  const activeColor = DOLL_LIGHT_COLORS[displayState];
   const isDark = mode === 'dark';
 
-  const triggerWarmRipple = () => {
-    rippleScale.setValue(0.85);
-    rippleOpacity.setValue(0.55);
-    Animated.parallel([
-      Animated.timing(rippleScale, {
-        toValue: 1.55,
-        duration: 620,
-        useNativeDriver: true,
-      }),
-      Animated.timing(rippleOpacity, {
-        toValue: 0,
-        duration: 620,
-        useNativeDriver: true,
-      }),
-    ]).start();
+  // 轻拍传暖：爱心内部三层径向散光错峰散出带拖尾，无光环、不发想念。
+  const triggerWarmScatter = () => {
+    setPatStartMs(Date.now());
+    setPatElapsedMs(0);
   };
 
   const handleTapHeart = () => {
@@ -169,8 +119,8 @@ export default function DollLightScreen() {
       setNotice('当前处于守夜模式，已屏蔽灯效扰动与非紧急提醒');
       return;
     }
-    triggerWarmRipple();
-    setNotice('已轻拍传暖（本地暖光散出）');
+    triggerWarmScatter();
+    setNotice('已轻拍传暖（本地暖光散出，不发想念）');
   };
 
   const applySelection = (next: DollLightSelectionState) => {
@@ -198,7 +148,7 @@ export default function DollLightScreen() {
     if (state === 'dnd') {
       if (!next.dndEnabled && next.missPulseActive) {
         // 关守夜补呈现寄存想念（多次寄存合并为一次双脉）。
-        triggerWarmRipple();
+        triggerWarmScatter();
         setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
       } else {
         setNotice(
@@ -211,7 +161,7 @@ export default function DollLightScreen() {
     }
     if (state === 'miss') {
       if (next.missPulseActive) {
-        triggerWarmRipple();
+        triggerWarmScatter();
         setNotice('已触发 8 秒双脉想念灯语');
       } else {
         // 守夜中想念寄存，关守夜后补呈现，不当场丢弃。
@@ -287,70 +237,16 @@ export default function DollLightScreen() {
 
         {/* Framed Hero Card: Layered Breathing Heart + Warm Tap Pill */}
         <GlassSurface level="L2" borderRadius={28} contentStyle={styles.heroCard}>
-          <View style={styles.heartStage}>
-            {!effectiveDnd ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.rippleRing,
-                  {
-                    borderColor: activeColor,
-                    opacity: rippleOpacity,
-                    transform: [{ scale: rippleScale }],
-                  },
-                ]}
-              />
-            ) : null}
-
-            <Pressable
-              onPress={handleTapHeart}
-              accessibilityRole="button"
-              accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
-              style={styles.heartBtn}
-            >
-              {effectiveDnd ? (
-                <View style={styles.dndHeartBox}>
-                  <Text style={styles.dndHeartGlyph}>♡</Text>
-                </View>
-              ) : (
-                <View style={styles.heartLayerStack}>
-                  <Animated.Image
-                    source={HEART_HALO}
-                    tintColor={activeColor}
-                    resizeMode="contain"
-                    style={[
-                      styles.heartLayerImg,
-                      {
-                        opacity: haloOpacity,
-                        transform: [{ scale: heartHaloScale }],
-                      },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.heartCoreGroup,
-                      {
-                        opacity: heartOpacity,
-                        transform: [{ scale: heartCoreScale }],
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={HEART_FEATHERED}
-                      tintColor={activeColor}
-                      resizeMode="contain"
-                      style={styles.heartLayerImg}
-                    />
-                    <Image
-                      source={HEART_SHADING}
-                      resizeMode="contain"
-                      style={styles.heartLayerImg}
-                    />
-                  </Animated.View>
-                </View>
-              )}
-            </Pressable>
-          </View>
+          <DollBigHeart
+            state={displayState}
+            isDark={isDark}
+            breathingGain={breathingOpacity}
+            missElapsedMs={missStartMs !== null ? missElapsedMs : null}
+            brightness={brightnessPercent / 100}
+            patElapsedMs={patElapsedMs}
+            onPress={handleTapHeart}
+            accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
+          />
 
           <Pressable
             onPress={handleTapHeart}
@@ -411,7 +307,7 @@ export default function DollLightScreen() {
                     },
                   ]}
                 >
-                  <DollGlowDot state={state} size={9} />
+                  <DollGlowDot state={state} size={9} brightness={brightnessPercent / 100} />
                   <Text
                     style={[
                       styles.stateLabel,
@@ -446,7 +342,7 @@ export default function DollLightScreen() {
                 });
                 applySelection(reduced);
                 if (!next && reduced.missPulseActive && missStartMs === null) {
-                  triggerWarmRipple();
+                  triggerWarmScatter();
                   setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
                 }
               }}
@@ -556,53 +452,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     gap: 10,
   },
-  heartStage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 228,
-    height: 212,
-  },
-  rippleRing: {
-    position: 'absolute',
-    width: 176,
-    height: 176,
-    borderRadius: 88,
-    borderWidth: 2,
-  },
-  heartBtn: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartLayerStack: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartCoreGroup: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartLayerImg: {
-    position: 'absolute',
-    width: 212,
-    height: 212,
-  },
-  dndHeartBox: {
-    width: 124,
-    height: 124,
-    borderRadius: 62,
-    backgroundColor: '#000000',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dndHeartGlyph: { color: 'rgba(255,255,255,0.5)', fontSize: 48 },
   warmPill: {
     flexDirection: 'row',
     alignItems: 'center',

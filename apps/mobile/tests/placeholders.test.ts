@@ -40,9 +40,9 @@ function parsePng(buffer: Buffer) {
   return { width, height, bitDepth, colorType, raw };
 }
 
-test('PLACEHOLDER_MANIFEST covers all 12 emotion icons and 3 alpha masks', () => {
+test('PLACEHOLDER_MANIFEST covers all 12 emotion icons and 2 alpha masks (heart-feathered 已为真实资产，AUDIT-17 #77)', () => {
   expect(EMOTION_KEYS).toHaveLength(12);
-  expect(PLACEHOLDER_MANIFEST).toHaveLength(15);
+  expect(PLACEHOLDER_MANIFEST).toHaveLength(14);
 });
 
 test('all placeholder PNGs exist, match RGBA dimensions, and obey alpha-mask white-RGB rule', () => {

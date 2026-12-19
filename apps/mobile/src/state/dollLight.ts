@@ -99,21 +99,6 @@ export function clampBrightnessPercent(percent: number): number {
   return Math.max(DOLL_MIN_BRIGHTNESS, Math.min(DOLL_MAX_BRIGHTNESS, Math.round(percent)));
 }
 
-/**
- * Returns opacity in `[0.2, 1]` during an 8-second double-pulse "miss" event,
- * or `null` outside the `[0, 8000)` window so callers fall back to the global 4s clock.
- */
-export function computeMissDoublePulseOpacity(elapsedMs: number): number | null {
-  if (elapsedMs < 0 || elapsedMs >= DOLL_MISS_PULSE_WINDOW_MS) {
-    return null;
-  }
-  const cycleMs = elapsedMs % 4000;
-  const peakA = Math.exp(-Math.pow((cycleMs - 450) / 260, 2));
-  const peakB = Math.exp(-Math.pow((cycleMs - 1750) / 260, 2));
-  const envelope = Math.max(peakA, peakB);
-  return 0.2 + 0.8 * envelope;
-}
-
 export function shouldSuppressNonUrgentAlert(
   dndEnabled: boolean,
   state: DollLightState,
