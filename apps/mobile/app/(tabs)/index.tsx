@@ -112,9 +112,14 @@ export default function HomeScreen() {
           contentStyle={[styles.heroCard, { paddingVertical: compact ? 20 : 28 }]}
         >
           <View style={styles.heroLeft}>
-            <Text style={[styles.heroText, { color: tokens.textPrimary }]}>
-              今天过得怎么样？选一张照片和心情，分享你的状态
-            </Text>
+            <View style={styles.heroTextWrap}>
+              <Text style={[styles.heroTitle, { color: tokens.textPrimary }]}>
+                今天过得怎么样？
+              </Text>
+              <Text style={[styles.heroSub, { color: tokens.textSecondary }]}>
+                选一张照片和心情，分享你的状态
+              </Text>
+            </View>
             <Pressable
               onPress={() => router.push('/emotion/card' as never)}
               style={[
@@ -454,7 +459,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroLeft: { flex: 1, gap: 14 },
-  heroText: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  heroTextWrap: { gap: 8 },
+  heroTitle: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  heroSub: { fontSize: 12, fontWeight: '400', lineHeight: 17 },
   heroCtaWrap: {
     alignSelf: 'flex-start',
     borderRadius: 20,

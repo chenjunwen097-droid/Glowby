@@ -2,14 +2,25 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { ThemeMode } from '../theme';
 
 /**
- * LineIcon 閳?thin gold line icons drawn with plain Views (borders + rotated
- * line segments). The repo has no icon library (@expo/vector-icons /
- * react-native-svg are not dependencies) and adding one is out of scope, so
- * these glyphs are hand-drawn on a fixed 22x22 canvas and scaled as a whole.
- * Stroke width is uniform (1.6 on the 22 canvas) across every glyph.
+ * LineIcon - thin gold line icons drawn with plain Views. The repo has no
+ * icon library (@expo/vector-icons / react-native-svg are not dependencies)
+ * and adding one is out of scope, so these glyphs are hand-drawn on a fixed
+ * 22x22 canvas and scaled as a whole.
+ *
+ * Geometry rule (2026-12-19 fix): every stroke is a segment between two
+ * explicit endpoints, and curves are arcs sampled into short segments, so
+ * joints meet exactly instead of relying on centre/angle guesses or clip
+ * boxes. The previous centre/angle + clip construction left glyphs visibly
+ * incomplete at tile size: bluetooth was missing its left crossing diagonals
+ * (read as a "B"), the link capsules barely touched, the shield diagonals
+ * stepped in from the side walls, the cloud arrow head floated off its
+ * shaft, and the moon occupied only half the canvas width. Glyphs now fill
+ * a consistent ~17-19dp box on the canvas and the stroke is 1.9 (was 1.6)
+ * so they stay complete in the 44dp tile in both modes.
  *
  * Colours are local constants (not theme tokens) per the ambient-glow polish
- * spec: dark gold #E9C48C / light gold #B8742A; tile dark
+ * spec: dark gold #E9C48C / light gold #AC6A24 (darkened from #B8742A,
+ * which sat at ~3.2:1 on the light tile and washed out); tile dark
  * rgba(18,12,8,0.55) + 1px rgba(243,211,156,0.12), light
  * rgba(249,212,167,0.35) (light border inferred rgba(184,116,42,0.18)).
  * If these become design tokens later, move them into theme/tokens.ts.
@@ -21,14 +32,15 @@ export type LineIconName =
   | 'key'
   | 'bluetooth'
   | 'smile'
-  | 'cloudUpload';
+  | 'cloudUpload'
+  | 'heart';
 
 const CANVAS = 22;
-const STROKE = 1.6;
+const STROKE = 1.9;
 
 export const LINE_ICON_GOLD: Record<ThemeMode, string> = {
   dark: '#E9C48C',
-  light: '#B8742A',
+  light: '#AC6A24',
 };
 
 const TILE_BG: Record<ThemeMode, string> = {
@@ -41,32 +53,90 @@ const TILE_BORDER: Record<ThemeMode, string> = {
   light: 'rgba(184,116,42,0.18)',
 };
 
-interface LineProps {
-  /** Centre x on the 22 canvas. */
-  x: number;
-  /** Centre y on the 22 canvas. */
-  y: number;
-  length: number;
-  /** Degrees, clockwise (React Native rotate direction). */
-  angle: number;
+/** A point on the 22 canvas: [x, y], origin top-left. */
+type Point = readonly [number, number];
+
+interface SegmentProps {
+  from: Point;
+  to: Point;
   color: string;
 }
 
-function Line({ x, y, length, angle, color }: LineProps) {
+/** One straight stroke between two exact endpoints. The box extends one stroke past the endpoints so the round caps overlap at joints; without it short arc chords render as dotted pills with wedge gaps on the outer edge. */
+function Segment({ from, to, color }: SegmentProps) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const length = Math.hypot(dx, dy);
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
   return (
     <View
       style={[
         styles.line,
         {
-          left: x - length / 2,
-          top: y - STROKE / 2,
-          width: length,
+          left: (from[0] + to[0]) / 2 - (length + STROKE) / 2,
+          top: (from[1] + to[1]) / 2 - STROKE / 2,
+          width: length + STROKE,
           backgroundColor: color,
           transform: [{ rotate: `${angle}deg` }],
         },
       ]}
     />
   );
+}
+
+interface PolylineProps {
+  points: readonly Point[];
+  color: string;
+  closed?: boolean;
+}
+
+function Polyline({ points, color, closed = false }: PolylineProps) {
+  const segments = points.slice(1).map((point, index) => (
+    <Segment key={index} from={points[index]} to={point} color={color} />
+  ));
+  if (closed && points.length > 2) {
+    segments.push(
+      <Segment
+        key="close"
+        from={points[points.length - 1]}
+        to={points[0]}
+        color={color}
+      />,
+    );
+  }
+  return <>{segments}</>;
+}
+
+/**
+ * Sample a circular arc into polyline points. Angles are degrees in screen
+ * coordinates (0 = east, increasing clockwise). Pass an end angle beyond
+ * +/-360 or below the start to control which way around the circle the arc
+ * travels.
+ */
+function arc(
+  cx: number,
+  cy: number,
+  radius: number,
+  startDeg: number,
+  endDeg: number,
+  steps: number,
+): Point[] {
+  const points: Point[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = ((startDeg + ((endDeg - startDeg) * i) / steps) * Math.PI) / 180;
+    points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+  }
+  return points;
+}
+
+function rotatePoints(points: readonly Point[], degrees: number): Point[] {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return points.map(([x, y]) => [
+    CANVAS / 2 + (x - CANVAS / 2) * cos - (y - CANVAS / 2) * sin,
+    CANVAS / 2 + (x - CANVAS / 2) * sin + (y - CANVAS / 2) * cos,
+  ]);
 }
 
 function outline(color: string): ViewStyle {
@@ -76,74 +146,108 @@ function outline(color: string): ViewStyle {
 function glyph(name: LineIconName, color: string) {
   switch (name) {
     case 'link':
-      // Two overlapping rounded-rect links, offset diagonally (chain link).
+      // Two facing "C" brackets joined by a centre bar (link-2 style). The
+      // previous pair of horizontal capsules only touched at one corner and
+      // read as two separate pills.
       return (
         <>
-          <View style={[styles.abs, outline(color), styles.linkPill, { left: 1, top: 6 }]} />
-          <View style={[styles.abs, outline(color), styles.linkPill, { left: 10, top: 9.5 }]} />
+          <Polyline
+            color={color}
+            points={[[9.9, 5.5], [7, 5.5], ...arc(7, 11, 5.5, -90, -270, 14).slice(1), [9.9, 16.5]]}
+          />
+          <Polyline
+            color={color}
+            points={[[12.1, 5.5], [15, 5.5], ...arc(15, 11, 5.5, -90, 90, 14).slice(1), [12.1, 16.5]]}
+          />
+          <Segment from={[7.5, 11]} to={[14.5, 11]} color={color} />
         </>
       );
-    case 'moon':
-      // Crescent: clip container cuts both circles at their intersection
-      // points, leaving the closed crescent outline (no background mask).
-      return (
-        <View style={[styles.abs, styles.moonClip]}>
-          <View style={[styles.abs, outline(color), styles.moonOuter]} />
-          <View style={[styles.abs, outline(color), styles.moonInner]} />
-        </View>
+    case 'moon': {
+      // Crescent from two arcs sharing the same tip points: outer circle
+      // centre (12.5, 11) r8.5, inner circle centre (15.5, 11) r6.96; both
+      // pass through (17.96, 4.49) and (17.96, 17.51), so the tips close.
+      const points = rotatePoints(
+        [...arc(12.5, 11, 8.5, -50, -310, 22), ...arc(15.5, 11, 6.96, 69.3, 290.7, 18)],
+        -8,
       );
+      return <Polyline color={color} points={points} closed />;
+    }
     case 'shield':
+      // One closed outline: rounded top corners, straight sides, diagonals
+      // meeting at the bottom point, so no step between wall and diagonal.
       return (
         <>
-          <View style={[styles.abs, outline(color), styles.shieldBody]} />
-          <Line x={7.5} y={16.75} length={8.9} angle={38} color={color} />
-          <Line x={14.5} y={16.75} length={8.9} angle={-38} color={color} />
-          <Line x={8.6} y={10} length={4.6} angle={45} color={color} />
-          <Line x={12.6} y={8.4} length={7.4} angle={-45} color={color} />
+          <Polyline
+            color={color}
+            closed
+            points={[
+              ...arc(7, 6, 3, 180, 270, 6),
+              [15, 3],
+              ...arc(15, 6, 3, -90, 0, 6).slice(1),
+              [18, 12.5],
+              [11, 19.5],
+              [4, 12.5],
+            ]}
+          />
+          <Polyline color={color} points={[[7.8, 10.8], [10.2, 13.2], [14.6, 7.8]]} />
         </>
       );
     case 'key':
+      // Ring plus a diagonal shaft; both teeth start exactly on the shaft
+      // and protrude to one side only.
       return (
         <>
           <View style={[styles.abs, outline(color), styles.keyRing]} />
-          <Line x={13.8} y={13.8} length={11} angle={45} color={color} />
-          <Line x={13.2} y={16.8} length={4.2} angle={-45} color={color} />
-          <Line x={16.2} y={19.8} length={4.2} angle={-45} color={color} />
+          <Segment from={[10.2, 10.2]} to={[18, 18]} color={color} />
+          <Segment from={[14.6, 14.6]} to={[12.48, 16.72]} color={color} />
+          <Segment from={[18, 18]} to={[15.88, 20.12]} color={color} />
         </>
       );
     case 'bluetooth':
-      // Bluetooth rune: vertical spine + two right-pointing triangles.
+      // Full bluetooth rune as a single polyline, including the diagonals
+      // that cross the spine to the left; without them it reads as a "B".
       return (
-        <>
-          <Line x={11} y={11} length={16.5} angle={90} color={color} />
-          <Line x={13.8} y={5.4} length={7.4} angle={40} color={color} />
-          <Line x={13.8} y={9.4} length={6.8} angle={-32} color={color} />
-          <Line x={13.8} y={12.6} length={6.8} angle={32} color={color} />
-          <Line x={13.8} y={16.6} length={7.4} angle={-40} color={color} />
-        </>
+        <Polyline
+          color={color}
+          points={[[6, 6], [16, 16], [11, 20], [11, 2], [16, 6], [6, 16]]}
+        />
       );
     case 'smile':
       return (
         <>
           <View style={[styles.abs, outline(color), styles.smileFace]} />
-          <View style={[styles.abs, styles.smileEye, { left: 7, top: 8.5, backgroundColor: color }]} />
-          <View style={[styles.abs, styles.smileEye, { left: 13, top: 8.5, backgroundColor: color }]} />
-          <View style={[styles.abs, styles.smileMouthClip]}>
-            <View style={[styles.abs, outline(color), styles.smileMouth]} />
-          </View>
+          <View style={[styles.abs, styles.smileEye, { left: 6.3, top: 8, backgroundColor: color }]} />
+          <View style={[styles.abs, styles.smileEye, { left: 13.3, top: 8, backgroundColor: color }]} />
+          <Polyline color={color} points={arc(11, 11.2, 4.6, 30, 150, 12)} />
         </>
       );
     case 'cloudUpload':
-      // Simplified single-dome cloud (the reference has a double bump; a
-      // two-bump outline cannot be clipped cleanly with plain Views) with an
-      // up arrow inside.
+      // Two-bump cloud outline: small arc centre (6.5, 13) r4.5 and big arc
+      // centre (13.5, 11.5) r6.5 intersect at (7.66, 8.65), where the arcs
+      // join; the closing segment is the flat cloud base. The arrow head
+      // tip sits on the shaft so the arrow is one connected shape.
       return (
         <>
-          <View style={[styles.abs, outline(color), styles.cloudBody]} />
-          <Line x={11} y={14.2} length={5.6} angle={90} color={color} />
-          <Line x={9.5} y={11.2} length={4} angle={-45} color={color} />
-          <Line x={12.5} y={11.2} length={4} angle={45} color={color} />
+          <Polyline
+            color={color}
+            closed
+            points={[...arc(6.5, 13, 4.5, 90, 284.9, 16), ...arc(13.5, 11.5, 6.5, 205.9, 425, 22).slice(1)]}
+          />
+          <Segment from={[11, 16.4]} to={[11, 10.4]} color={color} />
+          <Segment from={[11, 9.8]} to={[8.2, 12.6]} color={color} />
+          <Segment from={[11, 9.8]} to={[13.8, 12.6]} color={color} />
         </>
+      );
+    case 'heart':
+      // Two lobe arcs whose circles intersect at the top dip (11, 7.35),
+      // joined by diagonals to the bottom point. Replaces the thin text
+      // glyph that used to stand in for the pink quote heart.
+      return (
+        <Polyline
+          color={color}
+          closed
+          points={[...arc(7.2, 8.6, 4, -18.2, -210, 16), [11, 19], ...arc(14.8, 8.6, 4, 30, -161.8, 16)]}
+        />
       );
   }
 }
@@ -184,7 +288,7 @@ export interface LineIconTileProps {
   mode?: ThemeMode;
 }
 
-/** 44dp rounded-square tile (radius 14) with a centred 22dp line icon. */
+/** 44dp rounded-square tile (radius 14) with a centred 24dp line icon. */
 export function LineIconTile({ name, mode = 'dark' }: LineIconTileProps) {
   return (
     <View
@@ -193,7 +297,7 @@ export function LineIconTile({ name, mode = 'dark' }: LineIconTileProps) {
         { backgroundColor: TILE_BG[mode], borderColor: TILE_BORDER[mode] },
       ]}
     >
-      <LineIcon name={name} mode={mode} size={22} />
+      <LineIcon name={name} mode={mode} size={24} />
     </View>
   );
 }
@@ -210,38 +314,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkPill: { width: 11, height: 6.5, borderRadius: 3.25 },
-  moonClip: {
-    left: 3,
-    top: 3,
-    width: 11.2,
-    height: 16,
-    overflow: 'hidden',
-    transform: [{ rotate: '-18deg' }],
-  },
-  moonOuter: { left: 0, top: 0, width: 16, height: 16, borderRadius: 8 },
-  moonInner: { left: 5, top: 0.5, width: 15, height: 15, borderRadius: 7.5 },
-  // Shield outline: rounded-top body with no bottom border, closed by two
-  // diagonal lines meeting at the bottom point (see glyph()).
-  shieldBody: {
-    left: 3.5,
-    top: 2.5,
-    width: 15,
-    height: 11.5,
-    borderTopLeftRadius: 5,
-    borderTopRightRadius: 5,
-    borderBottomWidth: 0,
-  },
-  keyRing: { left: 2, top: 2, width: 9, height: 9, borderRadius: 4.5 },
-  smileFace: { left: 2.5, top: 2.5, width: 17, height: 17, borderRadius: 8.5 },
-  smileEye: { width: 2, height: 2, borderRadius: 1 },
-  smileMouthClip: { left: 6.5, top: 11.5, width: 9, height: 4, overflow: 'hidden' },
-  smileMouth: { left: 0, top: -5, width: 9, height: 9, borderRadius: 4.5 },
-  cloudBody: {
-    left: 2.5, top: 4.5, width: 17, height: 13.5,
-    borderTopLeftRadius: 8.5,
-    borderTopRightRadius: 8.5,
-    borderBottomLeftRadius: 5,
-    borderBottomRightRadius: 5,
-  },
+  keyRing: { left: 2, top: 2, width: 10, height: 10, borderRadius: 5 },
+  smileFace: { left: 2, top: 2, width: 18, height: 18, borderRadius: 9 },
+  smileEye: { width: 2.4, height: 2.4, borderRadius: 1.2 },
 });

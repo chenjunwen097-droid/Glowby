@@ -138,9 +138,17 @@ export default function ProfileScreen() {
         </Pressable>
 
         {/* 4. Brand quote */}
-        <Text style={[styles.quote, { color: tokens.textSecondary }]}>
-          <Text style={styles.quoteHeart}>♡</Text> “能好好表达，也能安心沉默。”
-        </Text>
+        <View style={styles.quoteRow}>
+          <LineIcon
+            name="heart"
+            mode={mode}
+            size={17}
+            color={mode === 'dark' ? '#E39AA0' : '#BE5563'}
+          />
+          <Text style={[styles.quote, { color: tokens.textSecondary }]}>
+            “能好好表达，也能安心沉默。”
+          </Text>
+        </View>
 
         {/* 5. Product Settings (Surface L1) */}
         <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>产品设置</Text>
@@ -240,13 +248,18 @@ const styles = StyleSheet.create({
   bindTitle: { fontSize: 15, fontWeight: '600' },
   bindSub: { fontSize: 12 },
   chevron: { fontSize: 13, fontWeight: '600', marginLeft: 58 },
-  quote: {
-    textAlign: 'center',
-    fontSize: 13,
+  // Brand-quote heart stays pink (deliberate exception to the gold icons);
+  // drawn as a LineIcon because the text glyph rendered thin and washed out.
+  quoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
     paddingVertical: 4,
   },
-  // Brand-quote heart stays pink (deliberate exception to the gold icons).
-  quoteHeart: { color: '#DE8F8F' },
+  quote: {
+    fontSize: 13,
+  },
   sectionTitle: { fontSize: 12, fontWeight: '600', marginLeft: 4 },
   settingsList: { paddingHorizontal: 16 },
   settingRow: {
