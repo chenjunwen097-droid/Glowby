@@ -23,6 +23,7 @@ import {
   MessageActionSheet,
   MessageBubble,
 } from '../src/components/conversation';
+import { MaMaiChatContent } from '../src/mamai';
 import { useAuth, useCouple } from '../src/providers';
 import {
   createDemoPartnerMessages,
@@ -75,6 +76,9 @@ export default function ConversationScreen() {
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
   const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
+  // Remount sheet content per open so initialDraft (long-press context)
+  // is applied deterministically on every open, not only first mount.
+  const [maMaiSheetSeq, setMaMaiSheetSeq] = useState(0);
   const [mediationSheetVisible, setMediationSheetVisible] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -218,6 +222,7 @@ export default function ConversationScreen() {
       return;
     }
     setMaMaiContext(context);
+    setMaMaiSheetSeq((seq) => seq + 1);
     setMaMaiSheetVisible(true);
   };
 
@@ -461,19 +466,22 @@ export default function ConversationScreen() {
       <MaMaiSheet
         visible={maMaiSheetVisible}
         onClose={() => setMaMaiSheetVisible(false)}
+        showHeader={false}
       >
-        {/* FE-08 (#14) content slot: SSE stream + AgentComposer land here. */}
-        <View style={styles.sheetSlot}>
-          {maMaiContext ? (
-            <Text style={[styles.sheetContext, { color: tokens.textSecondary }]}>
-              {maMaiContext}
-            </Text>
-          ) : null}
-          <Text style={[styles.sheetPlaceholder, { color: tokens.textSecondary }]}>
-            麦麦对话内容区由 FE-08 接入；此处仅保留抽屉宿主壳与上下文入口，
-            不会把这句话发给伴侣。
-          </Text>
-        </View>
+        {/* FE-08 content in the FE-07 host slot. The quoted context only
+            prefills the private MaMai draft; it is never sent to the
+            partner, and Safety cards stay inside this session (ADR-0003). */}
+        <MaMaiChatContent
+          key={maMaiSheetSeq}
+          variant="sheet"
+          initialDraft={maMaiContext ?? ''}
+          onClose={() => setMaMaiSheetVisible(false)}
+          onOpenPreferences={() => {
+            setMaMaiSheetVisible(false);
+            // TODO(FE-13): drop cast once /profile/mamai-settings exists.
+            router.push('/profile/mamai-settings' as never);
+          }}
+        />
       </MaMaiSheet>
 
       <MessageActionSheet
@@ -626,9 +634,6 @@ const styles = StyleSheet.create({
   },
   quoteBarText: { flex: 1, fontSize: 12 },
   quoteBarClose: { fontSize: 14, fontWeight: '700' },
-  sheetSlot: { gap: 12 },
-  sheetContext: { fontSize: 13, lineHeight: 19 },
-  sheetPlaceholder: { fontSize: 13, lineHeight: 20 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   mediationSheet: {

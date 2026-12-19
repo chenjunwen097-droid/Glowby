@@ -17,6 +17,12 @@ export interface MaMaiSheetProps {
   heightFraction?: number;
   title?: string;
   /**
+   * Host title row. Set false when children render their own header
+   * (MaMaiChatContent sheet variant) to avoid a duplicated title bar.
+   * The grabber stays visible either way.
+   */
+  showHeader?: boolean;
+  /**
    * Content slot. FE-08 (#14) owns the MaMai conversation content
    * (SSE stream, structured blocks, AgentComposer); this host shell only
    * provides the drawer container, raise/close behaviour, height and the
@@ -36,6 +42,7 @@ export function MaMaiSheet({
   onClose,
   heightFraction,
   title = '麦麦 · 你的私密关系助手',
+  showHeader = true,
   children,
 }: MaMaiSheetProps) {
   const tokens = useThemeTokens();
@@ -70,20 +77,22 @@ export function MaMaiSheet({
             <View
               style={[styles.grabber, { backgroundColor: tokens.textSecondary }]}
             />
-            <View style={styles.headerRow}>
-              <Text style={[styles.title, { color: tokens.textPrimary }]}>
-                {title}
-              </Text>
-              <Pressable
-                accessibilityLabel="关闭"
-                onPress={onClose}
-                style={[styles.closeButton, { backgroundColor: tokens.tabBarActiveBg }]}
-              >
-                <Text style={[styles.closeGlyph, { color: tokens.textAccent }]}>
-                  ✕
+            {showHeader ? (
+              <View style={styles.headerRow}>
+                <Text style={[styles.title, { color: tokens.textPrimary }]}>
+                  {title}
                 </Text>
-              </Pressable>
-            </View>
+                <Pressable
+                  accessibilityLabel="关闭"
+                  onPress={onClose}
+                  style={[styles.closeButton, { backgroundColor: tokens.tabBarActiveBg }]}
+                >
+                  <Text style={[styles.closeGlyph, { color: tokens.textAccent }]}>
+                    ✕
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
           <View style={styles.contentSlot}>
             {children ?? (
