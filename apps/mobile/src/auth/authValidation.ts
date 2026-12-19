@@ -37,3 +37,32 @@ export function sanitizeNextPath(raw: string | string[] | undefined | null): str
 export function shouldShowGuestDisclaimer(tier: AccessTier): boolean {
   return tier === 'guest';
 }
+
+/**
+ * Display name for the profile header. Never shows guest copy when signed in:
+ * an empty backend nickname (e.g. pre-created unverified account) falls back
+ * to the email local part.
+ */
+export function getProfileDisplayName(
+  user: { nickname: string; email: string } | null,
+): string {
+  if (!user) return '访客体验中';
+  const trimmed = user.nickname.trim();
+  if (trimmed) return trimmed;
+  const emailPrefix = user.email.split('@')[0]?.trim();
+  return emailPrefix || '已登录用户';
+}
+
+/**
+ * Single avatar character for the profile badge. Never falls back to '访'
+ * when a user is authenticated.
+ */
+export function getProfileAvatarLetter(
+  user: { nickname: string; email: string } | null,
+): string {
+  if (!user) return '访';
+  const trimmed = user.nickname.trim();
+  if (trimmed) return trimmed[0].toUpperCase();
+  const emailPrefix = user.email.split('@')[0]?.trim();
+  return (emailPrefix?.[0] ?? '我').toUpperCase();
+}

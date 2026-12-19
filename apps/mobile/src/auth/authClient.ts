@@ -50,6 +50,7 @@ export interface AuthClient {
   /** Persist session tokens so authenticated calls (me/couples) can run. */
   persistSession: (session: AuthSession) => Promise<void>;
   me: () => Promise<MeResult>;
+  updateProfile: (patch: { nickname?: string }) => Promise<MeResult>;
   createInvite: () => Promise<{ code: string }>;
   joinCouple: (code: string, confirmReleaseCoupleId?: string) => Promise<RelationshipState>;
   unlinkCouple: () => Promise<RelationshipState>;
@@ -215,6 +216,34 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
     return data.devCode ? { accepted: data.accepted, devCode: data.devCode } : { accepted: data.accepted };
   };
 
+  const toMeResult = (raw: unknown): MeResult => {
+    const data = snakeToCamelKeys<{
+      user: {
+        id: string;
+        email: string;
+        nickname: string;
+        avatarKey: string | null;
+        vocalEmotionEnabled: number | boolean;
+        roomCopresenceEnabled: number | boolean;
+      };
+      relationship: unknown;
+    }>(raw);
+    return {
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        nickname: data.user.nickname,
+        avatarUrl: null,
+        avatarKey: data.user.avatarKey,
+        vocalEmotionEnabled:
+          data.user.vocalEmotionEnabled === true || data.user.vocalEmotionEnabled === 1,
+        roomCopresenceEnabled:
+          data.user.roomCopresenceEnabled === true || data.user.roomCopresenceEnabled === 1,
+      },
+      relationship: data.relationship ? toRelationship(data.relationship) : null,
+    };
+  };
+
   return {
     register: (email, password, nickname) =>
       accepted('/auth/register', {
@@ -235,32 +264,8 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
     persistSession: async (session) => {
       await config.tokenStorage.setTokens(session.tokens);
     },
-    me: async () => {
-      const data = snakeToCamelKeys<{
-        user: {
-          id: string;
-          email: string;
-          nickname: string;
-          avatarKey: string | null;
-          vocalEmotionEnabled: number | boolean;
-          roomCopresenceEnabled: number | boolean;
-        };
-        relationship: unknown;
-      }>(await apiClient.request({ method: 'GET', path: '/api/v1/me' }));
-      return {
-        user: {
-          id: data.user.id,
-          email: data.user.email,
-          nickname: data.user.nickname,
-          avatarUrl: null,
-          avatarKey: data.user.avatarKey,
-          vocalEmotionEnabled: data.user.vocalEmotionEnabled === true || data.user.vocalEmotionEnabled === 1,
-          roomCopresenceEnabled:
-            data.user.roomCopresenceEnabled === true || data.user.roomCopresenceEnabled === 1,
-        },
-        relationship: data.relationship ? toRelationship(data.relationship) : null,
-      };
-    },
+    me: async () => toMeResult(await apiClient.request({ method: 'GET', path: '/api/v1/me' })),
+    updateProfile: async (patch) => toMeResult(await postAuthed('/me', patch)),
     createInvite: async () =>
       snakeToCamelKeys<{ code: string }>(await postAuthed('/couples/invite', {})),
     joinCouple: async (code, confirmReleaseCoupleId) =>
