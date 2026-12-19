@@ -60,6 +60,21 @@ export function GlassSurface({
           resizeMode="contain"
         />
       ) : null}
+      {contract.borderGradient ? (
+        <>
+          <LinearGradient
+            colors={contract.innerShade}
+            start={{ x: 0, y: 0.55 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <View
+            pointerEvents="none"
+            style={[styles.rimHighlight, { backgroundColor: contract.rimHighlight }]}
+          />
+        </>
+      ) : null}
       {children}
     </View>
   );
@@ -96,10 +111,18 @@ const styles = StyleSheet.create({
   },
   topLeftGlow: {
     position: 'absolute',
-    top: -48,
-    left: -48,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
+    top: -110,
+    left: -110,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+  },
+  rimHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: StyleSheet.hairlineWidth,
+    opacity: 0.35,
   },
 });
