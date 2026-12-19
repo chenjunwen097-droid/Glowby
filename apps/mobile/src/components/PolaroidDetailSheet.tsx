@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import {
+  createPolaroidDetailSession,
+  editPolaroidDraft,
+  resolvePolaroidSaveNote,
+  syncPolaroidDetailSession,
+  togglePolaroidFlip,
+} from '../state/polaroidDetail';
 import { POLAROID_NOTE_MAX_CHARS, formatSlotTag, type RoomPrintDto } from '../state/room';
 import { useThemeTokens } from '../theme';
 import { GlassSurface } from './GlassSurface';
@@ -19,15 +26,22 @@ export function PolaroidDetailSheet({
   onRemove,
 }: PolaroidDetailSheetProps) {
   const tokens = useThemeTokens();
-  const [flipped, setFlipped] = useState(false);
-  const [draftNote, setDraftNote] = useState('');
+  const [session, setSession] = useState(() => createPolaroidDetailSession(print));
 
-  useEffect(() => {
-    setFlipped(false);
-    setDraftNote(print?.note ?? '');
-  }, [print?.id, print?.slotIndex, print?.note]);
+  // Reconcile with the latest print during render: switching prints (or
+  // closing) resets, but a same-id external note update must not overwrite
+  // an in-progress draft or flip the card back to its front.
+  const syncedSession = syncPolaroidDetailSession(session, print);
+  if (syncedSession !== session) {
+    setSession(syncedSession);
+  }
+  const { flipped, draftNote } = syncedSession;
 
   if (!print) return null;
+
+  const handleToggleFlip = () => {
+    setSession((prev) => togglePolaroidFlip(syncPolaroidDetailSession(prev, print), print));
+  };
 
   const slotTag = formatSlotTag(print.slotIndex);
   const sourceLabel =
@@ -51,7 +65,7 @@ export function PolaroidDetailSheet({
 
             {/* Polaroid card frame */}
             <Pressable
-              onPress={() => setFlipped((prev) => !prev)}
+              onPress={handleToggleFlip}
               style={styles.polaroidFrame}
             >
               {!flipped ? (
@@ -83,7 +97,11 @@ export function PolaroidDetailSheet({
                   <Text style={styles.backTitle}>背面手记 · {slotTag}</Text>
                   <TextInput
                     value={draftNote}
-                    onChangeText={(text) => setDraftNote(text.slice(0, POLAROID_NOTE_MAX_CHARS))}
+                    onChangeText={(text) =>
+                      setSession((prev) =>
+                        editPolaroidDraft(syncPolaroidDetailSession(prev, print), text),
+                      )
+                    }
                     multiline
                     maxLength={POLAROID_NOTE_MAX_CHARS}
                     placeholder="写下这张照片背后的心意…"
@@ -98,7 +116,7 @@ export function PolaroidDetailSheet({
             </Pressable>
 
             <View style={styles.hintRow}>
-              <Pressable onPress={() => setFlipped((prev) => !prev)}>
+              <Pressable onPress={handleToggleFlip}>
                 <Text style={[styles.flipLink, { color: tokens.textAccent }]}>
                   {flipped ? '← 翻回正面照片' : '翻到背面手记 →'}
                 </Text>
@@ -121,7 +139,7 @@ export function PolaroidDetailSheet({
               </Pressable>
               <Pressable
                 onPress={() => {
-                  onSaveNote(print.slotIndex, draftNote);
+                  onSaveNote(print.slotIndex, resolvePolaroidSaveNote(syncedSession, print));
                 }}
                 style={styles.primaryWrap}
               >
