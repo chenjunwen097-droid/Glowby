@@ -297,12 +297,7 @@ describe('relationship evaluations real read path (F3 #61)', () => {
         },
       ],
     }));
-    const api = createApiClient({
-      baseUrl: 'https://api.example.com',
-      tokenStorage: createMemoryTokenStorage(),
-      transport,
-    });
-    const items = await createReviewClient(api).listEvaluations();
+    const items = await createReviewClient(authedApiClient(transport)).listEvaluations();
     expect(calls[0].method).toBe('GET');
     expect(calls[0].url).toBe('https://api.example.com/api/v1/relationship-evaluations');
     expect(items.map((i) => i.id)).toEqual(['eval-2', 'eval-1']);
