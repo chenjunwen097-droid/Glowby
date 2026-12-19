@@ -75,7 +75,13 @@ def auth(action,data,ip,after_commit):
         result={'accepted':True}
         if purpose=='verify':
             if user and user['email_verified_at']: return result
-            run('insert into users(id,email,password_hash,nickname) values(?,?,?,?) on conflict(email) do nothing',uid(),email,password(data['password']),data.get('nickname','')[:48])
+            if user:
+                # Unverified re-registration: the newly typed password/nickname
+                # replace the abandoned first attempt (AUDIT-08 F-3), otherwise
+                # verification succeeds but login with the new password fails.
+                run('update users set password_hash=?,nickname=? where email=? and email_verified_at is null',password(data['password']),data.get('nickname','')[:48],email)
+            else:
+                run('insert into users(id,email,password_hash,nickname) values(?,?,?,?)',uid(),email,password(data['password']),data.get('nickname','')[:48])
         elif not user: return result
         run('delete from account_tokens where email=?',email)
         run('insert into account_tokens values(?,?,?,?,0)',email,purpose,digest(code),t+900)
@@ -128,6 +134,9 @@ def membership(u):
 def pair(action,u,d):
     m=membership(u)
     t=now()
+    if action=='invite/active':
+        row=one('select expires_at from couple_invitations where user_id=? and expires_at>?',u,t)
+        return dict(active=bool(row),expires_at=row['expires_at'] if row else None)
     if action=='invite':
         check(not m,409)
         limit('invite:'+u,30)
@@ -135,7 +144,7 @@ def pair(action,u,d):
         for _ in range(12):
             code=f'{secrets.randbelow(1000000):06}'
             if run('insert into couple_invitations values(?,?,?) on conflict do nothing',digest(code),u,t+86400).rowcount:
-                return dict(code=code)
+                return dict(code=code,expires_at=t+86400)
         raise HTTPException(503,'Retry invitation later')
     if action=='join':
         limit('join:'+u,10,record=False)

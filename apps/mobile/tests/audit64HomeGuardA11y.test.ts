@@ -91,7 +91,7 @@ describe('accessibility labels (#64)', () => {
     expect(source).toContain('accessibilityState={');
     expect(source).toContain('{ selected, disabled: !pressable }');
     expect(source).toContain('accessibilityLabel="守夜模式开关"');
-    expect(source).toContain('accessibilityLabel="同步我的灯语"');
+    expect(source).toContain('accessibilityLabel="本机演示状态"');
     expect(source).toContain('accessibilityLabel="返回"');
     expect(source).toContain('accessibilityLabel="连接玩偶"');
   });

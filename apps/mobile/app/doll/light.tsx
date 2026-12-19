@@ -499,7 +499,7 @@ export default function DollLightScreen() {
           <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text>
         ) : null}
 
-        <Pressable accessibilityRole="button" accessibilityLabel="同步我的灯语" onPress={handleSync} style={styles.ctaWrap}>
+        <Pressable accessibilityRole="button" accessibilityLabel="本机演示状态" onPress={handleSync} style={styles.ctaWrap}>
           <LinearGradient
             colors={tokens.ctaGradient}
             start={{ x: 0, y: 0 }}

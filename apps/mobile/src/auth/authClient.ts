@@ -50,8 +50,25 @@ export interface AuthClient {
   /** Persist session tokens so authenticated calls (me/couples) can run. */
   persistSession: (session: AuthSession) => Promise<void>;
   me: () => Promise<MeResult>;
-  updateProfile: (patch: { nickname?: string }) => Promise<MeResult>;
-  createInvite: () => Promise<{ code: string }>;
+  updateProfile: (patch: {
+    nickname?: string;
+    gender?: 'female' | 'male' | 'other' | null;
+    avatarKey?: string | null;
+  }) => Promise<MeResult>;
+  /** Current-password change; returns the fresh session for this device. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthSession>;
+  exportAccount: () => Promise<unknown>;
+  deleteAccount: (password: string) => Promise<{ deleted: boolean }>;
+  requestAvatarUpload: (
+    filename: string,
+    size: number,
+  ) => Promise<{ objectKey: string; url: string }>;
+  /** Short-lived presigned download URL for the current avatar, or null. */
+  fetchAvatarUrl: () => Promise<string | null>;
+  /** Picked-file uri -> presign -> PUT bytes -> save avatar_key. */
+  uploadAvatar: (uri: string) => Promise<MeResult>;
+  createInvite: () => Promise<{ code: string; expiresAt: string | null }>;
+  getActiveInvite: () => Promise<{ active: boolean; expiresAt: string | null }>;
   joinCouple: (code: string, confirmReleaseCoupleId?: string) => Promise<RelationshipState>;
   unlinkCouple: () => Promise<RelationshipState>;
   restoreCouple: () => Promise<RelationshipState>;
@@ -223,6 +240,7 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
         email: string;
         nickname: string;
         avatarKey: string | null;
+        gender?: 'female' | 'male' | 'other' | null;
         vocalEmotionEnabled: number | boolean;
         roomCopresenceEnabled: number | boolean;
       };
@@ -235,6 +253,7 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
         nickname: data.user.nickname,
         avatarUrl: null,
         avatarKey: data.user.avatarKey,
+        gender: data.user.gender ?? null,
         vocalEmotionEnabled:
           data.user.vocalEmotionEnabled === true || data.user.vocalEmotionEnabled === 1,
         roomCopresenceEnabled:
@@ -244,7 +263,7 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
     };
   };
 
-  return {
+  const client: AuthClient = {
     register: (email, password, nickname) =>
       accepted('/auth/register', {
         email,
@@ -265,9 +284,64 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
       await config.tokenStorage.setTokens(session.tokens);
     },
     me: async () => toMeResult(await apiClient.request({ method: 'GET', path: '/api/v1/me' })),
-    updateProfile: async (patch) => toMeResult(await postAuthed('/me', patch)),
-    createInvite: async () =>
-      snakeToCamelKeys<{ code: string }>(await postAuthed('/couples/invite', {})),
+    updateProfile: async (patch) =>
+      toMeResult(
+        await postAuthed('/me', {
+          ...(patch.nickname !== undefined ? { nickname: patch.nickname } : {}),
+          ...(patch.gender !== undefined ? { gender: patch.gender } : {}),
+          ...(patch.avatarKey !== undefined ? { avatar_key: patch.avatarKey } : {}),
+        }),
+      ),
+    changePassword: async (currentPassword, newPassword) =>
+      toSession(
+        await postAuthed('/me/password', {
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      ),
+    exportAccount: async () => apiClient.request({ method: 'GET', path: '/api/v1/me/export' }),
+    deleteAccount: async (password) =>
+      snakeToCamelKeys<{ deleted: boolean }>(
+        await postAuthed('/me/delete', { confirm: 'DELETE', password }),
+      ),
+    requestAvatarUpload: async (filename, size) =>
+      snakeToCamelKeys<{ objectKey: string; url: string }>(
+        await postAuthed('/media/presign', { avatar: true, kind: 'image', filename, size }),
+      ),
+    fetchAvatarUrl: async () => {
+      try {
+        const data = snakeToCamelKeys<{ url: string }>(
+          await postAuthed('/media/presign', { download_avatar: true }),
+        );
+        return data.url ?? null;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }
+    },
+    uploadAvatar: async (uri) => {
+      const blob = await (await fetch(uri)).blob();
+      const ext = (uri.split('?')[0].split('.').pop() ?? 'jpg').toLowerCase();
+      const filename = `avatar.${['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'jpg'}`;
+      const { objectKey, url } = await client.requestAvatarUpload(filename, blob.size);
+      const put = await fetch(url, { method: 'PUT', body: blob });
+      if (!put.ok) {
+        throw new ApiError(put.status, 'Avatar upload failed');
+      }
+      return client.updateProfile({ avatarKey: objectKey });
+    },
+    createInvite: async () => {
+      const data = snakeToCamelKeys<{ code: string; expiresAt: number | null }>(
+        await postAuthed('/couples/invite', {}),
+      );
+      return { code: data.code, expiresAt: unixSecondsToIso(data.expiresAt ?? null) };
+    },
+    getActiveInvite: async () => {
+      const data = snakeToCamelKeys<{ active: boolean; expiresAt: number | null }>(
+        await postAuthed('/couples/invite/active', {}),
+      );
+      return { active: data.active, expiresAt: unixSecondsToIso(data.expiresAt ?? null) };
+    },
     joinCouple: async (code, confirmReleaseCoupleId) =>
       toRelationship(
         await postAuthed('/couples/join', {
@@ -281,6 +355,25 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
       toRelationship(await postAuthed('/couples/consent', { enabled })),
     apiClient,
   };
+  return client;
+}
+
+let authExpiredHandler: (() => void) | null = null;
+
+/**
+ * AuthProvider registers here so a refresh-401 (session revoked/expired)
+ * clears the in-memory login state instead of leaving a fake logged-in UI
+ * (AUDIT-08 F-1). Returns an unregister function.
+ */
+export function registerAuthExpiredHandler(handler: () => void): () => void {
+  authExpiredHandler = handler;
+  return () => {
+    if (authExpiredHandler === handler) authExpiredHandler = null;
+  };
+}
+
+export function emitAuthExpired(): void {
+  authExpiredHandler?.();
 }
 
 let configuredClient: AuthClient | null | undefined;
@@ -296,7 +389,11 @@ export function getConfiguredAuthClient(): AuthClient | null {
   }
   const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   configuredClient = baseUrl
-    ? createAuthClient({ baseUrl, tokenStorage: createSecureTokenStorage() })
+    ? createAuthClient({
+        baseUrl,
+        tokenStorage: createSecureTokenStorage(),
+        onAuthExpired: emitAuthExpired,
+      })
     : null;
   return configuredClient;
 }
