@@ -143,7 +143,7 @@ export default function MaMaiSettingsScreen() {
           <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>隐私与能力边界</Text>
           <View style={styles.bulletList}>
             <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
-              • 默认不开启时，麦麦仅响应 1 对 1 主动对话或你点选的那一句，绝不自动读取双人聊天。
+              • 你已在登录/注册时阅读并同意《隐私保护与沟通守护条款》；如需暂时停用，可随时在此关闭对应开关。
             </Text>
             <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
               • 双方开启沟通守护后，每 5 轮授权对话轻度感知情绪升温或摩擦，结果仅私密推送给你及「矛盾复盘」；绝不回溯历史。
