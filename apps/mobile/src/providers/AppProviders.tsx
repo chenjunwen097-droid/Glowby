@@ -16,6 +16,7 @@ import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
 import { GuardReviewProvider } from './GuardReviewProvider';
 import { PartnerChatProvider } from './PartnerChatProvider';
 import { PushProvider } from './PushProvider';
+import { RouteAccessGuard } from './RouteAccessGuard';
 import { RoomProvider } from './RoomProvider';
 import { StatusCardProvider } from './StatusCardProvider';
 import { ThemeProvider } from './ThemeProvider';
@@ -72,6 +73,7 @@ export function AppProviders({ children }: AppProvidersProps) {
                               <GuardReviewProvider>
                                 <RoomProvider>
                                   {children}
+                                  <RouteAccessGuard />
                                   <ConflictOverlaySlot />
                                   <AccessGateModal />
                                   <LaunchSplashOverlay
