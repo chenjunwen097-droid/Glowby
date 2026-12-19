@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { shouldShowGuestDisclaimer } from '../../src/auth/authValidation';
@@ -13,7 +12,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user, tier, requestAccess, signOut } = useAuth();
   const { couple, unbindCooldown } = useCouple();
-  const [inlineHint] = useState<string | null>(null);
 
   const isGuest = tier === 'guest';
   const showDisclaimer = shouldShowGuestDisclaimer(tier);
@@ -166,10 +164,6 @@ export default function ProfileScreen() {
           </Pressable>
         </GlassSurface>
 
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
-
         {/* 6. Bottom auth button */}
         <Pressable
           onPress={() => {
@@ -253,7 +247,6 @@ const styles = StyleSheet.create({
   },
   settingLabel: { fontSize: 15, fontWeight: '500' },
   settingValue: { fontSize: 13 },
-  inlineHint: { fontSize: 12, textAlign: 'center' },
   bottomBtn: {
     height: 46,
     borderRadius: 23,

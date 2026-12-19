@@ -16,7 +16,7 @@ import { useThemeTokens } from '../../src/theme';
  * 1. 麦麦沟通守护 (dual-consent switch + status pill + neutral pause notice)
  * 2. 隐私与能力边界说明
  * 3. 语音语气隐式感知 (internal only; never exposes emotion labels to partner)
- * 4. 麦麦记住的偏好速览 (clear-all with inline confirm, per-item delete, link to 相处档案)
+ * 4. 个人沟通偏好速览 (clear-all with inline confirm, per-item delete, link to 相处档案)
  */
 export default function MaMaiSettingsScreen() {
   const tokens = useThemeTokens();
@@ -109,7 +109,6 @@ export default function MaMaiSettingsScreen() {
             <Switch
               accessibilityLabel="麦麦沟通守护开关"
               value={isPaired ? myGuardEnabled : false}
-              disabled={!isPaired}
               onValueChange={() => {
                 if (!isPaired) {
                   requestAccess('communication_guard', '/profile/mamai-settings');
@@ -178,12 +177,12 @@ export default function MaMaiSettingsScreen() {
           </Text>
         </GlassSurface>
 
-        {/* 4. 麦麦记住的偏好速览 */}
+        {/* 4. 个人沟通偏好速览 */}
         <GlassSurface level="L1" contentStyle={styles.card}>
           <View style={styles.cardHeader}>
             <View style={styles.cardTitleWrap}>
               <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
-                麦麦记住的偏好
+                个人沟通偏好
               </Text>
               <Text style={[styles.countMeta, { color: tokens.textSecondary }]}>
                 {preferences.length}/{PREFERENCE_MAX_COUNT} · 60 天有效
@@ -198,7 +197,7 @@ export default function MaMaiSettingsScreen() {
                     </Text>
                   </Pressable>
                   <Pressable
-                    accessibilityLabel="确认清空全部记忆"
+                    accessibilityLabel="确认清空全部偏好"
                     onPress={() => {
                       clearAllPreferences();
                       setConfirmingClear(false);
@@ -212,12 +211,12 @@ export default function MaMaiSettingsScreen() {
                 </View>
               ) : (
                 <Pressable
-                  accessibilityLabel="清空全部记忆"
+                  accessibilityLabel="清空全部偏好"
                   onPress={() => setConfirmingClear(true)}
                   hitSlop={6}
                 >
                   <Text style={[styles.inlineLink, { color: tokens.textSecondary }]}>
-                    清空全部记忆
+                    清空全部偏好
                   </Text>
                 </Pressable>
               )
@@ -234,7 +233,7 @@ export default function MaMaiSettingsScreen() {
             </Text>
           ) : (
             <View style={styles.prefList}>
-              {preferences.slice(0, 4).map((item) => (
+              {preferences.map((item) => (
                 <View
                   key={item.id}
                   style={[styles.prefRow, { borderTopColor: tokens.l1Border }]}

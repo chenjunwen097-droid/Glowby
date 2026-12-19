@@ -66,8 +66,8 @@ export function AppProviders({ children }: AppProvidersProps) {
                             <PartnerChatProvider>
                               <GuardReviewProvider>
                                 <RoomProvider>
-                                  <ConflictOverlaySlot />
                                   {children}
+                                  <ConflictOverlaySlot />
                                   <AccessGateModal />
                                   <LaunchSplashOverlay visible={splashVisible} />
                                 </RoomProvider>

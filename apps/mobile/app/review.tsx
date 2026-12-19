@@ -135,117 +135,145 @@ export default function ConflictReviewScreen() {
           <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
             关系阶段评估时间线（不打分）
           </Text>
-          <View style={styles.list}>
-            {evaluations.map((ev) => (
-              <GlassSurface key={ev.id} level="L1" contentStyle={styles.timelineCard}>
-                <View style={styles.timelineHeader}>
-                  <Text style={[styles.windowLabel, { color: tokens.textPrimary }]}>
-                    {ev.windowLabel}
-                  </Text>
-                  <View style={[styles.stateChip, { borderColor: tokens.l1Border }]}>
-                    <Text style={[styles.stateChipText, { color: tokens.textAccent }]}>
-                      {RELATIONSHIP_STATE_LABELS[ev.state]}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={[styles.timelineBody, { color: tokens.textSecondary }]}>
-                  {ev.summary}
-                </Text>
-              </GlassSurface>
-            ))}
-          </View>
-
-          {/* Dual-perspective review cards */}
-          <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
-            双视角复盘卡片（仅自己可见）
-          </Text>
-          <View style={styles.list}>
-            {reviews.map((rev) =>
-              rev.sufficientEvidence ? (
-                <GlassSurface key={rev.id} level="L2" contentStyle={styles.reviewCard}>
-                  <View style={styles.block}>
-                    <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
-                      我的情绪与底层需要
-                    </Text>
-                    <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
-                      {rev.myPerspective?.feeling}
-                    </Text>
-                    <Text style={[styles.blockSub, { color: tokens.textSecondary }]}>
-                      需要：{rev.myPerspective?.need}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.divider, { backgroundColor: tokens.l1Border }]} />
-
-                  <View style={styles.block}>
-                    <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
-                      伴侣可能的视角
-                    </Text>
-                    <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
-                      {rev.partnerPerspective?.possibleView}
-                    </Text>
-                    <Text style={[styles.blockHint, { color: tokens.textSecondary }]}>
-                      {rev.partnerPerspective?.uncertaintyNote}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.divider, { backgroundColor: tokens.l1Border }]} />
-
-                  <View style={styles.block}>
-                    <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
-                      可能的误解点
-                    </Text>
-                    <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
-                      {rev.misunderstandingPoint}
-                    </Text>
-                  </View>
-
-                  {rev.icebreakers && rev.icebreakers.length > 0 ? (
-                    <View style={styles.block}>
-                      <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
-                        可编辑破冰起手句
+          {guardStatus !== 'active' ? (
+            <GlassSurface level="L1" contentStyle={styles.gapCard}>
+              <Text style={[styles.gapTitle, { color: tokens.textPrimary }]}>
+                沟通守护未生效
+              </Text>
+              <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
+                双方同时开启沟通守护后，才会基于授权对话更新阶段评估与双视角复盘；未开启或已暂停时不回溯历史记录。
+              </Text>
+            </GlassSurface>
+          ) : (
+            <>
+              <View style={styles.list}>
+                {evaluations.map((ev) => (
+                  <GlassSurface key={ev.id} level="L1" contentStyle={styles.timelineCard}>
+                    <View style={styles.timelineHeader}>
+                      <Text style={[styles.windowLabel, { color: tokens.textPrimary }]}>
+                        {ev.windowLabel}
                       </Text>
-                      {rev.icebreakers.map((line, idx) => {
-                        const key = `${rev.id}-${idx}`;
-                        return (
-                          <TextInput
-                            key={key}
-                            value={icebreakerDrafts[key] ?? line}
-                            onChangeText={(text) =>
-                              setIcebreakerDrafts((prev) => ({ ...prev, [key]: text }))
-                            }
-                            multiline
-                            style={[
-                              styles.icebreakerInput,
-                              {
-                                color: tokens.textPrimary,
-                                borderColor: tokens.l1Border,
-                                backgroundColor: tokens.surfaceL1Bg,
-                              },
-                            ]}
-                          />
-                        );
-                      })}
+                      <View style={[styles.stateChip, { borderColor: tokens.l1Border }]}>
+                        <Text style={[styles.stateChipText, { color: tokens.textAccent }]}>
+                          {RELATIONSHIP_STATE_LABELS[ev.state]}
+                        </Text>
+                      </View>
                     </View>
-                  ) : null}
-                </GlassSurface>
-              ) : (
-                <GlassSurface key={rev.id} level="L1" contentStyle={styles.gapCard}>
-                  <Text style={[styles.gapTitle, { color: tokens.textPrimary }]}>
-                    暂时还不足以生成双视角复盘
-                  </Text>
-                  <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
-                    为避免凭单方内容猜测编造结论，7 天内需同时满足 ≥ 5 个有效双向回合、双方各 ≥ 2 条表达且 ≥ 3 条实质内容。本次缺口：
-                  </Text>
-                  {rev.evidenceGapReasons.map((reason) => (
-                    <Text key={reason} style={[styles.gapItem, { color: tokens.textAccent }]}>
-                      • {reason}
+                    <Text style={[styles.timelineBody, { color: tokens.textSecondary }]}>
+                      {ev.summary}
                     </Text>
-                  ))}
-                </GlassSurface>
-              ),
-            )}
-          </View>
+                  </GlassSurface>
+                ))}
+              </View>
+
+              {/* Dual-perspective review cards */}
+              <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
+                双视角复盘卡片（仅自己可见）
+              </Text>
+              <View style={styles.list}>
+                {reviews.map((rev) =>
+                  rev.sufficientEvidence ? (
+                    <GlassSurface key={rev.id} level="L2" contentStyle={styles.reviewCard}>
+                      <View style={styles.block}>
+                        <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
+                          我的情绪与底层需要
+                        </Text>
+                        <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
+                          {rev.myPerspective?.feeling}
+                        </Text>
+                        <Text style={[styles.blockSub, { color: tokens.textSecondary }]}>
+                          需要：{rev.myPerspective?.need}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.divider, { backgroundColor: tokens.l1Border }]} />
+
+                      <View style={styles.block}>
+                        <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
+                          伴侣可能的视角
+                        </Text>
+                        <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
+                          {rev.partnerPerspective?.possibleView}
+                        </Text>
+                        <Text style={[styles.blockHint, { color: tokens.textSecondary }]}>
+                          {rev.partnerPerspective?.uncertaintyNote}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.divider, { backgroundColor: tokens.l1Border }]} />
+
+                      <View style={styles.block}>
+                        <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
+                          可能的误解点
+                        </Text>
+                        <Text style={[styles.blockText, { color: tokens.textPrimary }]}>
+                          {rev.misunderstandingPoint}
+                        </Text>
+                      </View>
+
+                      {rev.icebreakers && rev.icebreakers.length > 0 ? (
+                        <View style={styles.block}>
+                          <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
+                            可编辑破冰起手句
+                          </Text>
+                          {rev.icebreakers.map((line, idx) => {
+                            const key = `${rev.id}-${idx}`;
+                            const draftLine = icebreakerDrafts[key] ?? line;
+                            return (
+                              <View key={key} style={styles.icebreakerRow}>
+                                <TextInput
+                                  value={draftLine}
+                                  onChangeText={(text) =>
+                                    setIcebreakerDrafts((prev) => ({ ...prev, [key]: text }))
+                                  }
+                                  multiline
+                                  style={[
+                                    styles.icebreakerInput,
+                                    {
+                                      color: tokens.textPrimary,
+                                      borderColor: tokens.l1Border,
+                                      backgroundColor: tokens.surfaceL1Bg,
+                                    },
+                                  ]}
+                                />
+                                <Pressable
+                                  accessibilityLabel="带入这句到双边调解室"
+                                  onPress={() =>
+                                    router.push(
+                                      `/mediation?mode=bilateral&draft=${encodeURIComponent(draftLine)}` as never,
+                                    )
+                                  }
+                                  style={styles.icebreakerUseBtn}
+                                >
+                                  <Text style={[styles.icebreakerUseText, { color: tokens.textAccent }]}>
+                                    带入调解室 →
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      ) : null}
+                    </GlassSurface>
+                  ) : (
+                    <GlassSurface key={rev.id} level="L1" contentStyle={styles.gapCard}>
+                      <Text style={[styles.gapTitle, { color: tokens.textPrimary }]}>
+                        暂时还不足以生成双视角复盘
+                      </Text>
+                      <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
+                        为避免凭单方内容猜测编造结论，7 天内需同时满足 ≥ 5 个有效双向回合、双方各 ≥ 2 条表达且 ≥ 3 条实质内容。本次缺口：
+                      </Text>
+                      {rev.evidenceGapReasons.map((reason) => (
+                        <Text key={reason} style={[styles.gapItem, { color: tokens.textAccent }]}>
+                          • {reason}
+                        </Text>
+                      ))}
+                    </GlassSurface>
+                  ),
+                )}
+              </View>
+            </>
+          )}
         </ScrollView>
 
         {/* Bottom CTA to bilateral mediation room */}
@@ -338,6 +366,7 @@ const styles = StyleSheet.create({
   blockSub: { fontSize: 13, lineHeight: 19 },
   blockHint: { fontSize: 11, lineHeight: 16 },
   divider: { height: StyleSheet.hairlineWidth },
+  icebreakerRow: { gap: 4 },
   icebreakerInput: {
     borderWidth: 1,
     borderRadius: 12,
@@ -346,6 +375,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  icebreakerUseBtn: { alignSelf: 'flex-end', paddingVertical: 2 },
+  icebreakerUseText: { fontSize: 12, fontWeight: '600' },
   gapCard: { padding: 16, gap: 8 },
   gapTitle: { fontSize: 15, fontWeight: '700' },
   gapIntro: { fontSize: 13, lineHeight: 19 },

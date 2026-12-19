@@ -76,8 +76,9 @@ export function ConflictFloatingOverlay() {
   }
 
   const handleEnterMediation = () => {
+    const evalId = prompt.evaluationId;
     enterMediationFromOverlay();
-    router.push('/mediation?mode=bilateral' as never);
+    router.push(`/mediation?mode=bilateral&evalId=${encodeURIComponent(evalId)}` as never);
   };
 
   return (

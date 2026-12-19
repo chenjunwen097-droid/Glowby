@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GlassSurface, Screen } from '../../src/components';
@@ -17,8 +16,8 @@ export default function MessagesScreen() {
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
-  const { guardStatus, preferences } = useGuardReview();
-  const [inlineHint] = useState<string | null>(null);
+  const { guardStatus, preferences, evaluations } = useGuardReview();
+  const latestEval = guardStatus === 'active' ? (evaluations[0] ?? null) : null;
 
   const showPartner = shouldShowPartnerConversation(tier);
   const partnerPreview = formatConversationPreview({
@@ -125,7 +124,9 @@ export default function MessagesScreen() {
               </View>
               <Text style={[styles.insightSub, { color: tokens.textSecondary }]}>
                 {tier === 'paired'
-                  ? '基于双授权沟通守护周期，查看双视角需要与破冰起手句'
+                  ? latestEval
+                    ? `最近提醒（${latestEval.windowLabel}）：${latestEval.summary}`
+                    : '基于双授权沟通守护周期，查看双视角需要与破冰起手句'
                   : '登录并配对、双方开启沟通守护后解锁阶段评估与复盘'}
               </Text>
             </GlassSurface>
@@ -168,10 +169,6 @@ export default function MessagesScreen() {
             </GlassSurface>
           </Pressable>
         </View>
-
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -255,5 +252,4 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 11, fontWeight: '500' },
   insightSub: { fontSize: 12, lineHeight: 18 },
-  inlineHint: { fontSize: 12, textAlign: 'center', marginTop: 4 },
 });

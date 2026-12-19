@@ -110,7 +110,9 @@ export default function RelationshipProfileScreen() {
     );
   }
 
-  const latestEval = evaluations[0] ?? null;
+  // Spec §2.3.4: show the 30-day neutral stage summary when available.
+  const latestEval =
+    evaluations.find((ev) => ev.windowLabel === '近 30 天') ?? evaluations[0] ?? null;
 
   return (
     <Screen safeAreaBottom>

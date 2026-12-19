@@ -17,7 +17,6 @@ import {
   evaluateEvidenceGate,
   reduceConflictOverlay,
   reducePreferences,
-  type ConflictOverlayAction,
   type ConflictOverlayState,
   type ConflictReviewCard,
   type GuardStatus,
@@ -53,13 +52,6 @@ export interface GuardReviewContextValue {
 }
 
 const GuardReviewContext = createContext<GuardReviewContextValue | null>(null);
-
-function reduceOverlayOnly(
-  state: ConflictOverlayState,
-  action: ConflictOverlayAction,
-): ConflictOverlayState {
-  return reduceConflictOverlay(state, action);
-}
 
 interface RealtimeConflictPayload {
   evaluationId?: string;
@@ -100,11 +92,14 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<ConflictReviewCard[]>(seed.reviews);
 
   const [overlayState, dispatchOverlay] = useReducer(
-    reduceOverlayOnly,
+    reduceConflictOverlay,
     undefined,
     createInitialConflictOverlayState,
   );
 
+  const prevPartnerConsentRef = useRef<string | null>(
+    couple?.partnerMonitoringConsentAt ?? null,
+  );
   const idSeqRef = useRef(0);
   const nextId = (prefix: string) => {
     idSeqRef.current += 1;
@@ -113,16 +108,16 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
 
   // Sync consent when couple changes (e.g. login / unpair / partner toggle from server).
   useEffect(() => {
-    const prevPartner = partnerConsentAt;
+    const prevPartner = prevPartnerConsentRef.current;
     const nextMy = couple?.myMonitoringConsentAt ?? null;
     const nextPartner = couple?.partnerMonitoringConsentAt ?? null;
+    prevPartnerConsentRef.current = nextPartner;
     setMyConsentAt(nextMy);
     setPartnerConsentAt(nextPartner);
     if (prevPartner && !nextPartner) {
       setGuardNotice(buildNeutralGuardPauseNotice());
       dispatchOverlay({ type: 'GUARD_PAUSED' });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [couple?.id, couple?.myMonitoringConsentAt, couple?.partnerMonitoringConsentAt]);
 
   useEffect(() => {
@@ -253,11 +248,17 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     }
 
     const nowMs = Date.now();
+    // Spec §2.3.6 & §3.3.5 / ADR-0005: never backfill pre-consent messages.
+    const consentCutoffMs = Math.max(
+      Date.parse(myConsentAt ?? '') || 0,
+      Date.parse(partnerConsentAt ?? '') || 0,
+    );
+    const windowStartMs = Math.max(nowMs - SEVEN_DAYS_MS, consentCutoffMs);
     const recent = messages.filter((m) => {
       if (m.recalledAt) return false;
       if (m.messageType !== 'text' && m.messageType !== 'voice') return false;
       const ts = Date.parse(m.createdAt);
-      return Number.isFinite(ts) && nowMs - ts <= SEVEN_DAYS_MS;
+      return Number.isFinite(ts) && ts >= windowStartMs;
     });
 
     const myContributions = recent.filter((m) => m.senderId === viewerId).length;
@@ -321,7 +322,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       ok: true,
       message: '已生成一条基于已授权对话的双视角复盘（仅你本人私密可见）。',
     };
-  }, [guardStatus, messages, viewerId, evaluations]);
+  }, [guardStatus, myConsentAt, partnerConsentAt, messages, viewerId, evaluations]);
 
   const dismissConflictOverlay = useCallback(() => {
     dispatchOverlay({ type: 'DISMISS' });
