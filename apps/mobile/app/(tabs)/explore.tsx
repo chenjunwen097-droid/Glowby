@@ -99,7 +99,7 @@ export default function ExploreScreen() {
                 resizeMode="cover"
               />
               <LinearGradient
-                colors={['transparent', mode === 'dark' ? '#1D140C' : '#F9DAB4']}
+                colors={['transparent', mode === 'dark' ? '#1D140C' : '#F8E1D1']}
                 start={{ x: 0, y: 0.45 }}
                 end={{ x: 0, y: 1 }}
                 style={styles.roomFade}
