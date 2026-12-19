@@ -22,6 +22,7 @@ import {
   PrimaryButton,
   Screen,
 } from '../../src/components';
+import { getConfiguredAuthClient } from '../../src/auth/authClient';
 import { useAuth, useDoll } from '../../src/providers';
 import {
   DOLL_LIGHT_MATRIX_ORDER,
@@ -213,8 +214,41 @@ export default function DollLightScreen() {
     [brightnessSpan],
   );
 
+  const isLivePaired = Boolean(
+    tier === 'paired' && process.env.EXPO_PUBLIC_API_BASE_URL?.trim(),
+  );
+
   const handleSync = () => {
-    // AUDIT-01 (#60): no doll-light transport yet; never claim sync success.
+    const authClient = getConfiguredAuthClient();
+    if (isLivePaired && authClient) {
+      const apiState =
+        myState === 'presleep'
+          ? 'bedtime'
+          : myState === 'lost'
+            ? 'offline'
+            : myState === 'idle'
+              ? 'waiting'
+              : myState === 'dnd'
+                ? 'night'
+                : myState;
+      void authClient.apiClient
+        .request({
+          method: 'POST',
+          path: '/api/v1/doll/light',
+          body: {
+            state: apiState,
+            dnd_enabled: effectiveDnd,
+            brightness_percent: Math.round(brightnessPercent),
+          },
+        })
+        .then(() => {
+          setNotice('灯语状态已发送');
+        })
+        .catch(() => {
+          setNotice('同步失败，请检查网络后重试');
+        });
+      return;
+    }
     setNotice(
       tier === 'paired'
         ? '本机演示：灯语只保存在这台设备，不会同步给 TA'
@@ -249,16 +283,18 @@ export default function DollLightScreen() {
 
         {/* Framed Hero Card: Layered Breathing Heart + Warm Tap Pill */}
         <GlassSurface level="L2" borderRadius={28} contentStyle={styles.heroCard}>
-          <DollBigHeart
-            state={displayState}
-            isDark={isDark}
-            breathingGain={breathingOpacity}
-            missElapsedMs={missStartMs !== null ? missElapsedMs : null}
-            brightness={brightnessPercent / 100}
-            patElapsedMs={patElapsedMs}
-            onPress={handleTapHeart}
-            accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
-          />
+          <View style={styles.heartStageWrap}>
+            <DollBigHeart
+              state={displayState}
+              isDark={isDark}
+              breathingGain={breathingOpacity}
+              missElapsedMs={missStartMs !== null ? missElapsedMs : null}
+              brightness={brightnessPercent / 100}
+              patElapsedMs={patElapsedMs}
+              onPress={handleTapHeart}
+              accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
+            />
+          </View>
 
           <Pressable
             onPress={handleTapHeart}
@@ -426,8 +462,8 @@ export default function DollLightScreen() {
         ) : null}
 
         <PrimaryButton
-          label="本机演示状态"
-          accessibilityLabel="本机演示状态，不会同步给 TA"
+          label={isLivePaired ? '同步灯语' : '本机演示状态'}
+          accessibilityLabel={isLivePaired ? '同步灯语到对方' : '本机演示状态，不会同步给 TA'}
           onPress={handleSync}
         />
       </ScrollView>
@@ -452,9 +488,15 @@ const styles = StyleSheet.create({
   heroCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 6,
+  },
+  heartStageWrap: {
+    height: 162,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ scale: 0.72 }],
   },
   warmPill: {
     flexDirection: 'row',
@@ -513,14 +555,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 8,
     gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   controlText: { flex: 1, gap: 3 },
   controlLabel: { fontSize: 14, fontWeight: '600' },
   controlSub: { fontSize: 12 },
-  brightnessBlock: { paddingVertical: 14, gap: 10 },
+  brightnessBlock: { paddingVertical: 8, gap: 6 },
   brightnessHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

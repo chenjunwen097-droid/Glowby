@@ -105,6 +105,9 @@ function reviewErrorMessage(err: unknown, fallback: string): string {
     if (err.status === 429) return '操作太频繁，请稍后再试。';
     if (err.status === 409) return '当前状态下不能这样操作，请刷新后再试。';
     if (err.status === 404) return '这条复盘记录已不存在或已被移除。';
+    if (err.status === 503) return '服务端复盘模块暂不可用（503，可能尚未执行数据库迁移）';
+    if (err.status === 422 || err.status === 400) return `请求参数异常（${err.status}）：${err.message}`;
+    return `${fallback}（HTTP ${err.status}）`;
   }
   return fallback;
 }
