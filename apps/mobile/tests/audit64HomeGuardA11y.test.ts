@@ -88,7 +88,8 @@ describe('accessibility labels (#64)', () => {
 
   test('doll-light state cells expose selected state, controls labelled', () => {
     const source = readApp('app/doll/light.tsx');
-    expect(source).toContain('accessibilityState={{ selected }}');
+    expect(source).toContain('accessibilityState={');
+    expect(source).toContain('{ selected, disabled: !pressable }');
     expect(source).toContain('accessibilityLabel="守夜模式开关"');
     expect(source).toContain('accessibilityLabel="同步我的灯语"');
     expect(source).toContain('accessibilityLabel="返回"');
