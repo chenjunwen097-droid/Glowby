@@ -11,6 +11,8 @@ import {
   type ChatMessage,
 } from '../../state/partnerChat';
 import { useThemeTokens } from '../../theme';
+import { Folder, Mail, Mic, Play } from 'lucide-react-native';
+import { PrimaryButton, SecondaryButton } from '../Buttons';
 import { CapsuleAudioPlayer } from '../CapsuleAudioPlayer';
 import type { MessageAnchorRect } from './messageMenuLayout';
 
@@ -117,24 +119,23 @@ export function MessageBubble({
                 label="原声"
               />
             ) : (
-              <Text style={[styles.bodyText, { color: tokens.textPrimary }]}>
-                🎤 语音{duration ? ` ${Math.round(duration)}″` : ''}
-              </Text>
+              <View style={styles.capsuleTitleRow}>
+                <Mic size={14} color={tokens.textAccent} strokeWidth={2} />
+                <Text style={[styles.bodyText, { color: tokens.textPrimary }]}>
+                  语音{duration ? ` ${Math.round(duration)}″` : ''}
+                </Text>
+              </View>
             )}
-            <Pressable
-              accessibilityLabel={transcriptShown ? '收起转文字' : '转文字'}
+            <SecondaryButton
+              compact
+              label={transcriptShown ? '收起转文字' : '转文字'}
               onPress={() => {
                 if (!transcriptShown && !masked.transcript) {
                   onRequestTranscript?.(message);
                 }
                 setTranscriptShown((shown) => !shown);
               }}
-              style={[styles.smallButton, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.smallButtonText, { color: tokens.textAccent }]}>
-                {transcriptShown ? '收起转文字' : '转文字'}
-              </Text>
-            </Pressable>
+            />
             {transcriptShown ? (
               <Text style={[styles.transcriptText, { color: tokens.textSecondary }]}>
                 {masked.transcript ?? '暂无转写，稍后再试。'}
@@ -182,7 +183,7 @@ export function MessageBubble({
                 { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border },
               ]}
             >
-              <Text style={styles.mediaGlyph}>▶</Text>
+              <Play size={22} color={tokens.textAccent} strokeWidth={2} />
               <Text style={[styles.mediaLabel, { color: tokens.textSecondary }]}>
                 视频 · 点按全屏播放
               </Text>
@@ -193,7 +194,7 @@ export function MessageBubble({
         const size = formatFileSize(masked.fileSizeBytes);
         return (
           <View style={styles.fileRow}>
-            <Text style={styles.fileGlyph}>📁</Text>
+            <Folder size={20} color={tokens.textAccent} strokeWidth={1.8} />
             <View style={styles.fileMeta}>
               <Text
                 numberOfLines={1}
@@ -221,9 +222,12 @@ export function MessageBubble({
               onPress={() => onPressCapsule?.(message)}
               style={styles.capsuleWrap}
             >
-              <Text style={[styles.capsuleTitle, { color: tokens.textAccent }]}>
-                💌 情感胶囊
-              </Text>
+              <View style={styles.capsuleTitleRow}>
+                <Mail size={15} color={tokens.textAccent} strokeWidth={2} />
+                <Text style={[styles.capsuleTitle, { color: tokens.textAccent }]}>
+                  情感胶囊
+                </Text>
+              </View>
               <Text style={[styles.capsuleSub, { color: tokens.textSecondary }]}>
                 {!delivered
                   ? '定时寄出中，送达前内容保持封存'
@@ -241,9 +245,12 @@ export function MessageBubble({
         }
         return (
           <View style={styles.capsuleWrap}>
-            <Text style={[styles.capsuleTitle, { color: tokens.textAccent }]}>
-              💌 情感胶囊 · 已拆封
-            </Text>
+            <View style={styles.capsuleTitleRow}>
+              <Mail size={15} color={tokens.textAccent} strokeWidth={2} />
+              <Text style={[styles.capsuleTitle, { color: tokens.textAccent }]}>
+                情感胶囊 · 已拆封
+              </Text>
+            </View>
             {masked.content ? (
               <Text style={[styles.bodyText, { color: tokens.textPrimary }]}>
                 {masked.content}
@@ -271,15 +278,11 @@ export function MessageBubble({
                 已发出邀请，等 TA 一起进入
               </Text>
             ) : (
-              <Pressable
-                accessibilityLabel="进入双边沟通界面"
+              <PrimaryButton
+                compact
+                label="进入双边沟通界面"
                 onPress={() => onPressInvite?.(message)}
-                style={[styles.inviteButton, { backgroundColor: tokens.tabBarActiveBg }]}
-              >
-                <Text style={[styles.inviteButtonText, { color: tokens.textAccent }]}>
-                  进入双边沟通界面
-                </Text>
-              </Pressable>
+              />
             )}
           </View>
         );
@@ -392,14 +395,6 @@ const styles = StyleSheet.create({
   },
   quoteText: { fontSize: 12, lineHeight: 17 },
   voiceWrap: { gap: 8, minWidth: 180 },
-  smallButton: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  smallButtonText: { fontSize: 12, fontWeight: '600' },
   transcriptText: { fontSize: 13, lineHeight: 19 },
   mediaThumb: { width: 220, height: 220, borderRadius: 14 },
   mediaPlaceholder: {
@@ -414,20 +409,13 @@ const styles = StyleSheet.create({
   mediaGlyph: { fontSize: 34 },
   mediaLabel: { fontSize: 12 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180 },
-  fileGlyph: { fontSize: 28 },
   fileMeta: { gap: 2, maxWidth: 200 },
   fileName: { fontSize: 14, fontWeight: '600' },
   fileSize: { fontSize: 11 },
   capsuleWrap: { gap: 6, minWidth: 200 },
+  capsuleTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   capsuleTitle: { fontSize: 15, fontWeight: '700' },
   capsuleSub: { fontSize: 12, lineHeight: 17 },
-  inviteButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  inviteButtonText: { fontSize: 13, fontWeight: '700' },
   recalledRow: { alignItems: 'center', paddingVertical: 6 },
   recalledText: { fontSize: 12 },
 });

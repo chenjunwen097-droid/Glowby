@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Modal,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -15,9 +15,6 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { LinearGradient } from 'expo-linear-gradient';
-import { EMOTION_ASSETS } from '../assets/emotionAssets';
-import { EMOTION_KEYS, type EmotionKey } from '../assets/placeholderSpec';
 import {
   CAPSULE_MAX_AUDIO_SECONDS,
   CAPSULE_MAX_SCHEDULE_MS,
@@ -26,11 +23,21 @@ import {
   createEmptyCapsuleDraft,
   floorToMinuteMs,
   formatCapsuleScheduleLabel,
+  getCapsuleScheduleParts,
+  stepCapsuleScheduleField,
   validateCapsuleSchedule,
+  type CapsuleScheduleField,
   type CapsuleDraft,
 } from '../state/capsule';
-import { EMOTION_LABELS } from '../state/statusCard';
 import { useThemeTokens } from '../theme';
+import { Mic, Square, SquareCheck, X } from 'lucide-react-native';
+import {
+  DangerButton,
+  GhostButton,
+  IconButton,
+  PrimaryButton,
+  SecondaryButton,
+} from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface CapsuleSealSheetProps {
@@ -40,16 +47,15 @@ export interface CapsuleSealSheetProps {
   onPreview: (draft: CapsuleDraft) => void;
 }
 
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
+const HOUR_MS = 60 * 60 * 1000;
 
-const QUICK_OFFSETS = [
-  { label: '+15分', deltaMs: 15 * MINUTE_MS },
-  { label: '+1小时', deltaMs: HOUR_MS },
-  { label: '+1天', deltaMs: DAY_MS },
-  { label: '+3天', deltaMs: CAPSULE_MAX_SCHEDULE_MS },
-] as const;
+const SCHEDULE_FIELDS: { field: CapsuleScheduleField; label: string }[] = [
+  { field: 'year', label: '年' },
+  { field: 'month', label: '月' },
+  { field: 'day', label: '日' },
+  { field: 'hour', label: '时' },
+  { field: 'minute', label: '分' },
+];
 
 /**
  * Opaque capsule sealing drawer (`spec.md` §2.3.10 & §6.2):
@@ -63,9 +69,9 @@ export function CapsuleSealSheet({
   onPreview,
 }: CapsuleSealSheetProps) {
   const tokens = useThemeTokens();
+  const { height: windowHeight } = useWindowDimensions();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
-  const [emotion, setEmotion] = useState<EmotionKey | null>('missing');
   const [content, setContent] = useState('');
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioDurationSec, setAudioDurationSec] = useState<number | null>(null);
@@ -96,7 +102,6 @@ export function CapsuleSealSheet({
     }
     const seed = initialDraft ?? createEmptyCapsuleDraft();
     const nowMin = floorToMinuteMs(Date.now());
-    setEmotion(seed.emotion ?? 'missing');
     setContent(seed.content);
     setAudioUrl(seed.audioUrl);
     setAudioDurationSec(seed.audioDurationSec);
@@ -176,11 +181,12 @@ export function CapsuleSealSheet({
 
   const getFreshBaseMs = () => Math.max(scheduleBaseMs, floorToMinuteMs(Date.now()));
 
-  const adjustSchedule = (deltaMs: number) => {
+  const stepSchedule = (field: CapsuleScheduleField, delta: 1 | -1) => {
     const freshBase = getFreshBaseMs();
     setScheduleBaseMs(freshBase);
-    setScheduledMs((prev) => clampScheduleMs(prev + deltaMs, freshBase));
-    setError(null);
+    const result = stepCapsuleScheduleField(scheduledMs, field, delta, freshBase);
+    setScheduledMs(result.ms);
+    setError(result.error);
   };
 
   const handlePreview = () => {
@@ -204,7 +210,8 @@ export function CapsuleSealSheet({
 
     setError(null);
     onPreview({
-      emotion,
+      // #69 去掉心情选择：draft emotion 恒为空（后端字段留空不回收）。
+      emotion: null,
       content,
       audioUrl,
       audioDurationSec,
@@ -225,14 +232,12 @@ export function CapsuleSealSheet({
           level="L2"
           opaque
           borderRadius={28}
-          style={styles.sheetOuter}
+          style={[styles.sheetOuter, { maxHeight: Math.round(windowHeight * 0.92) }]}
           contentStyle={styles.sheetContent}
         >
           <View style={styles.header}>
             <Text style={[styles.title, { color: tokens.textPrimary }]}>封存一枚情感胶囊</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text style={[styles.closeText, { color: tokens.textSecondary }]}>✕</Text>
-            </Pressable>
+            <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
           </View>
 
           <KeyboardAwareScrollView
@@ -240,37 +245,6 @@ export function CapsuleSealSheet({
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Mood Stickers */}
-            <Text style={[styles.label, { color: tokens.textSecondary }]}>心情贴纸（可选）</Text>
-            <View style={styles.moodGrid}>
-              {EMOTION_KEYS.map((key) => {
-                const selected = key === emotion;
-                return (
-                  <Pressable
-                    key={key}
-                    onPress={() => setEmotion((prev) => (prev === key ? null : key))}
-                    style={[
-                      styles.moodCell,
-                      selected && {
-                        borderColor: tokens.textAccent,
-                        backgroundColor: tokens.tabBarActiveBg,
-                      },
-                    ]}
-                  >
-                    <Image source={EMOTION_ASSETS[key]} style={styles.moodIcon} />
-                    <Text
-                      style={[
-                        styles.moodLabel,
-                        { color: selected ? tokens.textAccent : tokens.textSecondary },
-                      ]}
-                    >
-                      {EMOTION_LABELS[key]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
             {/* Letter Text (text-only supported) */}
             <Text style={[styles.label, { color: tokens.textSecondary }]}>信件正文</Text>
             <TextInput
@@ -287,52 +261,48 @@ export function CapsuleSealSheet({
               封存原声（可选，最长 {CAPSULE_MAX_AUDIO_SECONDS} 秒）
             </Text>
             <View style={styles.voiceRow}>
-              <Pressable
-                onPress={() => void handleToggleRecording()}
-                style={[
-                  styles.voiceBtn,
-                  {
-                    borderColor: isRecording ? '#F28B82' : tokens.l1Border,
-                    backgroundColor: tokens.surfaceL1Bg,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.voiceBtnText,
-                    { color: isRecording ? '#F28B82' : tokens.textAccent },
-                  ]}
-                >
-                  {isRecording
-                    ? `结束录音（${recordElapsedSec}s）`
-                    : audioUrl
-                      ? `重新录制（已录 ${audioDurationSec ?? 0}s）`
-                      : '录制一段原声'}
-                </Text>
-              </Pressable>
+              {isRecording ? (
+                <DangerButton
+                  flex
+                  compact
+                  label={`结束录音（${recordElapsedSec}s）`}
+                  icon={Mic}
+                  onPress={() => void handleToggleRecording()}
+                />
+              ) : (
+                <SecondaryButton
+                  flex
+                  compact
+                  label={
+                    audioUrl ? `重新录制（已录 ${audioDurationSec ?? 0}s）` : '录制一段原声'
+                  }
+                  icon={Mic}
+                  onPress={() => void handleToggleRecording()}
+                />
+              )}
               {audioUrl && !isRecording ? (
-                <Pressable
+                <DangerButton
+                  compact
+                  label="移除"
                   onPress={() => {
                     setAudioUrl(null);
                     setAudioDurationSec(null);
                     setTranscript(null);
                   }}
-                  style={[styles.clearVoiceBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>移除</Text>
-                </Pressable>
+                />
               ) : null}
             </View>
             {audioUrl ? (
-              <Pressable
+              <GhostButton
+                compact
+                align="flex-start"
+                label={transcript ? '已附带转文字预览（拆封前全脱敏）' : '可选：封存时附带转文字预览'}
+                icon={transcript ? SquareCheck : Square}
+                color={tokens.textSecondary}
                 onPress={() =>
                   setTranscript((prev) => (prev ? null : '（封存转写预览将在拆封后对收件人可见）'))
                 }
-              >
-                <Text style={[styles.transcriptToggle, { color: tokens.textSecondary }]}>
-                  {transcript ? '☑ 已附带转文字预览（拆封前全脱敏）' : '☐ 可选：封存时附带转文字预览'}
-                </Text>
-              </Pressable>
+              />
             ) : null}
 
             {/* Schedule Picker: Immediate to +3 days (72h) minute precision */}
@@ -387,55 +357,56 @@ export function CapsuleSealSheet({
                 <Text style={[styles.scheduleValue, { color: tokens.textPrimary }]}>
                   {formatCapsuleScheduleLabel(new Date(scheduledMs).toISOString())}
                 </Text>
-                <View style={styles.quickRow}>
-                  {QUICK_OFFSETS.map((item) => (
-                    <Pressable
-                      key={item.label}
-                      onPress={() =>
-                        setScheduledMs(clampScheduleMs(scheduleBaseMs + item.deltaMs, scheduleBaseMs))
-                      }
-                      style={[styles.stepChip, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={[styles.stepChipText, { color: tokens.textAccent }]}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  ))}
+                {/* 自绘年月日时分步进选择器（无 datetimepicker 依赖）：过去/超 72h 拦截不改值 */}
+                <View style={styles.pickerRow}>
+                  {SCHEDULE_FIELDS.map(({ field, label }) => {
+                    const parts = getCapsuleScheduleParts(scheduledMs);
+                    const value =
+                      field === 'year'
+                        ? String(parts.year)
+                        : String(parts[field]).padStart(2, '0');
+                    return (
+                      <View key={field} style={styles.pickerCol}>
+                        <Pressable
+                          onPress={() => stepSchedule(field, 1)}
+                          hitSlop={6}
+                          accessibilityLabel={`${label}加一`}
+                          style={[styles.pickerStep, { borderColor: tokens.l1Border }]}
+                        >
+                          <Text style={{ color: tokens.textAccent, fontSize: 13 }}>＋</Text>
+                        </Pressable>
+                        <Text style={[styles.pickerValue, { color: tokens.textPrimary }]}>
+                          {value}
+                          <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>{label}</Text>
+                        </Text>
+                        <Pressable
+                          onPress={() => stepSchedule(field, -1)}
+                          hitSlop={6}
+                          accessibilityLabel={`${label}减一`}
+                          style={[styles.pickerStep, { borderColor: tokens.l1Border }]}
+                        >
+                          <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>－</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
                 </View>
-                <View style={styles.stepperRow}>
-                  {[
-                    { label: '-1小时', delta: -HOUR_MS },
-                    { label: '-1分', delta: -MINUTE_MS },
-                    { label: '+1分', delta: MINUTE_MS },
-                    { label: '+1小时', delta: HOUR_MS },
-                  ].map((btn) => (
-                    <Pressable
-                      key={btn.label}
-                      onPress={() => adjustSchedule(btn.delta)}
-                      style={[styles.stepChip, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={[styles.stepChipText, { color: tokens.textSecondary }]}>
-                        {btn.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <Text style={[styles.scheduleHint, { color: tokens.textSecondary }]}>
+                  可选未来 3 天（72 小时）内，精确到分钟
+                </Text>
               </View>
             ) : null}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-            <Pressable onPress={handlePreview} style={styles.ctaWrap}>
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.ctaBtn}
-              >
-                <Text style={styles.ctaText}>预览并封存</Text>
-              </LinearGradient>
-            </Pressable>
           </KeyboardAwareScrollView>
+          {/* CTA 在滚动区外：一屏内恒可见 */}
+          <PrimaryButton
+            label="预览并封存"
+            onPress={handlePreview}
+            height={48}
+            style={styles.ctaWrap}
+          />
         </GlassSurface>
       </View>
     </Modal>
@@ -450,9 +421,10 @@ const styles = StyleSheet.create({
   },
   sheetOuter: {
     width: '100%',
-    maxHeight: '90%',
   },
   sheetContent: {
+    flexShrink: 1,
+    minHeight: 0,
     paddingHorizontal: 18,
     paddingTop: 18,
     paddingBottom: 24,
@@ -464,26 +436,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { fontSize: 18, fontWeight: '700' },
-  closeText: { fontSize: 18, paddingHorizontal: 6 },
-  scroll: { maxHeight: 540 },
+  scroll: { flexShrink: 1 },
   scrollContent: { gap: 10, paddingBottom: 12 },
   label: { fontSize: 12, fontWeight: '600', marginTop: 4 },
-  moodGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  moodCell: {
-    width: '15.2%',
-    alignItems: 'center',
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    gap: 2,
-  },
-  moodIcon: { width: 24, height: 24 },
-  moodLabel: { fontSize: 10 },
   textInput: {
     minHeight: 84,
     borderRadius: 14,
@@ -493,24 +448,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   voiceRow: { flexDirection: 'row', gap: 8 },
-  voiceBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  voiceBtnText: { fontSize: 13, fontWeight: '600' },
-  clearVoiceBtn: {
-    height: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  transcriptToggle: { fontSize: 12 },
   modeRow: { flexDirection: 'row', gap: 10 },
   modeChip: {
     flex: 1,
@@ -531,27 +468,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  quickRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  stepChip: {
-    flex: 1,
-    height: 34,
-    borderRadius: 17,
+  pickerRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  pickerCol: { flex: 1, alignItems: 'center', gap: 4 },
+  pickerStep: {
+    width: '100%',
+    height: 30,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepChipText: { fontSize: 11, fontWeight: '600' },
-  error: { color: '#F28B82', fontSize: 12 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
+  pickerValue: { fontSize: 15, fontWeight: '700' },
+  scheduleHint: { fontSize: 11, textAlign: 'center' },
+  error: { fontSize: 12 },
+  ctaWrap: { height: 48, marginTop: 6 },
 });

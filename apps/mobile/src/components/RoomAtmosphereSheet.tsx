@@ -2,6 +2,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoomAtmosphere } from '../contracts/api';
 import { ROOM_ATMOSPHERES, ROOM_ATMOSPHERE_ORDER } from '../room/roomConfig';
 import { useThemeTokens } from '../theme';
+import { GhostButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface RoomAtmosphereSheetProps {
@@ -28,9 +29,7 @@ export function RoomAtmosphereSheet({
           <GlassSurface level="L2" opaque borderRadius={24} contentStyle={styles.content}>
             <View style={styles.header}>
               <Text style={[styles.title, { color: tokens.textPrimary }]}>切换房间氛围</Text>
-              <Pressable onPress={onClose} style={styles.closeBtn}>
-                <Text style={[styles.closeText, { color: tokens.textSecondary }]}>完成</Text>
-              </Pressable>
+              <GhostButton label="完成" color={tokens.textSecondary} onPress={onClose} />
             </View>
             <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
               静态阴影与窗景光影将随氛围同步刷新一次（平时保持低功耗静止）
@@ -101,14 +100,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-  },
-  closeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  closeText: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   subtitle: {
     fontSize: 12,

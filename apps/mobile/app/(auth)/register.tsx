@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -21,7 +20,7 @@ import {
   isValidVerificationCode,
   sanitizeNextPath,
 } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { GhostButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -37,7 +36,15 @@ export default function RegisterScreen() {
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = setTimeout(() => setCooldownSec((v) => Math.max(0, v - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSec]);
 
   const safeNext = sanitizeNextPath(next);
 
@@ -68,6 +75,8 @@ export default function RegisterScreen() {
       if (!codeSent) {
         await client.register(trimmedEmail, password, trimmedName);
         setCodeSent(true);
+        setCooldownSec(60);
+        setNotice('验证码已发送到邮箱，15 分钟内有效。若该邮箱已注册，将不会收到验证码，请直接登录或使用忘记密码。');
         return;
       }
       if (!isValidVerificationCode(code)) {
@@ -90,6 +99,34 @@ export default function RegisterScreen() {
     }
   };
 
+  const handleResend = async () => {
+    if (cooldownSec > 0 || submitting) return;
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await client.register(email.trim(), password, nickname.trim());
+      setCooldownSec(60);
+      setNotice('验证码已重新发送。若一直收不到，该邮箱可能已注册，请直接登录或使用忘记密码。');
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRestart = () => {
+    setCodeSent(false);
+    setCode('');
+    setError(null);
+    setNotice(null);
+    setCooldownSec(0);
+  };
+
   return (
     <Screen safeAreaBottom>
       <KeyboardAwareScrollView
@@ -106,6 +143,7 @@ export default function RegisterScreen() {
           <TextInput
             value={nickname}
             onChangeText={setNickname}
+            editable={!codeSent}
             placeholder="怎么称呼你"
             placeholderTextColor={tokens.textSecondary}
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
@@ -115,6 +153,7 @@ export default function RegisterScreen() {
           <TextInput
             value={email}
             onChangeText={setEmail}
+            editable={!codeSent}
             placeholder="you@example.com"
             placeholderTextColor={tokens.textSecondary}
             autoCapitalize="none"
@@ -126,6 +165,7 @@ export default function RegisterScreen() {
           <TextInput
             value={password}
             onChangeText={setPassword}
+            editable={!codeSent}
             placeholder="至少 8 位密码"
             placeholderTextColor={tokens.textSecondary}
             secureTextEntry
@@ -149,32 +189,47 @@ export default function RegisterScreen() {
             </>
           ) : null}
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {notice ? (
+            <Text style={[styles.notice, { color: tokens.textSecondary }]}>{notice}</Text>
+          ) : null}
+          {codeSent ? (
+            <>
+              <GhostButton
+                align="flex-start"
+                label={cooldownSec > 0 ? `重新发送验证码（${cooldownSec}s）` : '重新发送验证码'}
+                onPress={() => void handleResend()}
+                disabled={cooldownSec > 0 || submitting}
+              />
+              <GhostButton
+                align="flex-start"
+                label="邮箱填错了？换邮箱重新填写"
+                color={tokens.textSecondary}
+                onPress={handleRestart}
+              />
+              <GhostButton
+                align="flex-start"
+                label="已注册但忘了密码？去找回密码"
+                color={tokens.textSecondary}
+                onPress={() => router.replace('/(auth)/forgot-password' as never)}
+              />
+            </>
+          ) : null}
+          {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-          <Pressable onPress={handleRegister} disabled={submitting} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>
-                {submitting ? '处理中...' : codeSent ? '验证并登录' : '发送验证码'}
-              </Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label={submitting ? '处理中...' : codeSent ? '验证并登录' : '发送验证码'}
+            onPress={handleRegister}
+            disabled={submitting}
+          />
         </GlassSurface>
 
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>已有账号？返回登录</Text>
-        </Pressable>
+        <GhostButton label="已有账号？返回登录" onPress={() => router.back()} />
       </KeyboardAwareScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -192,10 +247,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
-  error: { color: '#F28B82', fontSize: 13 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
-  backBtn: { alignItems: 'center', paddingVertical: 18 },
-  backText: { fontSize: 14, fontWeight: '500' },
+  error: { fontSize: 13 },
+  notice: { fontSize: 13, lineHeight: 19 },
 });

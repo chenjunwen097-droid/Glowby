@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { Screen } from '../src/components';
+import { ChevronLeft, X } from 'lucide-react-native';
+import { BackButton, IconButton, PrimaryButton, Screen } from '../src/components';
 import {
   MessageComposer,
   type ComposerToolAction,
@@ -275,15 +276,7 @@ export default function ConversationScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.gateWrap}>
-          <Pressable
-            accessibilityLabel="返回"
-            onPress={() => router.back()}
-            style={styles.backRow}
-          >
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>
-              ‹ 返回
-            </Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.gateTitle, { color: tokens.textPrimary }]}>
             伴侣聊天
           </Text>
@@ -292,8 +285,8 @@ export default function ConversationScreen() {
               ? '登录并完成配对后，即可与伴侣开启实时聊天。'
               : '完成 6 位邀请码配对后，即可与伴侣实时聊天。'}
           </Text>
-          <Pressable
-            accessibilityLabel={tier === 'guest' ? '去登录' : '去配对'}
+          <PrimaryButton
+            label={tier === 'guest' ? '去登录' : '去配对'}
             onPress={() =>
               router.push(
                 (tier === 'guest'
@@ -301,12 +294,7 @@ export default function ConversationScreen() {
                   : '/pairing') as never,
               )
             }
-            style={[styles.gateButton, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateButtonText, { color: tokens.textAccent }]}>
-              {tier === 'guest' ? '去登录' : '去配对'}
-            </Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -319,15 +307,7 @@ export default function ConversationScreen() {
         <View
           style={[styles.header, { borderBottomColor: tokens.l1Border }]}
         >
-          <Pressable
-            accessibilityLabel="返回"
-            onPress={() => router.back()}
-            style={styles.headerBack}
-          >
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>
-              ‹
-            </Text>
-          </Pressable>
+          <IconButton icon={ChevronLeft} label="返回" onPress={() => router.back()} />
           <View style={[styles.avatarBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
             {couple.partnerAvatarUrl ? (
               <Image
@@ -427,8 +407,10 @@ export default function ConversationScreen() {
                 ? `编辑消息：${quotePreviewFor(editingTarget, viewerId, Date.now())}`
                 : `引用：${quotePreviewFor(quoteTarget as ChatMessage, viewerId, Date.now())}`}
             </Text>
-            <Pressable
-              accessibilityLabel="取消引用或编辑"
+            <IconButton
+              icon={X}
+              label="取消引用或编辑"
+              size={28}
               onPress={() => {
                 setQuoteTarget(null);
                 if (editingTarget) {
@@ -436,11 +418,7 @@ export default function ConversationScreen() {
                   setDraft('');
                 }
               }}
-            >
-              <Text style={[styles.quoteBarClose, { color: tokens.textAccent }]}>
-                ✕
-              </Text>
-            </Pressable>
+            />
           </View>
         ) : null}
 
@@ -575,9 +553,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  headerBack: { width: 32, alignItems: 'center' },
-  backRow: { paddingVertical: 8 },
-  backText: { fontSize: 22, fontWeight: '700' },
   avatarBadge: {
     width: 42,
     height: 42,
@@ -630,7 +605,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   quoteBarText: { flex: 1, fontSize: 12 },
-  quoteBarClose: { fontSize: 14, fontWeight: '700' },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   mediationSheet: {
@@ -648,11 +622,4 @@ const styles = StyleSheet.create({
   gateWrap: { paddingHorizontal: 22, paddingTop: 16, gap: 14 },
   gateTitle: { fontSize: 24, fontWeight: '700' },
   gateSub: { fontSize: 14, lineHeight: 21 },
-  gateButton: {
-    alignSelf: 'flex-start',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-  },
-  gateButtonText: { fontSize: 14, fontWeight: '700' },
 });

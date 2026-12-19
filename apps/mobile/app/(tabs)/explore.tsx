@@ -1,6 +1,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
 import { GlassSurface, Screen } from '../../src/components';
 import { useCommonMemories } from '../../src/providers';
 import { ROOM_OVERVIEW_COVER } from '../../src/room/roomAssets';
@@ -24,12 +25,16 @@ export default function ExploreScreen() {
         </Text>
 
         {/* Card 1: Immersive Room (Surface L3) */}
-        <Pressable onPress={() => router.push('/room' as never)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="进入沉浸房间"
+          onPress={() => router.push('/room' as never)}
+        >
           <GlassSurface level="L3" contentStyle={styles.roomCard}>
             <View style={styles.roomCoverWrap}>
               <Image
                 source={ROOM_OVERVIEW_COVER}
-                style={StyleSheet.absoluteFill}
+                style={styles.roomCover}
                 resizeMode="cover"
               />
               <LinearGradient
@@ -48,13 +53,20 @@ export default function ExploreScreen() {
               <Text style={[styles.roomSub, { color: tokens.textSecondary }]}>
                 2400K 深夜暖灯书房、暗房冲印与 30 张双人共享照片墙
               </Text>
-              <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>推门进入 →</Text>
+              <View style={styles.ctaLinkRow}>
+                <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>推门进入</Text>
+                <ArrowRight size={15} color={tokens.textAccent} strokeWidth={2.2} />
+              </View>
             </View>
           </GlassSurface>
         </Pressable>
 
         {/* Card 2: Common Memories (Surface L2) */}
-        <Pressable onPress={() => router.push('/memories' as never)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="翻开共同回忆"
+          onPress={() => router.push('/memories' as never)}
+        >
           <GlassSurface level="L2" contentStyle={styles.memoriesCard}>
             <View style={styles.memoriesTop}>
               <Text style={[styles.memoriesTitle, { color: tokens.textPrimary }]}>共同回忆</Text>
@@ -90,7 +102,10 @@ export default function ExploreScreen() {
               {latestPreview}
             </Text>
 
-            <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>翻开回忆 →</Text>
+            <View style={styles.ctaLinkRow}>
+                <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>翻开回忆</Text>
+                <ArrowRight size={15} color={tokens.textAccent} strokeWidth={2.2} />
+              </View>
           </GlassSurface>
         </Pressable>
       </ScrollView>
@@ -108,6 +123,9 @@ const styles = StyleSheet.create({
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -8 },
   roomCard: { overflow: 'hidden' },
+  // Explicit 100% sizing: absoluteFill Image renders at intrinsic
+  // asset size on Web, showing only a dark corner slice.
+  roomCover: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   roomCoverWrap: {
     height: 184,
     overflow: 'hidden',
@@ -162,5 +180,6 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 11, fontWeight: '500' },
   previewText: { fontSize: 13, lineHeight: 19 },
-  ctaLink: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  ctaLinkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  ctaLink: { fontSize: 14, fontWeight: '700' },
 });

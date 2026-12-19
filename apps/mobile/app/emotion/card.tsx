@@ -9,12 +9,20 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { EMOTION_KEYS, type EmotionKey } from '../../src/assets/placeholderSpec';
 import { getProfileAvatarLetter, getProfileDisplayName } from '../../src/auth/authValidation';
-import { Screen } from '../../src/components';
+import { ArrowRight, Camera, ChevronLeft, ImagePlus } from 'lucide-react-native';
+import {
+  DangerButton,
+  IconButton,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { useAuth, useStatusCards } from '../../src/providers';
 import {
   EMOTION_LABELS,
@@ -121,20 +129,17 @@ export default function StatusCardEditorScreen() {
       >
         {/* Top Navigation Bar */}
         <View style={styles.header}>
-          <Pressable
+          <IconButton
+            icon={ChevronLeft}
+            label="返回"
             onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="返回"
-            style={[
-              styles.backBtn,
-              { backgroundColor: backBtnBg, borderColor: tileBorder },
-            ]}
-          >
-            <Text style={[styles.backChevron, { color: primaryInk }]}>‹</Text>
-          </Pressable>
+            style={{ backgroundColor: backBtnBg, borderColor: tileBorder, borderRadius: 12 }}
+          />
           <Text style={[styles.headerTitle, { color: primaryInk }]}>状态卡片</Text>
           <View style={styles.headerSpacer} />
         </View>
+
+        <LocalDemoBanner subject="状态卡" />
 
         {/* Taped Tilted Polaroid Card */}
         <View style={styles.polaroidStage}>
@@ -190,37 +195,27 @@ export default function StatusCardEditorScreen() {
 
               {showPhotoChoices ? (
                 <View style={styles.photoChoiceRow}>
-                  <Pressable
+                  <SecondaryButton
+                    compact
+                    label="拍照"
+                    icon={Camera}
                     onPress={() => void handlePickPhoto('camera')}
-                    style={[
-                      styles.photoChoiceBtn,
-                      { backgroundColor: pillTagBg, borderColor: tileBorder },
-                    ]}
-                  >
-                    <Text style={[styles.photoChoiceText, { color: primaryInk }]}>拍照</Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <SecondaryButton
+                    compact
+                    label="从相册选图"
+                    icon={ImagePlus}
                     onPress={() => void handlePickPhoto('library')}
-                    style={[
-                      styles.photoChoiceBtn,
-                      { backgroundColor: pillTagBg, borderColor: tileBorder },
-                    ]}
-                  >
-                    <Text style={[styles.photoChoiceText, { color: primaryInk }]}>从相册选图</Text>
-                  </Pressable>
+                  />
                   {photoUrl ? (
-                    <Pressable
+                    <DangerButton
+                      compact
+                      label="移除"
                       onPress={() => {
                         setPhotoUrl(null);
                         setShowPhotoChoices(false);
                       }}
-                      style={[
-                        styles.photoChoiceBtn,
-                        { backgroundColor: pillTagBg, borderColor: tileBorder },
-                      ]}
-                    >
-                      <Text style={[styles.photoChoiceText, { color: '#C86452' }]}>移除</Text>
-                    </Pressable>
+                    />
                   ) : null}
                 </View>
               ) : null}
@@ -252,7 +247,7 @@ export default function StatusCardEditorScreen() {
                 style={[styles.noteInput, { color: primaryInk }]}
               />
 
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
               {/* Bottom Signature Line */}
               <View style={styles.authorRow}>
@@ -329,21 +324,11 @@ export default function StatusCardEditorScreen() {
         </View>
 
         {/* Bottom Primary CTA */}
-        <Pressable
+        <PrimaryButton
+          label="预览我的状态"
+          icon={ArrowRight}
           onPress={handlePreview}
-          accessibilityRole="button"
-          accessibilityLabel="预览我的状态"
-          style={({ pressed }) => [styles.ctaWrap, pressed && styles.ctaPressed]}
-        >
-          <LinearGradient
-            colors={tokens.ctaGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0.9 }}
-            style={styles.ctaBtn}
-          >
-            <Text style={styles.ctaText}>→  预览我的状态</Text>
-          </LinearGradient>
-        </Pressable>
+        />
       </KeyboardAwareScrollView>
     </Screen>
   );
@@ -361,21 +346,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backChevron: {
-    fontSize: 24,
-    lineHeight: 26,
-    fontWeight: '400',
-    marginTop: -2,
-    marginLeft: -1,
   },
   headerTitle: {
     fontSize: 19,
@@ -472,16 +442,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  photoChoiceBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  photoChoiceText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -517,7 +477,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   error: {
-    color: '#D46854',
     fontSize: 12,
     paddingHorizontal: 4,
   },
@@ -576,26 +535,5 @@ const styles = StyleSheet.create({
   },
   emotionLabel: {
     fontSize: 11,
-  },
-  ctaWrap: {
-    height: 54,
-    borderRadius: 27,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  ctaPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.985 }],
-  },
-  ctaBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    color: '#260F00',
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
 });

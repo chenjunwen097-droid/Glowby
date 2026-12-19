@@ -10,6 +10,8 @@ import {
 } from '../state/polaroidDetail';
 import { POLAROID_NOTE_MAX_CHARS, formatSlotTag, type RoomPrintDto } from '../state/room';
 import { useThemeTokens } from '../theme';
+import { ArrowLeft, ArrowRight } from 'lucide-react-native';
+import { GhostButton, PrimaryButton, SecondaryButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface PolaroidDetailSheetProps {
@@ -116,42 +118,33 @@ export function PolaroidDetailSheet({
             </Pressable>
 
             <View style={styles.hintRow}>
-              <Pressable onPress={handleToggleFlip}>
-                <Text style={[styles.flipLink, { color: tokens.textAccent }]}>
-                  {flipped ? '← 翻回正面照片' : '翻到背面手记 →'}
-                </Text>
-              </Pressable>
+              <GhostButton
+                compact
+                label={flipped ? '翻回正面照片' : '翻到背面手记'}
+                icon={flipped ? ArrowLeft : undefined}
+                trailingIcon={flipped ? undefined : ArrowRight}
+                onPress={handleToggleFlip}
+              />
               <Text style={[styles.dimMeta, { color: tokens.textSecondary }]}>
                 {print.thumbnailWidth}×{print.thumbnailHeight} 槽位
               </Text>
             </View>
 
             <View style={styles.actions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                label="从墙上取下"
                 onPress={() => {
                   onRemove(print.slotIndex);
                 }}
-                style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>
-                  从墙上取下
-                </Text>
-              </Pressable>
-              <Pressable
+              />
+              <PrimaryButton
+                flex
+                label="保存并收起"
                 onPress={() => {
                   onSaveNote(print.slotIndex, resolvePolaroidSaveNote(syncedSession, print));
                 }}
-                style={styles.primaryWrap}
-              >
-                <LinearGradient
-                  colors={tokens.ctaGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.primaryBtn}
-                >
-                  <Text style={styles.primaryText}>保存并收起</Text>
-                </LinearGradient>
-              </Pressable>
+              />
             </View>
             <Text style={[styles.safeNote, { color: tokens.textSecondary }]}>
               取下仅从共享照片墙移除，不会删除原共同回忆、状态卡或聊天照片。
@@ -259,44 +252,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  flipLink: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
   dimMeta: {
     fontSize: 11,
   },
   actions: {
     flexDirection: 'row',
     gap: 10,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  primaryWrap: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
   },
   safeNote: {
     fontSize: 11,

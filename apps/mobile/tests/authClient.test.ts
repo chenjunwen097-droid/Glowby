@@ -99,7 +99,7 @@ test('couples invite/join/unlink/restore/consent map relationship times to ISO',
   };
   const { transport, calls } = recordingTransport((call) => {
     if (call.url.endsWith('/couples/invite')) {
-      return { status: 200, data: { code: '042069' } };
+      return { status: 200, data: { code: '042069', expires_at: 1766102400 } };
     }
     return { status: 200, data: relationship };
   });
@@ -110,13 +110,17 @@ test('couples invite/join/unlink/restore/consent map relationship times to ISO',
     tokenStorage: storage,
   });
 
-  await expect(client.createInvite()).resolves.toEqual({ code: '042069' });
+  await expect(client.createInvite()).resolves.toEqual({
+    code: '042069',
+    expiresAt: '2025-12-19T00:00:00.000Z',
+  });
   const joined = await client.joinCouple('042069', 'c-old');
   expect(joined).toEqual({
     coupleId: 'c1',
     unlinkedAt: '2025-12-19T00:00:00.000Z',
     purgeAfterAt: '2026-01-18T00:00:00.000Z',
     monitoringConsentAt: null,
+    partnerMonitoringConsentAt: null,
     undo: true,
   });
   await client.unlinkCouple();
@@ -162,6 +166,7 @@ test('me() maps user switches and relationship', async () => {
       nickname: '小满',
       avatarUrl: null,
       avatarKey: null,
+      gender: null,
       vocalEmotionEnabled: true,
       roomCopresenceEnabled: false,
     },

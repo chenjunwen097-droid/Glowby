@@ -1,10 +1,10 @@
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { EMOTION_ASSETS } from '../assets/emotionAssets';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MaskedCapsuleView } from '../state/capsule';
-import { EMOTION_LABELS } from '../state/statusCard';
 import { useThemeTokens } from '../theme';
+import { CapsuleArt } from './CapsuleArt';
 import { CapsuleAudioPlayer } from './CapsuleAudioPlayer';
+import { X } from 'lucide-react-native';
+import { IconButton, PrimaryButton, SecondaryButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface CapsuleUnsealSheetProps {
@@ -50,32 +50,26 @@ export function CapsuleUnsealSheet({
         >
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              {capsule.emotion ? (
-                <Image source={EMOTION_ASSETS[capsule.emotion]} style={styles.emotionIcon} />
-              ) : null}
+              <CapsuleArt size={44} glowing={capsule.isSealed} />
               <View>
                 <Text style={[styles.title, { color: tokens.textPrimary }]}>
                   {capsule.senderLabel}
                 </Text>
                 <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-                  {capsule.emotion ? EMOTION_LABELS[capsule.emotion] : '封存信件'}
+                  {'封存信件'}
                   {capsule.isWelcomeDemo ? ' · 内置演示' : ''}
                 </Text>
               </View>
             </View>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text style={[styles.closeText, { color: tokens.textSecondary }]}>✕</Text>
-            </Pressable>
+            <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
           </View>
 
           {showSealedCover ? (
             <View style={styles.sealedBox}>
-              <View style={[styles.waxSeal, { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg }]}>
-                <Text style={[styles.waxText, { color: tokens.textAccent }]}>封</Text>
-              </View>
+              <CapsuleArt size={120} glowing />
               <Text style={[styles.sealedHint, { color: tokens.textSecondary }]}>
                 {capsule.isDelivered
-                  ? '这枚情感胶囊已送达，轻点拆封后才能看到里面写了什么。'
+                  ? '这枚情感胶囊已封存（本机演示），轻点拆封后才能看到里面写了什么。'
                   : '尚未到达定时寄出时间，内容处于严密保护中。'}
               </Text>
               {capsule.hasVoice ? (
@@ -84,16 +78,7 @@ export function CapsuleUnsealSheet({
                 </Text>
               ) : null}
               {canUnseal ? (
-                <Pressable onPress={() => onUnseal(capsule.id)} style={styles.ctaWrap}>
-                  <LinearGradient
-                    colors={tokens.ctaGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.ctaBtn}
-                  >
-                    <Text style={styles.ctaText}>轻点拆封</Text>
-                  </LinearGradient>
-                </Pressable>
+                <PrimaryButton label="轻点拆封" onPress={() => onUnseal(capsule.id)} />
               ) : null}
             </View>
           ) : (
@@ -125,24 +110,16 @@ export function CapsuleUnsealSheet({
 
               <View style={styles.footerActions}>
                 {canArchive ? (
-                  <Pressable
+                  <SecondaryButton
+                    flex
+                    label="收进年轮册"
                     onPress={() => {
                       onArchive(capsule.id);
                       onClose();
                     }}
-                    style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                  >
-                    <Text style={[styles.secondaryText, { color: tokens.textAccent }]}>
-                      收进年轮册
-                    </Text>
-                  </Pressable>
+                  />
                 ) : null}
-                <Pressable
-                  onPress={onClose}
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>合上</Text>
-                </Pressable>
+                <SecondaryButton flex label="合上" onPress={onClose} />
               </View>
             </ScrollView>
           )}
@@ -178,43 +155,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  emotionIcon: { width: 34, height: 34 },
   title: { fontSize: 16, fontWeight: '700' },
   subtitle: { fontSize: 12 },
-  closeText: { fontSize: 18, paddingHorizontal: 4 },
   sealedBox: {
     alignItems: 'center',
     paddingVertical: 14,
     gap: 12,
   },
-  waxSeal: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  waxText: { fontSize: 24, fontWeight: '800' },
   sealedHint: {
     fontSize: 13,
     lineHeight: 20,
     textAlign: 'center',
   },
   voiceTag: { fontSize: 12, fontWeight: '600' },
-  ctaWrap: {
-    width: '100%',
-    height: 46,
-    borderRadius: 23,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  ctaBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
   bodyScroll: { maxHeight: 360 },
   bodyContent: { gap: 14 },
   letterText: { fontSize: 15, lineHeight: 24 },
@@ -231,13 +184,4 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
-  secondaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { fontSize: 14, fontWeight: '600' },
 });

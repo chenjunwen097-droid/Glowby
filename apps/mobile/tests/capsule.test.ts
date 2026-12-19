@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@jest/globals';
 import {
   CAPSULE_MAX_AUDIO_SECONDS,
@@ -7,7 +9,10 @@ import {
   canProceedToPreview,
   clampScheduleMs,
   createCapsuleFromDraft,
+  createEmptyCapsuleDraft,
   createWelcomeDemoCapsule,
+  getCapsuleScheduleParts,
+  stepCapsuleScheduleField,
   formatCapsuleScheduleLabel,
   maskCapsuleForViewer,
   partitionCapsules,
@@ -195,4 +200,85 @@ test('welcome demo capsule has no audio and ring archive activates at 7 days or 
   expect(partitioned.receivedRing).toHaveLength(1);
   expect(partitioned.sentActive).toHaveLength(1);
   expect(partitioned.sentRing).toHaveLength(0);
+});
+
+test('#69 胶囊不再带心情：空 draft/欢迎胶囊/落库 emotion 恒为空，存量 draft 心情被丢弃', () => {
+  const nowMs = Date.UTC(2026, 11, 19, 2, 0, 0);
+  expect(createEmptyCapsuleDraft().emotion).toBeNull();
+  expect(createWelcomeDemoCapsule(nowMs).emotion).toBeNull();
+  const legacy = createCapsuleFromDraft(
+    {
+      emotion: 'missing',
+      content: '存量演示数据',
+      audioUrl: null,
+      audioDurationSec: null,
+      transcript: null,
+      scheduleMode: 'immediate',
+      scheduledDeliverAt: null,
+    },
+    { senderId: 'u-1', recipientId: 'u-2', nowMs },
+  );
+  expect(legacy.emotion).toBeNull();
+});
+
+test('#69 定时年月日时分步进：分钟精度、过去不可选、超 72h 拦截文案', () => {
+  // 2026-12-19 10:30 Asia/Shanghai
+  const nowMs = Date.UTC(2026, 11, 19, 2, 30, 0);
+  expect(getCapsuleScheduleParts(nowMs)).toEqual({
+    year: 2026,
+    month: 12,
+    day: 19,
+    hour: 10,
+    minute: 30,
+  });
+  // 各字段步进
+  expect(stepCapsuleScheduleField(nowMs, 'minute', 1, nowMs).ms).toBe(nowMs + 60 * 1000);
+  expect(stepCapsuleScheduleField(nowMs, 'hour', 1, nowMs).ms).toBe(nowMs + 3600 * 1000);
+  expect(stepCapsuleScheduleField(nowMs, 'day', 1, nowMs).ms).toBe(nowMs + 24 * 3600 * 1000);
+  // 过去不可选：值不变 + 文案
+  const past = stepCapsuleScheduleField(nowMs, 'minute', -1, nowMs);
+  expect(past.ms).toBe(nowMs);
+  expect(past.error).toContain('不能早于当前');
+  // 超 72h 拦截：恰好 +72h 可选，再 +1 分钟被拦且值不变
+  const maxMs = nowMs + CAPSULE_MAX_SCHEDULE_MS;
+  expect(stepCapsuleScheduleField(maxMs - 60 * 1000, 'minute', 1, nowMs)).toEqual({
+    ms: maxMs,
+    error: null,
+  });
+  const over = stepCapsuleScheduleField(maxMs, 'minute', 1, nowMs);
+  expect(over.ms).toBe(maxMs);
+  expect(over.error).toContain('72 小时');
+  // 年/月步进必然超 72h 或落入过去，同样被拦
+  expect(stepCapsuleScheduleField(nowMs, 'month', 1, nowMs).error).toContain('72 小时');
+  expect(stepCapsuleScheduleField(nowMs, 'year', -1, nowMs).error).toContain('不能早于当前');
+});
+
+test('#69 补充 UI 源码守卫：无心情区/偏移按钮/固定 540，列表 68dp 与预览 160dp 胶囊资产', () => {
+  const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
+  const sheet = read('src/components/CapsuleSealSheet.tsx');
+  expect(sheet).not.toContain('心情贴纸');
+  expect(sheet).not.toContain('EMOTION_KEYS');
+  expect(sheet).not.toContain('QUICK_OFFSETS');
+  expect(sheet).not.toContain('+15分');
+  expect(sheet).not.toContain('maxHeight: 540');
+  expect(sheet).toContain('useWindowDimensions');
+  for (const label of ['年', '月', '日', '时', '分']) {
+    expect(sheet).toContain(`label: '${label}'`);
+  }
+  const list = read('app/emotion/capsule.tsx');
+  expect(list).not.toContain('EMOTION_ASSETS');
+  expect(list).not.toContain('EMOTION_LABELS');
+  expect(list).toContain('CapsuleArt');
+  expect(list).toContain('size={68}');
+  const result = read('app/emotion/capsule-result.tsx');
+  expect(result).not.toContain('EMOTION_ASSETS');
+  expect(result).not.toContain('waxSeal');
+  expect(result).toContain('size={160}');
+  expect(result).toContain('轻点试拆封');
+  const unseal = read('src/components/CapsuleUnsealSheet.tsx');
+  expect(unseal).not.toContain('EMOTION_ASSETS');
+  expect(unseal).not.toContain('EMOTION_LABELS');
+  const art = read('src/components/CapsuleArt.tsx');
+  expect(art).toContain('artifact-capsule-dark.png');
+  expect(art).toContain('artifact-capsule-light.png');
 });

@@ -7,6 +7,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ChevronLeft, RefreshCw } from 'lucide-react-native';
+import { GhostButton, IconButton, SecondaryButton } from '../components/Buttons';
 import { AgentComposer, type ComposerVoiceResult } from '../components/composer';
 import { useAuth } from '../providers/AuthProvider';
 import { useThemeTokens } from '../theme';
@@ -262,11 +264,16 @@ export function MaMaiChatContent({
       ]}
     >
       <View style={styles.header}>
-        <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-          <Text style={[styles.closeText, { color: tokens.textSecondary }]}>
-            {variant === 'sheet' ? '收起' : '‹'}
-          </Text>
-        </Pressable>
+        {variant === 'sheet' ? (
+          <GhostButton
+            compact
+            label="收起"
+            color={tokens.textSecondary}
+            onPress={onClose}
+          />
+        ) : (
+          <IconButton icon={ChevronLeft} label="返回" size={34} onPress={onClose} />
+        )}
         <View style={styles.avatarWrap}>
           <Image source={MAMAI_AVATAR} style={styles.headerAvatar} resizeMode="contain" />
           <View style={styles.onlineDot} />
@@ -275,18 +282,8 @@ export function MaMaiChatContent({
           <Text style={[styles.headerTitle, { color: tokens.textPrimary }]}>麦麦</Text>
           <Text style={[styles.headerSub, { color: tokens.textSecondary }]}>你的私密关系助手</Text>
         </View>
-        <Pressable
-          onPress={handleNewTopic}
-          style={[styles.pillBtn, { borderColor: tokens.l1Border }]}
-        >
-          <Text style={[styles.pillText, { color: tokens.textAccent }]}>新话题</Text>
-        </Pressable>
-        <Pressable
-          onPress={handleOpenPreferences}
-          style={[styles.pillBtn, { borderColor: tokens.l1Border }]}
-        >
-          <Text style={[styles.pillText, { color: tokens.textAccent }]}>守护与偏好</Text>
-        </Pressable>
+        <SecondaryButton compact label="新话题" onPress={handleNewTopic} />
+        <SecondaryButton compact label="守护与偏好" onPress={handleOpenPreferences} />
       </View>
 
       <FlatList
@@ -336,13 +333,12 @@ export function MaMaiChatContent({
                   </Text>
                 </Pressable>
               ))}
-              <Pressable
+              <GhostButton
+                compact
+                label="换一组"
+                icon={RefreshCw}
                 onPress={() => setIcebreakerGroup(icebreakers.nextGroupIndex)}
-                hitSlop={8}
-                style={styles.refreshBtn}
-              >
-                <Text style={[styles.refreshText, { color: tokens.textAccent }]}>换一组</Text>
-              </Pressable>
+              />
             </View>
           ) : undefined
         }
@@ -377,8 +373,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  closeBtn: { minWidth: 28, alignItems: 'center' },
-  closeText: { fontSize: 16, fontWeight: '600' },
   avatarWrap: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   headerAvatar: { width: 36, height: 36 },
   onlineDot: {
@@ -393,8 +387,6 @@ const styles = StyleSheet.create({
   headerTitles: { flex: 1, gap: 1 },
   headerTitle: { fontSize: 15, fontWeight: '700' },
   headerSub: { fontSize: 11 },
-  pillBtn: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  pillText: { fontSize: 12, fontWeight: '600' },
   list: { flex: 1 },
   listContent: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   demoWrap: { gap: 10, marginBottom: 6 },
@@ -411,8 +403,6 @@ const styles = StyleSheet.create({
   icebreakerWrap: { gap: 8, marginTop: 6 },
   icebreaker: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11 },
   icebreakerText: { fontSize: 13 },
-  refreshBtn: { alignSelf: 'center', paddingVertical: 4 },
-  refreshText: { fontSize: 12, fontWeight: '600' },
   safetyCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6, marginTop: 10 },
   safetyTitle: { fontSize: 14, fontWeight: '700' },
   safetyText: { fontSize: 12, lineHeight: 17 },

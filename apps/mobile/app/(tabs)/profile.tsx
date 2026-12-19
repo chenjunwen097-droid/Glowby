@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   getProfileAvatarLetter,
   getProfileDisplayName,
   shouldShowGuestDisclaimer,
 } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { ChevronRight } from 'lucide-react-native';
+import { GlassSurface, Screen, SecondaryButton } from '../../src/components';
 import { AppIcon, AppIconTile } from '../../src/components/AppIcon';
 import { useAuth, useCouple } from '../../src/providers';
 import { getCooldownRemainingDays } from '../../src/state/pairing';
@@ -93,7 +94,9 @@ export default function ProfileScreen() {
         <Pressable onPress={handleProfileCardPress}>
           <GlassSurface level="L2" contentStyle={styles.profileCard}>
             <View style={[styles.avatarBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
-              {user ? (
+              {user?.avatarUrl ? (
+                <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
+              ) : user ? (
                 <Text style={[styles.avatarLetter, { color: tokens.textAccent }]}>
                   {avatarLetter}
                 </Text>
@@ -190,7 +193,7 @@ export default function ProfileScreen() {
           >
             <AppIconTile name="shield" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>麦麦守护与偏好</Text>
-            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+            <ChevronRight size={16} color={tokens.textSecondary} strokeWidth={2} />
           </Pressable>
 
           <Pressable
@@ -199,18 +202,19 @@ export default function ProfileScreen() {
           >
             <AppIconTile name="key" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>账号与安全</Text>
-            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+            <ChevronRight size={16} color={tokens.textSecondary} strokeWidth={2} />
           </Pressable>
 
           <Pressable onPress={handleDollConnectPress} style={styles.settingRowLast}>
             <AppIconTile name="bluetooth" mode={mode} />
             <Text style={[styles.settingLabel, { color: tokens.textPrimary }]}>连接玩偶</Text>
-            <Text style={[styles.settingValue, { color: tokens.textSecondary }]}>›</Text>
+            <ChevronRight size={16} color={tokens.textSecondary} strokeWidth={2} />
           </Pressable>
         </GlassSurface>
 
         {/* 6. Bottom auth button */}
-        <Pressable
+        <SecondaryButton
+          label={isGuest ? '登录 / 注册' : '退出登录'}
           onPress={() => {
             if (isGuest) {
               router.push('/(auth)/login' as never);
@@ -218,12 +222,7 @@ export default function ProfileScreen() {
               void signOut();
             }
           }}
-          style={[styles.bottomBtn, { borderColor: tokens.l1Border }]}
-        >
-          <Text style={[styles.bottomBtnText, { color: tokens.textPrimary }]}>
-            {isGuest ? '登录 / 注册' : '退出登录'}
-          </Text>
-        </Pressable>
+        />
       </ScrollView>
     </Screen>
   );
@@ -246,9 +245,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 999 },
   avatarLetter: { fontSize: 18, fontWeight: '700' },
   profileInfo: { flex: 1, gap: 3 },
   nickname: { fontSize: 17, fontWeight: '700' },
@@ -300,13 +301,4 @@ const styles = StyleSheet.create({
   },
   settingLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
   settingValue: { fontSize: 13 },
-  bottomBtn: {
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  bottomBtnText: { fontSize: 14, fontWeight: '600' },
 });

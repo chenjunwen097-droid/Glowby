@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   Image,
+  type ImageSourcePropType,
   Modal,
   Pressable,
   ScrollView,
@@ -9,10 +13,21 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
+import { ChevronRight, CircleX, Heart, PenLine, X } from 'lucide-react-native';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import {
+  DangerButton,
+  DollGlowDot,
+  GhostButton,
+  GlassSurface,
+  IconButton,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
+import { AdaptiveStatusPhoto } from '../../src/components/AdaptiveStatusPhoto';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
@@ -22,7 +37,13 @@ import {
   getRemainingHoursLabel,
   isStatusCardActive,
 } from '../../src/state/statusCard';
-import { useThemeMode, useThemeTokens } from '../../src/theme';
+import { resolvePartnerLamp } from '../../src/state/dollLight';
+import { useThemeMode, useThemeTokens, type ThemeMode } from '../../src/theme';
+import {
+  HOME_ARTIFACT,
+  computeArtifactBreathRatio,
+  getHomeArtifactVisual,
+} from '../../src/theme/homeArtifact';
 
 const AMBIENT_GLOW = require('../../assets/home/amber-glow-soft.png');
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
@@ -33,6 +54,105 @@ const ARTIFACT_DOLL_LIGHT = require('../../assets/home/artifact-doll-light.png')
 const ARTIFACT_CAPSULE_DARK = require('../../assets/home/artifact-capsule-dark.png');
 const ARTIFACT_CAPSULE_LIGHT = require('../../assets/home/artifact-capsule-light.png');
 
+/**
+ * 首页双卡入口资产 (#71): 92dp 本体静止保锐利, 底层 halo 按全局呼吸
+ * 口径 (4s / 下限 0.15) 呼吸并以 delayMs 错峰; 浅色加柔和底衬盘
+ * 拉开奶油色主体与奶油卡面的边缘对比。减动效时停在中位静态光晕。
+ */
+function QuickArtifact({
+  source,
+  mode,
+  glowColor,
+  delayMs,
+}: {
+  source: ImageSourcePropType;
+  mode: ThemeMode;
+  glowColor: string;
+  delayMs: number;
+}) {
+  const visual = getHomeArtifactVisual(mode);
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let cancelled = false;
+    let animation: Animated.CompositeAnimation | null = null;
+    const halfPeriod = HOME_ARTIFACT.breathPeriodMs / 2;
+    const step = (toValue: number) =>
+      Animated.timing(progress, {
+        toValue,
+        duration: halfPeriod,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      });
+    const startLoop = () => {
+      if (cancelled) return;
+      animation = Animated.sequence([
+        Animated.delay(delayMs),
+        Animated.loop(Animated.sequence([step(1), step(0)])),
+      ]);
+      animation.start();
+    };
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (cancelled) return;
+        if (reduced) {
+          progress.setValue(0.65);
+          return;
+        }
+        startLoop();
+      })
+      .catch(startLoop);
+    return () => {
+      cancelled = true;
+      animation?.stop();
+    };
+  }, [delayMs, progress]);
+
+  const haloOpacity = progress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 0.5, 1].map(
+      (p) => visual.haloPeakOpacity * computeArtifactBreathRatio(p),
+    ),
+  });
+  const haloScale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1.06],
+  });
+
+  return (
+    <View style={styles.artifactWrap}>
+      <Animated.Image
+        source={AMBIENT_GLOW}
+        tintColor={glowColor}
+        style={[
+          styles.artifactHalo,
+          {
+            width: visual.haloSize,
+            height: visual.haloSize,
+            opacity: haloOpacity,
+            transform: [{ scale: haloScale }],
+          },
+        ]}
+        resizeMode="contain"
+        pointerEvents="none"
+      />
+      {visual.backdropColor ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.artifactBackdrop,
+            {
+              backgroundColor: visual.backdropColor,
+              borderColor: visual.backdropBorderColor ?? 'transparent',
+            },
+          ]}
+        />
+      ) : null}
+      <Image source={source} style={styles.artifactIcon} resizeMode="contain" />
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const mode = useThemeMode();
   const tokens = useThemeTokens(mode);
@@ -40,22 +160,27 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const compact = height < 760;
 
-  const { requestAccess } = useAuth();
-  const { myState, partnerState, dndEnabled } = useDoll();
+  const { tier, requestAccess } = useAuth();
+  const { myState, partnerState, partnerStateKnown, dndEnabled } = useDoll();
+  const partnerLamp = resolvePartnerLamp(tier, partnerState, partnerStateKnown);
   const { myCard, partnerCard, removeMyCard } = useStatusCards();
 
   const [selectedCard, setSelectedCard] = useState<{
     card: StatusCardDto;
     isOwn: boolean;
   } | null>(null);
-  const [inlineHint, setInlineHint] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
+  const closeSelectedCard = () => {
+    setConfirmingRemove(false);
+    setSelectedCard(null);
+  };
   const layout = getHomeStatusLayout(myCard, partnerCard);
 
   const handleMaMaiShortcut = () => {
     const decision = requestAccess('mamai_chat', '/mamai');
     if (decision.outcome === 'allow') {
-      setInlineHint('麦麦私密对话将在 FE-08 接入');
+      router.push('/mamai' as never);
     }
   };
 
@@ -82,13 +207,19 @@ export default function HomeScreen() {
           <View style={styles.headerRight}>
             <View style={styles.dollStack}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="查看 TA 的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
-                <DollGlowDot state={partnerState} size={8} />
-                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>TA 状态</Text>
+                <DollGlowDot state={partnerLamp.dotState} size={8} />
+                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>
+                  {partnerLamp.label}
+                </Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="查看我的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
@@ -98,6 +229,8 @@ export default function HomeScreen() {
             </View>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开麦麦私密对话"
               onPress={handleMaMaiShortcut}
               style={[styles.mamaiBtn, { borderColor: tokens.l1Border, backgroundColor: tokens.mamaiBtnBg }]}
             >
@@ -116,30 +249,21 @@ export default function HomeScreen() {
               <Text style={[styles.heroTitle, { color: tokens.textPrimary }]}>
                 今天过得怎么样？
               </Text>
-              <Text style={[styles.heroSub, { color: tokens.textSecondary }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.heroSub, { color: tokens.textSecondary }]}
+              >
                 选一张照片和心情，分享你的状态
               </Text>
             </View>
-            <Pressable
+            <PrimaryButton
+              compact
+              label="写下此刻心情"
+              accessibilityLabel="写下此刻心情"
+              trailingIcon={ChevronRight}
               onPress={() => router.push('/emotion/card' as never)}
-              style={[
-                styles.heroCtaWrap,
-                { shadowColor: tokens.ctaBloomColor },
-              ]}
-            >
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.heroCta}
-              >
-                <View
-                  pointerEvents="none"
-                  style={[styles.heroCtaHighlight, { backgroundColor: tokens.ctaHighlight }]}
-                />
-                <Text style={styles.heroCtaText}>写下此刻心情 ›</Text>
-              </LinearGradient>
-            </Pressable>
+              style={styles.heroCtaWrap}
+            />
           </View>
           <View style={styles.heroArtWrap}>
             <Image
@@ -161,15 +285,22 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
-            <Pressable onPress={() => router.push('/emotion/card' as never)}>
-              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-                双方可见 · 48 小时后下线 ›
-              </Text>
-            </Pressable>
+            <GhostButton
+              compact
+              label="本机演示 · 不会同步 · 48 小时后下线"
+              trailingIcon={ChevronRight}
+              color={tokens.textSecondary}
+              accessibilityLabel="写状态卡，本机演示不会同步，48 小时后下线"
+              onPress={() => router.push('/emotion/card' as never)}
+            />
           </View>
 
           {layout === 'empty' ? (
-            <Pressable onPress={() => router.push('/emotion/card' as never)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="还没有状态卡，点这里写下此刻心情"
+              onPress={() => router.push('/emotion/card' as never)}
+            >
               <GlassSurface level="L1" contentStyle={styles.emptyStatusCard}>
                 <AppIcon name="cloudUpload" mode={mode} size={30} />
                 <View style={styles.emptyTextWrap}>
@@ -177,7 +308,7 @@ export default function HomeScreen() {
                     还没有此刻的状态卡片
                   </Text>
                   <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-                    点这里留下一句今天的心情或照片，48 小时内彼此可见
+                    点这里留下一句今天的心情或照片（本机演示，48 小时后下线，不会同步给 TA）
                   </Text>
                 </View>
               </GlassSurface>
@@ -188,7 +319,11 @@ export default function HomeScreen() {
               if (!activeCard) return null;
               const isOwn = activeCard.id === myCard?.id;
               return (
-                <Pressable onPress={() => setSelectedCard({ card: activeCard, isOwn })}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`查看${isOwn ? '我' : 'TA'}的状态卡：${EMOTION_LABELS[activeCard.emotion]}`}
+                  onPress={() => setSelectedCard({ card: activeCard, isOwn })}
+                >
                   <GlassSurface level="L2" contentStyle={styles.singleStatusCard}>
                     <Image
                       source={EMOTION_ASSETS[activeCard.emotion]}
@@ -228,6 +363,8 @@ export default function HomeScreen() {
                 return (
                   <Pressable
                     key={currentCard.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`查看${item.label}的状态卡：${EMOTION_LABELS[currentCard.emotion]}`}
                     onPress={() => setSelectedCard({ card: currentCard, isOwn: item.isOwn })}
                     style={styles.halfCardWrap}
                   >
@@ -262,13 +399,18 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
-            <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-              轻轻开始就好 <Text style={{ color: tokens.textAccent }}>♡</Text>
-            </Text>
+            <View style={styles.sectionMetaRow}>
+              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
+                轻轻开始就好
+              </Text>
+              <Heart size={13} color={tokens.textAccent} strokeWidth={2} />
+            </View>
           </View>
 
           <View style={styles.pairRow}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开玩偶灯语"
               onPress={() => router.push('/doll/light' as never)}
               style={styles.halfCardWrap}
             >
@@ -276,132 +418,185 @@ export default function HomeScreen() {
                 <View style={[styles.linkBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
                   <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
                 </View>
-                <View style={styles.artifactWrap}>
-                  <Image
-                    source={AMBIENT_GLOW}
-                    tintColor={tokens.glowWarmColor}
-                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
-                    resizeMode="contain"
-                    pointerEvents="none"
-                  />
-                  <Image
-                    source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
-                    style={styles.artifactIcon}
-                    resizeMode="contain"
-                  />
-                </View>
+                <QuickArtifact
+                  source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
+                  mode={mode}
+                  glowColor={tokens.glowWarmColor}
+                  delayMs={0}
+                />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  轻拍传暖 · 同频状态
+                  轻拍传暖 · 本机演示
                 </Text>
               </GlassSurface>
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开情感胶囊"
               onPress={() => router.push('/emotion/capsule' as never)}
               style={styles.halfCardWrap}
             >
               <GlassSurface level="L2" contentStyle={styles.quickCard}>
-                <View style={styles.artifactWrap}>
-                  <Image
-                    source={AMBIENT_GLOW}
-                    tintColor={tokens.glowWarmColor}
-                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
-                    resizeMode="contain"
-                    pointerEvents="none"
-                  />
-                  <Image
-                    source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
-                    style={styles.artifactIcon}
-                    resizeMode="contain"
-                  />
-                </View>
+                <QuickArtifact
+                  source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
+                  mode={mode}
+                  glowColor={tokens.glowWarmColor}
+                  delayMs={HOME_ARTIFACT.staggerMs}
+                />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  封存心意 · 定时寄出
+                  封存心意 · 本机演示
                 </Text>
               </GlassSurface>
             </Pressable>
           </View>
         </View>
 
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
       </ScrollView>
 
-      {/* Opaque Polaroid Detail Modal */}
+      {/* Opaque Polaroid Detail Modal (AUDIT-15: old showcase layout) */}
       <Modal
         transparent
         animationType="fade"
-        visible={selectedCard !== null}
-        onRequestClose={() => setSelectedCard(null)}
+        visible={selectedCard !== null && !confirmingRemove}
+        onRequestClose={closeSelectedCard}
       >
         <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityLabel="关闭状态卡片背景"
+            onPress={closeSelectedCard}
+            style={StyleSheet.absoluteFill}
+          />
           {selectedCard ? (
-            <GlassSurface
-              level="L2"
-              opaque
-              borderRadius={24}
-              style={styles.modalOuter}
-              contentStyle={styles.modalCard}
-            >
-              <View style={styles.modalHeader}>
-                <Image
-                  source={EMOTION_ASSETS[selectedCard.card.emotion]}
-                  style={styles.modalEmotionIcon}
+            <View style={styles.modalWrap}>
+              <GlassSurface
+                level="L2"
+                opaque
+                borderRadius={24}
+                contentStyle={styles.modalCard}
+              >
+                <IconButton
+                  icon={X}
+                  label="收起状态卡片"
+                  size={30}
+                  onPress={closeSelectedCard}
+                  style={styles.modalDismissIcon}
                 />
-                <View style={styles.modalHeaderText}>
-                  <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
-                    {selectedCard.isOwn ? '我的状态卡' : 'TA 的状态卡'} ·{' '}
-                    {EMOTION_LABELS[selectedCard.card.emotion]}
-                  </Text>
-                  <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
-                    {getRemainingHoursLabel(selectedCard.card)}
-                  </Text>
+                <View style={styles.modalHeader}>
+                  <Image
+                    source={EMOTION_ASSETS[selectedCard.card.emotion]}
+                    style={styles.modalEmotionIcon}
+                  />
+                  <View style={styles.modalHeaderText}>
+                    <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+                      {selectedCard.isOwn ? '我的状态卡' : 'TA 的状态卡'} ·{' '}
+                      {EMOTION_LABELS[selectedCard.card.emotion]}
+                    </Text>
+                    <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
+                      {getRemainingHoursLabel(selectedCard.card)}
+                    </Text>
+                  </View>
                 </View>
-              </View>
 
-              {selectedCard.card.photoUrl ? (
-                <Image source={{ uri: selectedCard.card.photoUrl }} style={styles.modalPhoto} />
-              ) : null}
+                {selectedCard.card.photoUrl ? (
+                  <AdaptiveStatusPhoto
+                    accessibilityLabel="状态卡片大图"
+                    uri={selectedCard.card.photoUrl}
+                    maxHeight={340}
+                    borderRadius={18}
+                  />
+                ) : null}
 
-              <Text style={[styles.modalNote, { color: tokens.textPrimary }]}>
-                {selectedCard.card.note}
-              </Text>
+                <Text style={[styles.modalNote, { color: tokens.textPrimary }]}>
+                  {selectedCard.card.note}
+                </Text>
+              </GlassSurface>
 
               <View style={styles.modalActions}>
                 {selectedCard.isOwn ? (
                   <>
-                    <Pressable
+                    <DangerButton
+                      accessibilityLabel="取消状态"
+                      label="取消状态"
+                      icon={CircleX}
+                      flex
+                      height={48}
+                      style={styles.modalActionBtn}
+                      onPress={() => setConfirmingRemove(true)}
+                    />
+                    <SecondaryButton
+                      accessibilityLabel="更换状态"
+                      label="更换状态"
+                      icon={PenLine}
+                      flex
+                      height={48}
+                      style={styles.modalActionBtn}
                       onPress={() => {
-                        removeMyCard();
-                        setSelectedCard(null);
-                      }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={{ color: '#F28B82', fontWeight: '600' }}>撤下状态卡</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        setSelectedCard(null);
+                        closeSelectedCard();
                         router.push('/emotion/card' as never);
                       }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={{ color: tokens.textAccent, fontWeight: '600' }}>发新卡覆盖</Text>
-                    </Pressable>
+                    />
                   </>
-                ) : null}
-                <Pressable
-                  onPress={() => setSelectedCard(null)}
-                  style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={{ color: tokens.textSecondary }}>关闭</Text>
-                </Pressable>
+                ) : (
+                  <SecondaryButton
+                    accessibilityLabel="关闭状态卡片"
+                    label="关闭"
+                    flex
+                    height={48}
+                    style={styles.modalActionBtn}
+                    onPress={closeSelectedCard}
+                  />
+                )}
               </View>
-            </GlassSurface>
+            </View>
           ) : null}
+        </View>
+      </Modal>
+
+      {/* AUDIT-15: two-step confirmation before removing my status card */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={confirmingRemove}
+        onRequestClose={() => setConfirmingRemove(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <GlassSurface
+            level="L2"
+            opaque
+            borderRadius={24}
+            style={styles.modalOuter}
+            contentStyle={styles.modalCard}
+          >
+            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+              确认取消当前状态？
+            </Text>
+            <Text style={[styles.modalNote, { color: tokens.textSecondary }]}>
+              这只会撤下首页的当前状态展示（本机演示），不会同步给 TA。
+            </Text>
+            <View style={styles.modalActions}>
+              <SecondaryButton
+                accessibilityLabel="取消撤下"
+                label="取消"
+                flex
+                height={48}
+                style={styles.modalActionBtn}
+                onPress={() => setConfirmingRemove(false)}
+              />
+              <DangerButton
+                accessibilityLabel="确认取消状态"
+                label="确认取消"
+                flex
+                height={48}
+                style={styles.modalActionBtn}
+                onPress={() => {
+                  removeMyCard();
+                  closeSelectedCard();
+                }}
+              />
+            </View>
+          </GlassSurface>
         </View>
       </Modal>
     </Screen>
@@ -470,28 +665,18 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  heroCta: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  heroCtaHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: StyleSheet.hairlineWidth,
-  },
-  heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
   heroHalo: { position: 'absolute', width: 190, height: 190 },
-  heroArt: { width: 128, height: 96 },
+  heroArt: { width: 112, height: 84 },
   artifactWrap: { alignItems: 'center', justifyContent: 'center' },
-  artifactHalo: { position: 'absolute', width: 128, height: 128 },
+  artifactHalo: { position: 'absolute' },
+  artifactBackdrop: {
+    position: 'absolute',
+    width: HOME_ARTIFACT.backdropSize,
+    height: HOME_ARTIFACT.backdropSize,
+    borderRadius: HOME_ARTIFACT.backdropSize / 2,
+    borderWidth: 1,
+  },
   heroArtCompact: { width: 110, height: 82 },
   sectionBlock: { gap: 14 },
   sectionHeader: {
@@ -502,6 +687,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   sectionMeta: { fontSize: 12 },
+  sectionMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   emptyStatusCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -554,10 +740,9 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   linkBadgeText: { fontSize: 10, fontWeight: '700' },
-  artifactIcon: { width: 72, height: 72 },
+  artifactIcon: { width: HOME_ARTIFACT.iconSize, height: HOME_ARTIFACT.iconSize },
   quickTitle: { fontSize: 15, fontWeight: '700' },
   quickSub: { fontSize: 11 },
-  inlineHint: { fontSize: 12, textAlign: 'center' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.65)',
@@ -566,20 +751,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   modalOuter: { width: '100%', maxWidth: 340 },
+  modalWrap: { width: '100%', maxWidth: 360, gap: 16 },
   modalCard: { padding: 20, gap: 14 },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 34 },
+  modalDismissIcon: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 3,
+  },
   modalEmotionIcon: { width: 40, height: 40 },
   modalHeaderText: { flex: 1, gap: 2 },
   modalTitle: { fontSize: 16, fontWeight: '700' },
-  modalPhoto: { width: '100%', height: 180, borderRadius: 14 },
   modalNote: { fontSize: 15, lineHeight: 22 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  modalBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  modalActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // AUDIT-15: detail/confirm actions are 48dp solid shared buttons.
+  modalActionBtn: { height: 48 },
 });

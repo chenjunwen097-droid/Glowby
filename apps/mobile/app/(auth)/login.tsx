@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -16,7 +15,7 @@ import {
   relationshipToCoupleInfo,
 } from '../../src/auth/authClient';
 import { isValidEmail, isValidPassword, sanitizeNextPath } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { GhostButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -100,24 +99,21 @@ export default function LoginScreen() {
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
           />
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-          <Pressable onPress={handleLogin} disabled={submitting} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>{submitting ? '登录中...' : '登录'}</Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label={submitting ? '登录中...' : '登录'}
+            onPress={handleLogin}
+            disabled={submitting}
+          />
 
           <View style={styles.linkRow}>
-            <Pressable onPress={() => router.push('/(auth)/forgot-password' as never)}>
-              <Text style={[styles.linkText, { color: tokens.textAccent }]}>忘记密码？</Text>
-            </Pressable>
-            <Pressable
+            <GhostButton
+              label="忘记密码？"
+              onPress={() => router.push('/(auth)/forgot-password' as never)}
+            />
+            <GhostButton
+              label="注册新账号"
               onPress={() =>
                 router.push(
                   (safeNext
@@ -125,24 +121,21 @@ export default function LoginScreen() {
                     : '/(auth)/register') as never,
                 )
               }
-            >
-              <Text style={[styles.linkText, { color: tokens.textAccent }]}>注册新账号</Text>
-            </Pressable>
+            />
           </View>
         </GlassSurface>
 
-        <Pressable onPress={() => router.replace('/(tabs)' as never)} style={styles.guestBtn}>
-          <Text style={[styles.guestText, { color: tokens.textSecondary }]}>
-            暂不登录，返回体验
-          </Text>
-        </Pressable>
+        <GhostButton
+          label="暂不登录，返回体验"
+          color={tokens.textSecondary}
+          onPress={() => router.replace('/(tabs)' as never)}
+        />
       </KeyboardAwareScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -160,16 +153,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
-  error: { color: '#F28B82', fontSize: 13 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
+  error: { fontSize: 13 },
   linkRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 6,
   },
-  linkText: { fontSize: 13, fontWeight: '500' },
-  guestBtn: { alignItems: 'center', paddingVertical: 18 },
-  guestText: { fontSize: 14 },
 });

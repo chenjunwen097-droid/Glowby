@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../../src/components';
+import { BackButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -23,9 +23,7 @@ export default function DollConnectScreen() {
   return (
     <Screen safeAreaBottom>
       <View style={styles.container}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>连接玩偶</Text>
         <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
@@ -40,22 +38,16 @@ export default function DollConnectScreen() {
             当前版本完整运行纯软件玩偶灯语同步（8 态灯语、守夜模式、亮度与想念脉动），预留未来实体玩偶配网能力，且不与情感胶囊产生任何联动。
           </Text>
 
-          <Pressable onPress={handleReserve} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>
-                {reserved
-                  ? tier === 'paired'
-                    ? '已记录预留绑定'
-                    : '已暂存本机'
-                  : '预留绑定我的玩偶'}
-              </Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label={
+              reserved
+                ? tier === 'paired'
+                  ? '已记录预留绑定'
+                  : '已暂存本机'
+                : '预留绑定我的玩偶'
+            }
+            onPress={handleReserve}
+          />
         </GlassSurface>
       </View>
     </Screen>
@@ -64,14 +56,9 @@ export default function DollConnectScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 14, gap: 14 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   card: { padding: 20, gap: 14 },
   cardTitle: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 13, lineHeight: 21 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

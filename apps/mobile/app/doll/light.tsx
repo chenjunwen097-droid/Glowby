@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,10 +8,20 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { ChevronRight } from 'lucide-react-native';
+import {
+  BackButton,
+  DollBigHeart,
+  DollGlowDot,
+  GhostButton,
+  GlassSurface,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+} from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
   DOLL_LIGHT_MATRIX_ORDER,
@@ -23,21 +30,20 @@ import {
   DOLL_MIN_BRIGHTNESS,
   DOLL_MISS_PULSE_WINDOW_MS,
   clampBrightnessPercent,
-  computeMissDoublePulseOpacity,
+  isDollLightCardSelected,
+  isDollLightPressable,
+  reduceDollLightSelection,
   shouldSuppressNonUrgentAlert,
+  type DollLightSelectionState,
 } from '../../src/state/dollLight';
-import { getDollLightVisual, useBreathingOpacity } from '../../src/theme/breathingClock';
+import { useBreathingOpacity } from '../../src/theme/breathingClock';
+import { PAT_SCATTER_DURATION_MS } from '../../src/state/dollHeart';
 import {
-  BREATHING_CLOCK,
   DOLL_LIGHT_COLORS,
   useThemeMode,
   useThemeTokens,
   type DollLightState,
 } from '../../src/theme';
-
-const HEART_FEATHERED = require('../../assets/doll/heart-feathered.png');
-const HEART_HALO = require('../../assets/doll/heart-halo.png');
-const HEART_SHADING = require('../../assets/doll/heart-shading.png');
 
 export default function DollLightScreen() {
   const mode = useThemeMode();
@@ -47,22 +53,21 @@ export default function DollLightScreen() {
   const {
     myState,
     dndEnabled,
+    missPending,
     brightnessPercent,
     setMyState,
     setDndEnabled,
+    setMissPending,
     setBrightnessPercent,
   } = useDoll();
 
   const breathingOpacity = useBreathingOpacity();
   const [missStartMs, setMissStartMs] = useState<number | null>(null);
   const [missElapsedMs, setMissElapsedMs] = useState(0);
+  const [patStartMs, setPatStartMs] = useState<number | null>(null);
+  const [patElapsedMs, setPatElapsedMs] = useState<number | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const rippleScale = useRef(new Animated.Value(0.85)).current;
-  const rippleOpacity = useRef(new Animated.Value(0)).current;
-  const breathScale = useRef(new Animated.Value(0)).current;
-  const lastActiveStateRef = useRef<DollLightState>(myState === 'dnd' ? 'home' : myState);
 
   useEffect(() => {
     if (missStartMs === null) {
@@ -80,74 +85,43 @@ export default function DollLightScreen() {
     return () => clearInterval(timer);
   }, [missStartMs]);
 
-  const effectiveDnd = shouldSuppressNonUrgentAlert(dndEnabled, myState);
-  const visual = getDollLightVisual(myState, { dndEnabled: effectiveDnd });
-  const activeColor = visual.color;
-  const missOverrideOpacity =
-    missStartMs !== null ? computeMissDoublePulseOpacity(missElapsedMs) : null;
-  const rawPulse = visual.shouldPulse ? (missOverrideOpacity ?? breathingOpacity) : 0.72;
-  // Keep a warm bedside-lamp glow floor while breathing smoothly with the global clock.
-  const bodyPulse = visual.shouldPulse ? 0.62 + 0.38 * rawPulse : rawPulse;
-  const brightnessFactor = brightnessPercent / 100;
-  const heartOpacity = visual.isOutlineOnly ? 1 : bodyPulse * brightnessFactor;
-  const haloOpacity = visual.isOutlineOnly
-    ? 0
-    : (visual.shouldPulse ? 0.38 + 0.48 * rawPulse : 0.34) * brightnessFactor;
-
   useEffect(() => {
-    if (!visual.shouldPulse) {
-      breathScale.stopAnimation();
-      breathScale.setValue(0);
+    if (patStartMs === null) {
       return;
     }
-    const halfPeriod = BREATHING_CLOCK.periodMs / 2;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breathScale, {
-          toValue: 1,
-          duration: halfPeriod,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(breathScale, {
-          toValue: 0,
-          duration: halfPeriod,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-    };
-  }, [breathScale, visual.shouldPulse]);
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - patStartMs;
+      if (elapsed >= PAT_SCATTER_DURATION_MS) {
+        setPatStartMs(null);
+        setPatElapsedMs(null);
+        return;
+      }
+      setPatElapsedMs(elapsed);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [patStartMs]);
 
-  const heartCoreScale = breathScale.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.985, 1.038],
-  });
-  const heartHaloScale = breathScale.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1.08, 1.2],
-  });
+  const effectiveDnd = shouldSuppressNonUrgentAlert(dndEnabled, myState);
+  const selection: DollLightSelectionState = {
+    myState,
+    dndEnabled: effectiveDnd,
+    missPulseActive: missStartMs !== null,
+    missPending,
+  };
+  // 显示态：守夜覆盖 > 想念事件（藕粉双脉，融回底层真状态）> 真状态。
+  // 想念不写 myState、不保持选中（#63 语义）；呼吸增益与 8 灯点同源同相位。
+  const displayState: DollLightState = effectiveDnd
+    ? 'dnd'
+    : selection.missPulseActive
+      ? 'miss'
+      : myState;
+  const activeColor = DOLL_LIGHT_COLORS[displayState];
   const isDark = mode === 'dark';
 
-  const triggerWarmRipple = () => {
-    rippleScale.setValue(0.85);
-    rippleOpacity.setValue(0.55);
-    Animated.parallel([
-      Animated.timing(rippleScale, {
-        toValue: 1.55,
-        duration: 620,
-        useNativeDriver: true,
-      }),
-      Animated.timing(rippleOpacity, {
-        toValue: 0,
-        duration: 620,
-        useNativeDriver: true,
-      }),
-    ]).start();
+  // 轻拍传暖：爱心内部三层径向散光错峰散出带拖尾，无光环、不发想念。
+  const triggerWarmScatter = () => {
+    setPatStartMs(Date.now());
+    setPatElapsedMs(0);
   };
 
   const handleTapHeart = () => {
@@ -155,28 +129,56 @@ export default function DollLightScreen() {
       setNotice('当前处于守夜模式，已屏蔽灯效扰动与非紧急提醒');
       return;
     }
-    triggerWarmRipple();
-    setNotice('已轻拍传暖（本地暖光散出）');
+    triggerWarmScatter();
+    setNotice('已轻拍传暖（本地暖光散出，不发想念）');
+  };
+
+  const applySelection = (next: DollLightSelectionState) => {
+    if (next.myState !== myState) {
+      setMyState(next.myState);
+    }
+    if (next.dndEnabled !== effectiveDnd) {
+      setDndEnabled(next.dndEnabled);
+    }
+    if (next.missPending !== missPending) {
+      setMissPending(next.missPending);
+    }
+    if (next.missPulseActive && missStartMs === null) {
+      setMissStartMs(Date.now());
+      setMissElapsedMs(0);
+    } else if (!next.missPulseActive && missStartMs !== null) {
+      setMissStartMs(null);
+      setMissElapsedMs(0);
+    }
   };
 
   const handleSelectState = (state: DollLightState) => {
-    setMyState(state);
+    const next = reduceDollLightSelection(selection, { type: 'press', state });
+    applySelection(next);
     if (state === 'dnd') {
-      setDndEnabled(true);
-      setMissStartMs(null);
-      setNotice('已开启守夜模式，屏蔽灯效扰动与非紧急提醒');
+      if (!next.dndEnabled && next.missPulseActive) {
+        // 关守夜补呈现寄存想念（多次寄存合并为一次双脉）。
+        triggerWarmScatter();
+        setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
+      } else {
+        setNotice(
+          next.dndEnabled
+            ? '已开启守夜模式，屏蔽灯效扰动与非紧急提醒'
+            : '已关闭守夜模式，灯语恢复',
+        );
+      }
       return;
     }
-    setDndEnabled(false);
-    lastActiveStateRef.current = state;
     if (state === 'miss') {
-      setMissStartMs(Date.now());
-      setMissElapsedMs(0);
-      triggerWarmRipple();
-      setNotice('已触发 8 秒双脉想念灯语');
+      if (next.missPulseActive) {
+        triggerWarmScatter();
+        setNotice('已触发 8 秒双脉想念灯语');
+      } else {
+        // 守夜中想念寄存，关守夜后补呈现，不当场丢弃。
+        setNotice('守夜中：想念已寄存，关闭守夜后补呈现双脉');
+      }
       return;
     }
-    setMissStartMs(null);
     setNotice(`已切换至「${DOLL_LIGHT_META[state].label}」`);
   };
 
@@ -212,23 +214,28 @@ export default function DollLightScreen() {
   );
 
   const handleSync = () => {
-    if (tier === 'paired') {
-      setNotice('已同步我的玩偶灯语给 TA');
-    } else {
-      setNotice('当前为本机预览，配对后可与 TA 双向实时同步');
-    }
+    // AUDIT-01 (#60): no doll-light transport yet; never claim sync success.
+    setNotice(
+      tier === 'paired'
+        ? '本机演示：灯语只保存在这台设备，不会同步给 TA'
+        : tier === 'unpaired'
+          ? '本机演示：未配对，灯语不会同步给对方'
+          : '访客本机演示：灯语不会同步给对方，登录后也不会迁移',
+    );
   };
 
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/doll/connect' as never)}>
-            <Text style={[styles.connectLink, { color: tokens.textSecondary }]}>连接玩偶 ›</Text>
-          </Pressable>
+          <BackButton accessibilityLabel="返回" onPress={() => router.back()} />
+          <GhostButton
+            label="连接玩偶"
+            accessibilityLabel="连接玩偶"
+            trailingIcon={ChevronRight}
+            color={tokens.textSecondary}
+            onPress={() => router.push('/doll/connect' as never)}
+          />
         </View>
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>玩偶灯语</Text>
@@ -238,72 +245,20 @@ export default function DollLightScreen() {
             : `当前：${DOLL_LIGHT_META[myState].label} · ${DOLL_LIGHT_META[myState].hint}`}
         </Text>
 
+        <LocalDemoBanner subject="灯语" />
+
         {/* Framed Hero Card: Layered Breathing Heart + Warm Tap Pill */}
         <GlassSurface level="L2" borderRadius={28} contentStyle={styles.heroCard}>
-          <View style={styles.heartStage}>
-            {!effectiveDnd ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.rippleRing,
-                  {
-                    borderColor: activeColor,
-                    opacity: rippleOpacity,
-                    transform: [{ scale: rippleScale }],
-                  },
-                ]}
-              />
-            ) : null}
-
-            <Pressable
-              onPress={handleTapHeart}
-              accessibilityRole="button"
-              accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
-              style={styles.heartBtn}
-            >
-              {effectiveDnd ? (
-                <View style={styles.dndHeartBox}>
-                  <Text style={styles.dndHeartGlyph}>♡</Text>
-                </View>
-              ) : (
-                <View style={styles.heartLayerStack}>
-                  <Animated.Image
-                    source={HEART_HALO}
-                    tintColor={activeColor}
-                    resizeMode="contain"
-                    style={[
-                      styles.heartLayerImg,
-                      {
-                        opacity: haloOpacity,
-                        transform: [{ scale: heartHaloScale }],
-                      },
-                    ]}
-                  />
-                  <Animated.View
-                    style={[
-                      styles.heartCoreGroup,
-                      {
-                        opacity: heartOpacity,
-                        transform: [{ scale: heartCoreScale }],
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={HEART_FEATHERED}
-                      tintColor={activeColor}
-                      resizeMode="contain"
-                      style={styles.heartLayerImg}
-                    />
-                    <Image
-                      source={HEART_SHADING}
-                      resizeMode="contain"
-                      style={styles.heartLayerImg}
-                    />
-                  </Animated.View>
-                </View>
-              )}
-            </Pressable>
-          </View>
+          <DollBigHeart
+            state={displayState}
+            isDark={isDark}
+            breathingGain={breathingOpacity}
+            missElapsedMs={missStartMs !== null ? missElapsedMs : null}
+            brightness={brightnessPercent / 100}
+            patElapsedMs={patElapsedMs}
+            onPress={handleTapHeart}
+            accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
+          />
 
           <Pressable
             onPress={handleTapHeart}
@@ -339,22 +294,32 @@ export default function DollLightScreen() {
           <Text style={[styles.sectionTitle, { color: tokens.textSecondary }]}>八态灯语</Text>
           <View style={styles.matrixGrid}>
             {DOLL_LIGHT_MATRIX_ORDER.map((state) => {
-              const selected = effectiveDnd ? state === 'dnd' : myState === state;
+              const selected = isDollLightCardSelected(state, selection);
+              const pressable = isDollLightPressable(state);
               const meta = DOLL_LIGHT_META[state];
               return (
                 <Pressable
                   key={state}
+                  disabled={!pressable}
+                  accessibilityRole={state === 'dnd' ? 'switch' : 'button'}
+                  accessibilityLabel={meta.label}
+                  accessibilityState={
+                    state === 'dnd'
+                      ? { checked: effectiveDnd }
+                      : { selected, disabled: !pressable }
+                  }
                   onPress={() => handleSelectState(state)}
                   style={[
                     styles.stateCell,
                     { borderColor: tokens.l1Border },
+                    !pressable && !selected && { opacity: 0.55 },
                     selected && {
                       borderColor: tokens.textAccent,
                       backgroundColor: tokens.tabBarActiveBg,
                     },
                   ]}
                 >
-                  <DollGlowDot state={state} size={9} />
+                  <DollGlowDot state={state} size={9} brightness={brightnessPercent / 100} />
                   <Text
                     style={[
                       styles.stateLabel,
@@ -379,16 +344,18 @@ export default function DollLightScreen() {
               </Text>
             </View>
             <Switch
+              accessibilityLabel="守夜模式开关"
               value={effectiveDnd}
               onValueChange={(next) => {
-                setDndEnabled(next);
-                if (next) {
-                  setMissStartMs(null);
-                  if (myState !== 'dnd') {
-                    lastActiveStateRef.current = myState;
-                  }
-                } else if (myState === 'dnd') {
-                  setMyState(lastActiveStateRef.current);
+                // 守夜纯覆盖：只切开关，不改底层真状态；关闭时补呈现寄存想念。
+                const reduced = reduceDollLightSelection(selection, {
+                  type: 'setDnd',
+                  enabled: next,
+                });
+                applySelection(reduced);
+                if (!next && reduced.missPulseActive && missStartMs === null) {
+                  triggerWarmScatter();
+                  setNotice('已关闭守夜模式，补呈现寄存的想念双脉');
                 }
               }}
               trackColor={{ false: tokens.l1Border, true: tokens.textAccent }}
@@ -458,16 +425,11 @@ export default function DollLightScreen() {
           <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text>
         ) : null}
 
-        <Pressable onPress={handleSync} style={styles.ctaWrap}>
-          <LinearGradient
-            colors={tokens.ctaGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.ctaBtn}
-          >
-            <Text style={styles.ctaText}>同步我的灯语</Text>
-          </LinearGradient>
-        </Pressable>
+        <PrimaryButton
+          label="本机演示状态"
+          accessibilityLabel="本机演示状态，不会同步给 TA"
+          onPress={handleSync}
+        />
       </ScrollView>
     </Screen>
   );
@@ -485,9 +447,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  connectLink: { fontSize: 13, fontWeight: '500' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   heroCard: {
@@ -497,53 +456,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     gap: 10,
   },
-  heartStage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 228,
-    height: 212,
-  },
-  rippleRing: {
-    position: 'absolute',
-    width: 176,
-    height: 176,
-    borderRadius: 88,
-    borderWidth: 2,
-  },
-  heartBtn: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartLayerStack: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartCoreGroup: {
-    width: 212,
-    height: 212,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heartLayerImg: {
-    position: 'absolute',
-    width: 212,
-    height: 212,
-  },
-  dndHeartBox: {
-    width: 124,
-    height: 124,
-    borderRadius: 62,
-    backgroundColor: '#000000',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dndHeartGlyph: { color: 'rgba(255,255,255,0.5)', fontSize: 48 },
   warmPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -650,7 +562,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   notice: { fontSize: 12, textAlign: 'center' },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

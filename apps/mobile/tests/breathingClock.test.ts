@@ -12,13 +12,13 @@ test('computeBreathingOpacity follows 4s u^2.2 curve with 0.15 floor', () => {
 
 test('getDollLightVisual maps all 8 states to canonical hex colors and pulse rules', () => {
   const expectedColors: Record<DollLightState, string> = {
-    home: '#FFB067',
-    out: '#6FCB9A',
-    presleep: '#7C9FD6',
-    sleep: '#FFB067',
-    miss: '#FF9AB0',
-    lost: '#585858',
-    idle: '#FFB067',
+    home: '#FFC28A',
+    out: '#86E4BE',
+    presleep: '#9AC0F1',
+    sleep: '#FFC28A',
+    miss: '#FFADC1',
+    lost: '#BFBFBF',
+    idle: '#FFC28A',
     dnd: '#000000',
   };
 
@@ -37,7 +37,8 @@ test('getDollLightVisual maps all 8 states to canonical hex colors and pulse rul
   expect(dndOverride.shouldPulse).toBe(false);
 
   const lost = getDollLightVisual('lost');
-  expect(lost.shouldPulse).toBe(false);
+  // 旧版口径：失联参与统一呼吸（散点弱光），只有守夜停呼吸。
+  expect(lost.shouldPulse).toBe(true);
   expect(lost.isOutlineOnly).toBe(false);
 
   const miss = getDollLightVisual('miss');

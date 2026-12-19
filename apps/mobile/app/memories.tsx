@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../src/assets/emotionAssets';
-import { GlassSurface, Screen } from '../src/components';
+import {
+  BackButton,
+  DangerButton,
+  GhostButton,
+  GlassSurface,
+  LocalDemoBanner,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { useCommonMemories } from '../src/providers';
 import { formatCapsuleTimestamp } from '../src/state/capsule';
 import {
@@ -29,15 +37,13 @@ export default function CommonMemoriesScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
             <Text style={[styles.heading, { color: tokens.textPrimary }]}>共同回忆</Text>
             <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
-              只读纪念时间流 · 仅收录已投递且已拆封的胶囊
+              只读纪念时间流（本机演示聚合）
             </Text>
           </View>
           <View style={[styles.totalBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
@@ -46,6 +52,8 @@ export default function CommonMemoriesScreen() {
             </Text>
           </View>
         </View>
+
+        <LocalDemoBanner subject="共同回忆" />
 
         {/* Filter Chips */}
         <ScrollView
@@ -89,7 +97,7 @@ export default function CommonMemoriesScreen() {
               暂时还没有这类珍藏
             </Text>
             <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-              发布状态卡片、拆封对方寄来的情感胶囊，或在聊天中收藏一句话，都会在这里沉淀
+              本机演示期间，保存状态卡片、拆封胶囊或收藏的话只会沉淀在这台设备上
             </Text>
           </GlassSurface>
         ) : (
@@ -131,11 +139,12 @@ export default function CommonMemoriesScreen() {
                   <Text style={[styles.readonlyTag, { color: tokens.textSecondary }]}>
                     只读纪念
                   </Text>
-                  <Pressable onPress={() => setConfirmRemoveItem(item)} hitSlop={8}>
-                    <Text style={[styles.removeText, { color: tokens.textSecondary }]}>
-                      从回忆中移除
-                    </Text>
-                  </Pressable>
+                  <GhostButton
+                    compact
+                    label="从回忆中移除"
+                    color={tokens.textSecondary}
+                    onPress={() => setConfirmRemoveItem(item)}
+                  />
                 </View>
               </GlassSurface>
             ))}
@@ -165,24 +174,24 @@ export default function CommonMemoriesScreen() {
               仅从共同回忆聚合时间流中隐藏这条记录，不会删除原伴侣聊天消息、状态卡或情感胶囊。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setConfirmRemoveItem(null)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary }}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label="确认移除"
                 onPress={() => {
                   if (confirmRemoveItem) {
                     removeFromMemories(confirmRemoveItem);
-                    setNotice('已从共同回忆中隐藏（原聊天消息未删除）');
+                    setNotice('本机演示：已在本机隐藏这条回忆，不会同步给对方（原聊天消息未删除）');
                   }
                   setConfirmRemoveItem(null);
                 }}
-                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={{ color: '#F28B82', fontWeight: '600' }}>确认移除</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -198,8 +207,6 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -247,7 +254,6 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   readonlyTag: { fontSize: 11 },
-  removeText: { fontSize: 12, fontWeight: '500' },
   emptyCard: { padding: 24, alignItems: 'center', gap: 8 },
   emptyTitle: { fontSize: 15, fontWeight: '600' },
   emptySub: { fontSize: 12, textAlign: 'center', lineHeight: 19 },
@@ -263,12 +269,4 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700' },
   modalHint: { fontSize: 13, lineHeight: 20 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  modalBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

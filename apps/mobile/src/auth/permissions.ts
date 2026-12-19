@@ -43,22 +43,22 @@ const ACTION_MATRIX: Record<
     guest: 'sandbox',
     unpaired: 'sandbox',
     paired: 'allow',
-    guestMessage: '当前为访客本机演示，登录后可与伴侣同步。',
-    unpairedMessage: '当前为本机预览，配对后可同步给伴侣。',
+    guestMessage: '当前为访客本机演示，状态卡不会同步给对方。',
+    unpairedMessage: '当前为本机演示，未配对时状态卡不会同步给对方。',
   },
   status_card_photo: {
     guest: 'redirect_login',
     unpaired: 'redirect_pair',
     paired: 'allow',
-    guestMessage: '登录后即可为状态卡片添加照片并同步保存。',
-    unpairedMessage: '完成伴侣配对后，状态卡片照片会实时同步给 TA。',
+    guestMessage: '登录后可为状态卡片添加照片（本机演示，不会同步）。',
+    unpairedMessage: '配对后可为状态卡片添加照片（本机演示，不会同步给 TA）。',
   },
   doll_light_preview: {
     guest: 'sandbox',
     unpaired: 'sandbox',
     paired: 'allow',
-    guestMessage: '当前为本机灯语预览，伴侣端显示「失联」。',
-    unpairedMessage: '当前为本机灯语预览，配对后可双向实时同步。',
+    guestMessage: '当前为访客本机灯语演示，不会同步给对方。',
+    unpairedMessage: '当前为本机灯语演示，未配对时不会同步给对方。',
   },
   doll_connect: {
     guest: 'redirect_login',
@@ -78,8 +78,8 @@ const ACTION_MATRIX: Record<
     guest: 'redirect_login',
     unpaired: 'sandbox',
     paired: 'allow',
-    guestMessage: '登录后即可封存并寄出你的情感胶囊。',
-    unpairedMessage: '当前可在本地模拟寄出，配对后可定时送达给 TA。',
+    guestMessage: '登录后可封存情感胶囊（本机演示，不会同步给 TA）。',
+    unpairedMessage: '当前可在本机模拟寄出，不会同步给 TA。',
   },
   capsule_voice_stt: {
     guest: 'redirect_login',
@@ -120,15 +120,15 @@ const ACTION_MATRIX: Record<
     guest: 'sandbox',
     unpaired: 'sandbox',
     paired: 'allow',
-    guestMessage: '当前展示本地演示回忆条目。',
-    unpairedMessage: '配对后将聚合双方同步的共同回忆。',
+    guestMessage: '当前展示访客本机演示回忆条目，不会同步。',
+    unpairedMessage: '当前为本机演示回忆，未配对时不会同步。',
   },
   room_roam: {
     guest: 'sandbox',
     unpaired: 'sandbox',
     paired: 'allow',
-    guestMessage: '当前为本地沉浸房间漫游预览。',
-    unpairedMessage: '当前为本地沉浸房间预览，配对后可同步同在暖灯。',
+    guestMessage: '当前为访客本机沉浸房间漫游演示，不会同步。',
+    unpairedMessage: '当前为本机沉浸房间演示，未配对时不会同步。',
   },
   room_darkroom_print: {
     guest: 'redirect_login',
@@ -208,4 +208,43 @@ export function evaluateAccess(
     title: null,
     message: null,
   };
+}
+
+/**
+ * Route-level guard (#64 AUDIT-05), aligned with ACTION_MATRIX above.
+ * Maps a deep-linkable pathname to its protected action so direct entry
+ * (deep link / restored route) gets the same three-tier interception as
+ * in-app taps. Returns null for routes that must stay reachable for every
+ * tier: tabs (guest sandbox home), auth pages, and /mamai (guest demo
+ * preview, gated on send inside the page). Sandbox routes return a
+ * 'sandbox' decision — reachable, but honestly labelled as local preview.
+ */
+const ROUTE_ACTIONS: Record<string, ProtectedAction> = {
+  '/conversation': 'partner_chat',
+  '/mediation': 'communication_guard',
+  '/review': 'communication_guard',
+  '/profile/mamai-settings': 'mamai_preferences',
+  '/relationship-profile': 'mamai_preferences',
+  '/profile/account': 'profile_edit',
+  '/profile/edit': 'profile_edit',
+  '/pairing': 'pair_manage',
+  '/doll/connect': 'doll_connect',
+  '/doll/light': 'doll_light_preview',
+  '/memories': 'common_memories',
+  '/room': 'room_roam',
+  '/emotion/card': 'status_card_text',
+  '/emotion/capsule': 'capsule_unseal',
+};
+
+export function evaluateRouteAccess(
+  tier: AccessTier,
+  pathname: string,
+): AccessDecision | null {
+  const action =
+    ROUTE_ACTIONS[pathname] ??
+    (pathname.startsWith('/review/') ? 'communication_guard' : undefined);
+  if (!action) {
+    return null;
+  }
+  return evaluateAccess(tier, action, pathname);
 }

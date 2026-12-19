@@ -1,7 +1,9 @@
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, StyleSheet, Text, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import type { ChatMessage } from '../../state/partnerChat';
+import { ImageIcon, Play, X } from 'lucide-react-native';
 import { useThemeTokens } from '../../theme';
+import { IconButton } from '../Buttons';
 
 export interface MediaPreviewModalProps {
   message: ChatMessage | null;
@@ -38,13 +40,7 @@ export function MediaPreviewModal({ message, onClose }: MediaPreviewModalProps) 
       <View style={styles.root}>
         <View style={styles.headerRow}>
           <Text style={styles.headerText}>{isVideo ? '视频' : '图片'}</Text>
-          <Pressable
-            accessibilityLabel="关闭预览"
-            onPress={onClose}
-            style={styles.closeButton}
-          >
-            <Text style={styles.closeGlyph}>✕</Text>
-          </Pressable>
+          <IconButton icon={X} label="关闭预览" size={32} onPress={onClose} />
         </View>
         {message?.mediaUrl && isVideo ? (
           <VideoPreview uri={message.mediaUrl} />
@@ -56,7 +52,11 @@ export function MediaPreviewModal({ message, onClose }: MediaPreviewModalProps) 
           />
         ) : (
           <View style={styles.emptyWrap}>
-            <Text style={styles.emptyGlyph}>{isVideo ? '▶' : '🖼'}</Text>
+            {isVideo ? (
+              <Play size={36} color={tokens.textSecondary} strokeWidth={1.6} />
+            ) : (
+              <ImageIcon size={36} color={tokens.textSecondary} strokeWidth={1.6} />
+            )}
             <Text style={[styles.emptyText, { color: tokens.textSecondary }]}>
               本机演示消息没有真实媒体文件，接入后端后在此全屏
               {isVideo ? '播放' : '预览'}。
@@ -82,15 +82,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   headerText: { color: '#FFF9EE', fontSize: 16, fontWeight: '700' },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,249,238,0.16)',
-  },
-  closeGlyph: { color: '#FFF9EE', fontSize: 15, fontWeight: '700' },
   image: { flex: 1, width: '100%' },
   video: { flex: 1, width: '100%' },
   emptyWrap: {
@@ -100,6 +91,5 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 32,
   },
-  emptyGlyph: { fontSize: 44, color: '#FFF9EE' },
   emptyText: { fontSize: 13, lineHeight: 20, textAlign: 'center' },
 });

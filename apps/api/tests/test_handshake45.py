@@ -6,10 +6,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-os.environ.update(LOCAL_DB=':memory:', DEV_CODES='1', ENVIRONMENT='test',
-                  JWT_SECRET='test-secret-test-secret-test-secret-0123456789')
-for k in ('DATABASE_URL', 'SMTP_HOST', 'DEEPSEEK_API_KEY', 'ZHIPU_API_KEY', 'ENABLE_RAG'):
-    os.environ.pop(k, None)
+from tests import _bootstrap  # noqa: F401  (test env, before app imports)
 from starlette.testclient import TestClient
 
 from app.accounts import now, uid
