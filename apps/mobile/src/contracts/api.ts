@@ -100,7 +100,9 @@ export type MaMaiSseEvent =
 
 export type RealtimeEventType =
   | 'message.new'
+  | 'message.updated'
   | 'message.read'
+  | 'resync'
   | 'doll_light'
   | 'relationship.state_card'
   | 'relationship.conflict_prompt'

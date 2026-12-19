@@ -4,13 +4,23 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { getConfiguredAuthClient } from '../auth/authClient';
 import { createConfirmedMediationMessage } from '../state/mediation';
 import { createDemoPartnerMessages, type ChatMessage } from '../state/partnerChat';
+import {
+  createDefaultChatCacheStorage,
+  createPartnerChatClient,
+  mapApiMessageToChatMessage,
+  mergeMessagesById,
+  type SendMessageOutcome,
+} from '../state/partnerChatClient';
 import { useAuth } from './AuthProvider';
 import { useCouple } from './CoupleProvider';
+import { useGlobalRealtime } from './GlobalRealtimeProvider';
 
 let localMsgCounter = 0;
 function nextChatMsgId(prefix: string): string {
@@ -24,8 +34,17 @@ export interface PartnerChatContextValue {
   partnerId: string;
   partnerName: string;
   coupleId: string;
+  syncing: boolean;
+  lastSyncError: string | null;
   appendMessage: (message: ChatMessage) => void;
   replaceMessage: (next: ChatMessage) => void;
+  refreshMessages: () => Promise<void>;
+  sendTextMessage: (input: {
+    content: string;
+    replyToId?: string | null;
+    idempotencyKey?: string;
+  }) => Promise<SendMessageOutcome | null>;
+  markMessageRead: (messageId: string) => Promise<void>;
   sendConfirmedMediationMessage: (input: {
     content: string;
     mediationSessionId: string;
@@ -46,29 +65,162 @@ export interface PartnerChatProviderProps {
  */
 export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
   const { user } = useAuth();
-  const { couple } = useCouple();
+  const { couple, isPaired } = useCouple();
+  const { subscribe } = useGlobalRealtime();
 
   const viewerId = user?.id ?? 'me';
   const partnerId = couple?.partnerId ?? 'partner';
   const partnerName = couple?.partnerNickname ?? '你的伴侣';
   const coupleId = couple?.id ?? 'demo-couple';
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    createDemoPartnerMessages(Date.now(), viewerId, partnerId),
+  const authClient = getConfiguredAuthClient();
+  const liveEnabled = Boolean(authClient && isPaired && user && couple);
+
+  const cacheRef = useRef(createDefaultChatCacheStorage());
+  const chatClient = useMemo(
+    () => (authClient ? createPartnerChatClient(authClient.apiClient) : null),
+    [authClient],
   );
 
-  // Reset shared timeline on user / couple identity change.
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    liveEnabled ? [] : createDemoPartnerMessages(Date.now(), viewerId, partnerId),
+  );
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+
+  const refreshMessages = useCallback(async () => {
+    if (!liveEnabled || !chatClient) {
+      return;
+    }
+    setSyncing(true);
+    try {
+      const rows = await chatClient.listMessages({ limit: 100 });
+      setMessages((prev) => {
+        const merged = mergeMessagesById(prev, rows);
+        void cacheRef.current.save(viewerId, coupleId, merged);
+        return merged;
+      });
+      setLastSyncError(null);
+    } catch (err) {
+      setLastSyncError(err instanceof Error ? err.message : '消息同步失败');
+    } finally {
+      setSyncing(false);
+    }
+  }, [liveEnabled, chatClient, viewerId, coupleId]);
+
+  // Reset timeline on user / couple identity change and hydrate isolated cache when live.
   useEffect(() => {
-    setMessages(createDemoPartnerMessages(Date.now(), viewerId, partnerId));
-  }, [viewerId, partnerId, coupleId]);
+    if (!liveEnabled) {
+      setMessages(createDemoPartnerMessages(Date.now(), viewerId, partnerId));
+      setLastSyncError(null);
+      return;
+    }
+    let cancelled = false;
+    setMessages([]);
+    void cacheRef.current.load(viewerId, coupleId).then((cached) => {
+      if (cancelled || cached.length === 0) return;
+      setMessages((prev) => mergeMessagesById(prev, cached));
+    });
+    void refreshMessages();
+    return () => {
+      cancelled = true;
+    };
+  }, [liveEnabled, viewerId, partnerId, coupleId, refreshMessages]);
 
-  const appendMessage = useCallback((message: ChatMessage) => {
-    setMessages((prev) => [...prev, message]);
-  }, []);
+  // Subscribe to live WS events (`message.new`, `message.updated`, `message.read`, `resync`).
+  useEffect(() => {
+    if (!liveEnabled) {
+      return;
+    }
+    return subscribe((event) => {
+      if (event.type === 'resync') {
+        void refreshMessages();
+        return;
+      }
+      if (event.type === 'message.new' || event.type === 'message.updated') {
+        const payload = event.payload as Record<string, unknown> | null;
+        if (!payload || typeof payload !== 'object') return;
+        const incoming = mapApiMessageToChatMessage(payload);
+        if (!incoming.id) return;
+        setMessages((prev) => {
+          const next = mergeMessagesById(prev, [incoming]);
+          void cacheRef.current.save(viewerId, coupleId, next);
+          return next;
+        });
+        return;
+      }
+      if (event.type === 'message.read') {
+        void refreshMessages();
+      }
+    });
+  }, [liveEnabled, subscribe, refreshMessages, viewerId, coupleId]);
 
-  const replaceMessage = useCallback((next: ChatMessage) => {
-    setMessages((prev) => prev.map((m) => (m.id === next.id ? next : m)));
-  }, []);
+  const appendMessage = useCallback(
+    (message: ChatMessage) => {
+      setMessages((prev) => {
+        const next = mergeMessagesById(prev, [message]);
+        if (liveEnabled) {
+          void cacheRef.current.save(viewerId, coupleId, next);
+        }
+        return next;
+      });
+    },
+    [liveEnabled, viewerId, coupleId],
+  );
+
+  const replaceMessage = useCallback(
+    (nextMsg: ChatMessage) => {
+      setMessages((prev) => {
+        const next = prev.map((m) => (m.id === nextMsg.id ? nextMsg : m));
+        if (liveEnabled) {
+          void cacheRef.current.save(viewerId, coupleId, next);
+        }
+        return next;
+      });
+    },
+    [liveEnabled, viewerId, coupleId],
+  );
+
+  const sendTextMessage = useCallback(
+    async (input: {
+      content: string;
+      replyToId?: string | null;
+      idempotencyKey?: string;
+    }): Promise<SendMessageOutcome | null> => {
+      if (!liveEnabled || !chatClient) {
+        return null;
+      }
+      const outcome = await chatClient.sendMessage({
+        content: input.content,
+        messageType: 'text',
+        replyToId: input.replyToId,
+        idempotencyKey: input.idempotencyKey,
+      });
+      if (outcome.kind === 'message') {
+        setMessages((prev) => {
+          const next = mergeMessagesById(prev, [outcome.message]);
+          void cacheRef.current.save(viewerId, coupleId, next);
+          return next;
+        });
+      }
+      return outcome;
+    },
+    [liveEnabled, chatClient, viewerId, coupleId],
+  );
+
+  const markMessageRead = useCallback(
+    async (messageId: string) => {
+      if (!liveEnabled || !chatClient) {
+        return;
+      }
+      try {
+        await chatClient.markRead(messageId);
+      } catch {
+        // Non-fatal; next resync/refresh reconciles receipts.
+      }
+    },
+    [liveEnabled, chatClient],
+  );
 
   const sendConfirmedMediationMessage = useCallback(
     (input: { content: string; mediationSessionId: string }): ChatMessage => {
@@ -80,9 +232,31 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
         mediationSessionId: input.mediationSessionId,
       });
       setMessages((prev) => [...prev, msg]);
+      if (liveEnabled && chatClient) {
+        void chatClient
+          .sendMessage({
+            content: input.content,
+            messageType: 'text',
+            source: 'mediation',
+            confirmed: true,
+          })
+          .then((outcome) => {
+            if (outcome.kind === 'message') {
+              setMessages((prev) => {
+                const withoutOptimistic = prev.filter((m) => m.id !== msg.id);
+                const next = mergeMessagesById(withoutOptimistic, [outcome.message]);
+                void cacheRef.current.save(viewerId, coupleId, next);
+                return next;
+              });
+            }
+          })
+          .catch(() => {
+            // Keep optimistic bubble visible until retry/resync.
+          });
+      }
       return msg;
     },
-    [coupleId, viewerId],
+    [coupleId, viewerId, liveEnabled, chatClient],
   );
 
   const sendBilateralInviteMessage = useCallback((): ChatMessage => {
@@ -113,8 +287,13 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       partnerId,
       partnerName,
       coupleId,
+      syncing,
+      lastSyncError,
       appendMessage,
       replaceMessage,
+      refreshMessages,
+      sendTextMessage,
+      markMessageRead,
       sendConfirmedMediationMessage,
       sendBilateralInviteMessage,
     }),
@@ -124,8 +303,13 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       partnerId,
       partnerName,
       coupleId,
+      syncing,
+      lastSyncError,
       appendMessage,
       replaceMessage,
+      refreshMessages,
+      sendTextMessage,
+      markMessageRead,
       sendConfirmedMediationMessage,
       sendBilateralInviteMessage,
     ],

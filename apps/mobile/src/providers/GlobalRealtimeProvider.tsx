@@ -8,12 +8,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 import {
   createMockRealtimeClient,
+  createWebSocketRealtimeClient,
+  httpBaseUrlToWsLiveUrl,
   type RealtimeClient,
   type RealtimeListener,
   type RealtimeStatus,
 } from '../transport/realtimeClient';
+import { createSecureTokenStorage } from '../transport/secureTokenStorage';
 import { useCouple } from './CoupleProvider';
 
 export interface GlobalRealtimeContextValue {
@@ -30,6 +34,18 @@ export interface GlobalRealtimeProviderProps {
   children: ReactNode;
 }
 
+function createDefaultRealtimeClient(): RealtimeClient {
+  const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (!baseUrl) {
+    return createMockRealtimeClient();
+  }
+  const tokenStorage = createSecureTokenStorage();
+  return createWebSocketRealtimeClient({
+    baseWsUrl: httpBaseUrlToWsLiveUrl(baseUrl, '/api/v1/messages/live'),
+    getAccessToken: async () => (await tokenStorage.getTokens())?.accessToken ?? null,
+  });
+}
+
 export function GlobalRealtimeProvider({
   client: providedClient,
   children,
@@ -37,7 +53,7 @@ export function GlobalRealtimeProvider({
   const { couple, isPaired } = useCouple();
   const fallbackClientRef = useRef<RealtimeClient | null>(null);
   if (!fallbackClientRef.current) {
-    fallbackClientRef.current = createMockRealtimeClient();
+    fallbackClientRef.current = createDefaultRealtimeClient();
   }
   const client = providedClient ?? fallbackClientRef.current;
 
@@ -57,7 +73,13 @@ export function GlobalRealtimeProvider({
       return;
     }
     client.connect(couple.id, client.getLastSeq());
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && client.getStatus() === 'disconnected') {
+        client.connect(couple.id, client.getLastSeq());
+      }
+    });
     return () => {
+      sub.remove();
       client.disconnect();
     };
   }, [client, isPaired, couple]);

@@ -8,7 +8,8 @@
 
 export const GLB_BRIDGE_BASE64_CHUNK_CHARS = 786_432;
 export const GLB_BRIDGE_RAW_BYTE_CHUNK = 589_824; // 786,432 * 3 / 4 (multiple of 3 => zero mid-stream '=')
-export const MAX_GLB_BYTES = 10 * 1024 * 1024;
+/** Raised to 20 MiB to accommodate lossless 15–20 MiB room GLBs without stripping UVs/textures. */
+export const MAX_GLB_BYTES = 20 * 1024 * 1024;
 export const MAX_TOTAL_VRAM_MIB = 200;
 export const MAX_PHOTO_WALL_DELTA_MIB = 30;
 export const PHOTO_WALL_SLOTS = 30;
@@ -40,18 +41,30 @@ export type BridgeGlbMessage =
       reason: string;
     };
 
+export type RoomStationHint =
+  | 'overview'
+  | 'lamp_desk'
+  | 'darkroom'
+  | 'photo_wall'
+  | 'mamai'
+  | 'window_vinyl'
+  | 'sofa_cat'
+  | 'door';
+
 export type RoomActionKind =
   | 'warm_lamp'
   | 'open_darkroom'
   | 'flip_polaroid'
   | 'open_mamai'
   | 'cycle_atmosphere'
+  | 'focus_station'
   | 'exit_room';
 
 export interface RoomNodeAction {
   nodeName: string;
   action: RoomActionKind;
   slotIndex?: number;
+  stationId?: RoomStationHint;
   label: string;
 }
 
@@ -174,11 +187,54 @@ export async function readFileInBase64Chunks(
   }
 }
 
+/**
+ * R2 `TM_Hit_01..08` raycast proxy contract (`TimeMate-360/SPEC.md`).
+ * Exact proxy names take priority when traversing from leaf hit object upward.
+ */
+const TM_HIT_PROXY_ACTIONS: Readonly<
+  Record<
+    string,
+    {
+      action: RoomActionKind;
+      stationId?: RoomStationHint;
+      label: string;
+    }
+  >
+> = {
+  TM_Hit_01: { action: 'focus_station', stationId: 'sofa_cat', label: '沙发小猫 · 切换至沙发机位' },
+  TM_Hit_02: { action: 'warm_lamp', label: '书桌暖灯 · 触碰传暖' },
+  TM_Hit_03: { action: 'cycle_atmosphere', label: '窗户与唱片机 · 昼夜氛围切换' },
+  TM_Hit_04: { action: 'open_mamai', label: '麦麦摆件 · 跳转麦麦对话' },
+  TM_Hit_05: { action: 'open_darkroom', label: '胶片暗盒 · 暗房冲印' },
+  TM_Hit_06: { action: 'focus_station', stationId: 'lamp_desk', label: '日记本 · 切换至书桌机位' },
+  TM_Hit_07: { action: 'focus_station', stationId: 'sofa_cat', label: '布艺沙发 · 切换至沙发机位' },
+  TM_Hit_08: { action: 'focus_station', stationId: 'overview', label: '休憩床铺 · 切换至全景机位' },
+};
+
 const SIMPLE_PREFIX_ACTIONS: ReadonlyArray<{
   prefixes: readonly string[];
   action: RoomActionKind;
+  stationId?: RoomStationHint;
   label: string;
 }> = [
+  {
+    prefixes: ['Hero_AI01_SleepingCat', 'LIB01_FabricSofaBlanket'],
+    action: 'focus_station',
+    stationId: 'sofa_cat',
+    label: '沙发小猫 · 切换至沙发机位',
+  },
+  {
+    prefixes: ['Diary_Cover'],
+    action: 'focus_station',
+    stationId: 'lamp_desk',
+    label: '日记本 · 切换至书桌机位',
+  },
+  {
+    prefixes: ['LIB02_AI_NeutralBed'],
+    action: 'focus_station',
+    stationId: 'overview',
+    label: '休憩床铺 · 切换至全景机位',
+  },
   {
     prefixes: ['Hero_GooseneckLamp', 'Lamp_GlowingBulbCore'],
     action: 'warm_lamp',
@@ -210,6 +266,16 @@ export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNo
   for (const rawName of nodeNamesChain) {
     if (!rawName) continue;
 
+    const tmHit = TM_HIT_PROXY_ACTIONS[rawName];
+    if (tmHit) {
+      return {
+        nodeName: rawName,
+        action: tmHit.action,
+        ...(tmHit.stationId ? { stationId: tmHit.stationId } : {}),
+        label: tmHit.label,
+      };
+    }
+
     const polaroidMatch = /^(?:PolaroidPhoto|Socket_Wall_Clip)_(\d{2})$/.exec(rawName);
     if (polaroidMatch) {
       const slotIndex = Number(polaroidMatch[1]);
@@ -225,7 +291,12 @@ export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNo
 
     for (const rule of SIMPLE_PREFIX_ACTIONS) {
       if (rule.prefixes.some((p) => rawName.startsWith(p))) {
-        return { nodeName: rawName, action: rule.action, label: rule.label };
+        return {
+          nodeName: rawName,
+          action: rule.action,
+          ...(rule.stationId ? { stationId: rule.stationId } : {}),
+          label: rule.label,
+        };
       }
     }
   }
