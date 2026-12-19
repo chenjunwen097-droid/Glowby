@@ -1,0 +1,310 @@
+OK [13.93ms] parts=154
+- Bed_Base: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.390 bbox=[-2.27,-2.10,0.02]..[-0.57,-1.14,0.26] size=[1.70,0.96,0.24]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Bed_Duvet: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.295 bbox=[-2.24,-2.08,0.25]..[-0.60,-1.16,0.45] size=[1.64,0.92,0.20]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Bed_Lumbar: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.018 bbox=[-2.12,-1.90,0.41]..[-1.92,-1.34,0.63] size=[0.21,0.56,0.22]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Bed_Throw: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.037 bbox=[-1.21,-2.09,0.41]..[-0.59,-1.15,0.47] size=[0.62,0.94,0.07]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Chair_Back: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.00627 bbox=[-0.77,0.76,0.49]..[-0.35,0.96,0.83] size=[0.42,0.21,0.34]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Chair_Foot: V=72 F=50 WT=ok NM=0 B=0 g=0 vol=0.00417 bbox=[-0.84,0.82,0.00]..[-0.40,1.26,0.03] size=[0.44,0.44,0.03]
+  tags: bevel(24) bottom(1) side(24) top(1)
+- Chair_Post: V=32 F=18 WT=ok NM=0 B=0 g=0 vol=7.41e-4 bbox=[-0.64,1.02,0.00]..[-0.60,1.06,0.42] size=[0.05,0.05,0.42]
+  tags: bottom(1) side(16) top(1)
+- Chair_Seat: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.00806 bbox=[-0.89,0.78,0.42]..[-0.35,1.30,0.46] size=[0.54,0.53,0.05]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- CoffeeTable_Leg1: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=4.44e-4 bbox=[-0.56,0.12,0.00]..[-0.52,0.16,0.37] size=[0.04,0.04,0.37]
+  tags: bottom(1) side(12) top(1)
+- CoffeeTable_Leg2: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=4.44e-4 bbox=[-0.96,0.12,0.00]..[-0.92,0.16,0.37] size=[0.04,0.04,0.37]
+  tags: bottom(1) side(12) top(1)
+- CoffeeTable_Leg3: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=4.44e-4 bbox=[-0.76,-0.28,0.00]..[-0.72,-0.24,0.37] size=[0.04,0.04,0.37]
+  tags: bottom(1) side(12) top(1)
+- CoffeeTable_Mug: V=54 F=38 WT=ok NM=0 B=0 g=0 vol=4.29e-4 bbox=[-0.72,0.02,0.40]..[-0.64,0.10,0.49] size=[0.08,0.08,0.09]
+  tags: bevel(18) bottom(1) side(18) top(1)
+- CoffeeTable_Top: V=96 F=66 WT=ok NM=0 B=0 g=0 vol=0.014 bbox=[-1.10,-0.38,0.36]..[-0.38,0.34,0.40] size=[0.72,0.72,0.04]
+  tags: bevel(32) bottom(1) side(32) top(1)
+- Darkroom_Cord_1: V=24 F=18 WT=ok NM=0 B=0 g=0 vol=1.28e-4 bbox=[-2.37,-1.16,2.10]..[-2.35,1.08,2.17] size=[0.02,2.24,0.07]
+  tags: cap_end(1) cap_start(1) tube(16)
+- Darkroom_Cord_2: V=24 F=18 WT=ok NM=0 B=0 g=0 vol=1.28e-4 bbox=[-2.37,-1.16,1.72]..[-2.35,1.08,1.79] size=[0.02,2.24,0.07]
+  tags: cap_end(1) cap_start(1) tube(16)
+- Darkroom_Cord_3: V=24 F=18 WT=ok NM=0 B=0 g=0 vol=1.28e-4 bbox=[-2.37,-1.16,1.34]..[-2.35,1.08,1.41] size=[0.02,2.24,0.07]
+  tags: cap_end(1) cap_start(1) tube(16)
+- Darkroom_Tray: V=12 F=10 WT=ok NM=0 B=0 g=0 vol=0.00109 bbox=[-0.86,1.67,0.74]..[-0.62,1.85,0.77] size=[0.24,0.19,0.02]
+  tags: bevel(4) bottom(1) side(4) top(1)
+- Darkroom_Tray_Photo: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=8.40e-5 bbox=[-0.82,1.68,0.77]..[-0.66,1.84,0.77] size=[0.16,0.17,0.00]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Desk_Apron: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00626 bbox=[-1.53,2.04,0.60]..[0.21,2.08,0.70] size=[1.74,0.04,0.09]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Desk_Leg_BL: V=16 F=10 WT=ok NM=0 B=0 g=0 vol=0.00207 bbox=[-1.57,2.03,0.00]..[-1.51,2.09,0.70] size=[0.06,0.05,0.70]
+  tags: bevel(10) bottom(1) side(8) top(1)
+- Desk_Leg_BR: V=16 F=10 WT=ok NM=0 B=0 g=0 vol=0.00207 bbox=[0.19,2.03,0.00]..[0.25,2.09,0.70] size=[0.05,0.05,0.70]
+  tags: bevel(10) bottom(1) side(8) top(1)
+- Desk_Leg_FL: V=16 F=10 WT=ok NM=0 B=0 g=0 vol=0.00207 bbox=[-1.57,1.43,0.00]..[-1.51,1.49,0.70] size=[0.06,0.06,0.70]
+  tags: bevel(10) bottom(1) side(8) top(1)
+- Desk_Leg_FR: V=16 F=10 WT=ok NM=0 B=0 g=0 vol=0.00207 bbox=[0.19,1.43,0.00]..[0.25,1.49,0.70] size=[0.05,0.06,0.70]
+  tags: bevel(10) bottom(1) side(8) top(1)
+- Desk_Top: V=12 F=10 WT=ok NM=0 B=0 g=0 vol=0.064 bbox=[-1.62,1.39,0.70]..[0.30,2.13,0.74] size=[1.92,0.74,0.04]
+  tags: bevel(4) bottom(1) side(4) top(1)
+- Door_Entry: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.079 bbox=[1.32,2.15,0.00]..[2.16,2.19,2.10] size=[0.84,0.04,2.10]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Door_Frame_Left: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.011 bbox=[1.25,2.14,0.00]..[1.31,2.23,2.12] size=[0.06,0.09,2.12]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Door_Frame_Right: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.011 bbox=[2.17,2.14,0.00]..[2.23,2.23,2.12] size=[0.06,0.09,2.12]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Door_Frame_Top: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00529 bbox=[1.25,2.14,2.12]..[2.23,2.23,2.18] size=[0.98,0.09,0.06]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Door_Handle: V=36 F=20 WT=ok NM=0 B=0 g=0 vol=1.33e-4 bbox=[1.40,2.07,0.96]..[1.44,2.15,1.00] size=[0.05,0.08,0.05]
+  tags: bottom(1) side(18) top(1)
+- Door_Panel_Bot: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.00687 bbox=[1.44,2.13,0.20]..[2.04,2.15,0.92] size=[0.60,0.02,0.72]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Door_Panel_Top: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.00687 bbox=[1.44,2.13,1.14]..[2.04,2.15,1.86] size=[0.60,0.02,0.72]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Hero_Cat_Body: V=200 F=216 WT=ok NM=0 B=0 g=0 vol=0.00520 bbox=[-1.87,0.11,0.41]..[-1.57,0.33,0.56] size=[0.30,0.23,0.15]
+  tags: surface(216)
+- Hero_Cat_Head: V=146 F=160 WT=ok NM=0 B=0 g=0 vol=0.00149 bbox=[-1.67,0.09,0.45]..[-1.53,0.23,0.59] size=[0.14,0.14,0.14]
+  tags: surface(160)
+- Hero_FilmCanister_Body: V=66 F=46 WT=ok NM=0 B=0 g=0 vol=2.78e-4 bbox=[-0.47,1.69,0.74]..[-0.41,1.75,0.83] size=[0.06,0.06,0.09]
+  tags: bevel(22) bottom(1) side(22) top(1)
+- Hero_FilmCanister_Cap: V=66 F=46 WT=ok NM=0 B=0 g=0 vol=5.64e-5 bbox=[-0.47,1.69,0.83]..[-0.41,1.75,0.84] size=[0.07,0.07,0.02]
+  tags: bevel(22) bottom(1) side(22) top(1)
+- Hero_FilmCanister_Leader: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.25e-5 bbox=[-0.42,1.69,0.76]..[-0.36,1.71,0.79] size=[0.05,0.03,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Hero_GooseneckLamp_Arm: V=294 F=282 WT=ok NM=0 B=0 g=0 vol=2.12e-4 bbox=[-1.31,1.71,0.77]..[-1.07,1.87,1.20] size=[0.23,0.16,0.43]
+  tags: cap_end(1) cap_start(1) tube(280)
+- Hero_GooseneckLamp_Base: V=112 F=86 WT=ok NM=0 B=0 g=0 vol=7.76e-4 bbox=[-1.38,1.75,0.74]..[-1.19,1.94,0.77] size=[0.19,0.19,0.03]
+  tags: bevel(56) bottom(1) side(28) top(1)
+- Hero_GooseneckLamp_Shade: V=170 F=196 WT=ok NM=0 B=0 g=0 vol=6.37e-4 bbox=[-1.21,1.63,1.02]..[-0.99,1.85,1.21] size=[0.22,0.22,0.20]
+  tags: cap(56) profile(140)
+- Hero_MaMai_Body: V=44 F=24 WT=ok NM=0 B=0 g=0 vol=0.00269 bbox=[0.67,1.84,1.10]..[0.85,2.02,1.26] size=[0.18,0.17,0.17]
+  tags: bottom(1) side(22) top(1)
+- Hero_MaMai_EarL: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=3.76e-5 bbox=[0.70,1.91,1.35]..[0.74,1.95,1.42] size=[0.04,0.04,0.07]
+  tags: bottom(1) side(12) top(1)
+- Hero_MaMai_EarR: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=3.76e-5 bbox=[0.78,1.91,1.35]..[0.82,1.95,1.42] size=[0.04,0.04,0.07]
+  tags: bottom(1) side(12) top(1)
+- Hero_MaMai_Head: V=288 F=308 WT=ok NM=0 B=0 g=0 vol=0.00152 bbox=[0.69,1.86,1.25]..[0.83,2.00,1.40] size=[0.14,0.14,0.14]
+  tags: surface(308)
+- Hero_MaMai_Scarf: V=200 F=200 WT=ok NM=0 B=0 g=1 vol=3.30e-4 bbox=[0.69,1.86,1.24]..[0.83,2.00,1.27] size=[0.15,0.15,0.03]
+  tags: surface(200)
+- Hero_VinylPlayer_Label: V=48 F=26 WT=ok NM=0 B=0 g=0 vol=2.41e-5 bbox=[-0.07,1.72,0.82]..[0.01,1.80,0.83] size=[0.09,0.09,0.00]
+  tags: bottom(1) side(24) top(1)
+- Hero_VinylPlayer_Platter: V=72 F=38 WT=ok NM=0 B=0 g=0 vol=8.82e-4 bbox=[-0.17,1.62,0.81]..[0.11,1.90,0.82] size=[0.28,0.28,0.01]
+  tags: bottom(1) side(36) top(1)
+- Hero_VinylPlayer_Plinth: V=12 F=10 WT=ok NM=0 B=0 g=0 vol=0.00966 bbox=[-0.21,1.59,0.74]..[0.21,1.93,0.81] size=[0.42,0.34,0.07]
+  tags: bevel(4) bottom(1) side(4) top(1)
+- Hero_VinylPlayer_Tonearm: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=1.68e-5 bbox=[0.08,1.66,0.84]..[0.15,1.86,0.84] size=[0.07,0.20,0.01]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Hero_VinylPlayer_TonearmPivot: V=36 F=20 WT=ok NM=0 B=0 g=0 vol=5.67e-5 bbox=[0.12,1.85,0.81]..[0.17,1.89,0.84] size=[0.05,0.05,0.03]
+  tags: bottom(1) side(18) top(1)
+- Lamp_GlowingBulbCore: V=222 F=240 WT=ok NM=0 B=0 g=0 vol=1.33e-4 bbox=[-1.09,1.67,1.06]..[-1.03,1.73,1.13] size=[0.06,0.06,0.06]
+  tags: surface(240)
+- PolaroidPhoto_01: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.84,1.96]..[-2.34,0.99,2.14] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_02: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.63,1.95]..[-2.34,0.79,2.13] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_03: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.41,1.94]..[-2.34,0.56,2.12] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_04: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.20,1.93]..[-2.34,0.36,2.12] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_05: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.02,1.93]..[-2.34,0.13,2.11] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_06: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.23,1.93]..[-2.34,-0.08,2.11] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_07: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.45,1.93]..[-2.34,-0.30,2.12] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_08: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.66,1.94]..[-2.34,-0.50,2.12] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_09: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.88,1.95]..[-2.34,-0.73,2.13] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_10: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-1.09,1.96]..[-2.34,-0.93,2.14] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_11: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.85,1.58]..[-2.34,1.00,1.76] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_12: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.62,1.57]..[-2.34,0.78,1.75] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_13: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.42,1.56]..[-2.34,0.57,1.74] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_14: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.19,1.55]..[-2.34,0.35,1.74] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_15: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.01,1.55]..[-2.34,0.14,1.73] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_16: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.23,1.55]..[-2.34,-0.08,1.73] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_17: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.44,1.55]..[-2.34,-0.29,1.74] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_18: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.67,1.56]..[-2.34,-0.51,1.74] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_19: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.87,1.57]..[-2.34,-0.72,1.75] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_20: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-1.10,1.58]..[-2.34,-0.94,1.76] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_21: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.84,1.20]..[-2.34,0.99,1.38] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_22: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.63,1.19]..[-2.34,0.79,1.37] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_23: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.41,1.18]..[-2.34,0.56,1.36] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_24: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,0.20,1.17]..[-2.34,0.36,1.35] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_25: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.02,1.17]..[-2.34,0.13,1.35] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_26: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.23,1.17]..[-2.34,-0.08,1.35] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_27: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.45,1.17]..[-2.34,-0.30,1.36] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_28: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.66,1.18]..[-2.34,-0.50,1.36] size=[0.01,0.16,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_29: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-0.88,1.19]..[-2.34,-0.73,1.37] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- PolaroidPhoto_30: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.08e-4 bbox=[-2.35,-1.09,1.20]..[-2.34,-0.93,1.38] size=[0.01,0.15,0.18]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Book_1: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00181 bbox=[0.51,1.87,0.57]..[0.55,2.05,0.81] size=[0.04,0.18,0.24]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Book_2: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00135 bbox=[0.56,1.88,0.58]..[0.59,2.04,0.80] size=[0.04,0.17,0.22]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Book_3: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00228 bbox=[0.60,1.86,0.57]..[0.65,2.06,0.82] size=[0.05,0.19,0.25]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Book_4: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00166 bbox=[0.96,1.87,1.57]..[1.00,2.05,1.80] size=[0.04,0.18,0.23]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Book_5: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00157 bbox=[0.91,1.88,1.57]..[0.95,2.04,1.78] size=[0.04,0.17,0.21]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_Back: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.028 bbox=[0.43,2.10,0.00]..[1.09,2.12,1.94] size=[0.66,0.02,1.94]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_Left: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.022 bbox=[0.42,1.80,0.00]..[0.46,2.12,1.94] size=[0.04,0.32,1.94]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_Right: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.022 bbox=[1.06,1.80,0.00]..[1.10,2.12,1.94] size=[0.04,0.32,1.94]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_S0: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00521 bbox=[0.45,1.81,0.03]..[1.07,2.11,0.05] size=[0.62,0.30,0.03]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_S1: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00521 bbox=[0.45,1.81,0.55]..[1.07,2.11,0.57] size=[0.62,0.30,0.03]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_S2: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00521 bbox=[0.45,1.81,1.07]..[1.07,2.11,1.09] size=[0.62,0.30,0.03]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_S3: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00521 bbox=[0.45,1.81,1.55]..[1.07,2.11,1.57] size=[0.62,0.30,0.03]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Bookshelf_S4: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00521 bbox=[0.45,1.81,1.91]..[1.07,2.11,1.94] size=[0.62,0.30,0.03]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Props_Rug: V=12 F=10 WT=ok NM=0 B=0 g=0 vol=0.071 bbox=[-1.80,-1.23,0.00]..[0.16,1.03,0.02] size=[1.96,2.26,0.02]
+  tags: bevel(4) bottom(1) side(4) top(1)
+- Socket_Wall_Clip_01: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.91,2.13]..[-2.34,0.93,2.17] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_02: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.70,2.12]..[-2.34,0.71,2.15] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_03: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.48,2.11]..[-2.34,0.50,2.14] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_04: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.27,2.10]..[-2.34,0.28,2.14] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_05: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.05,2.10]..[-2.34,0.07,2.13] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_06: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.16,2.10]..[-2.34,-0.15,2.13] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_07: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.38,2.10]..[-2.34,-0.36,2.14] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_08: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.59,2.11]..[-2.34,-0.58,2.14] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_09: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.81,2.12]..[-2.34,-0.79,2.15] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_10: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-1.02,2.13]..[-2.34,-1.01,2.17] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_11: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.91,1.75]..[-2.34,0.93,1.79] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_12: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.70,1.74]..[-2.34,0.71,1.77] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_13: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.48,1.73]..[-2.34,0.50,1.76] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_14: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.27,1.72]..[-2.34,0.28,1.76] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_15: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.05,1.72]..[-2.34,0.07,1.75] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_16: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.16,1.72]..[-2.34,-0.15,1.75] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_17: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.38,1.72]..[-2.34,-0.36,1.76] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_18: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.59,1.73]..[-2.34,-0.58,1.76] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_19: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.81,1.74]..[-2.34,-0.79,1.77] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_20: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-1.02,1.75]..[-2.34,-1.01,1.79] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_21: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.91,1.37]..[-2.34,0.93,1.41] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_22: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.70,1.36]..[-2.34,0.71,1.39] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_23: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.48,1.35]..[-2.34,0.50,1.38] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_24: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.27,1.34]..[-2.34,0.28,1.38] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_25: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,0.05,1.34]..[-2.34,0.07,1.37] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_26: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.16,1.34]..[-2.34,-0.15,1.37] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_27: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.38,1.34]..[-2.34,-0.36,1.38] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_28: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.59,1.35]..[-2.34,-0.58,1.38] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_29: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-0.81,1.36]..[-2.34,-0.79,1.39] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Socket_Wall_Clip_30: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=6.91e-6 bbox=[-2.35,-1.02,1.37]..[-2.34,-1.01,1.41] size=[0.01,0.02,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Arm_N: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.055 bbox=[-2.25,0.73,0.14]..[-1.39,0.88,0.58] size=[0.86,0.15,0.44]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Arm_S: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.055 bbox=[-2.25,-0.91,0.14]..[-1.39,-0.77,0.58] size=[0.86,0.15,0.44]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Back: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.215 bbox=[-2.27,-0.91,0.26]..[-2.05,0.87,0.82] size=[0.22,1.78,0.56]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Base: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.364 bbox=[-2.25,-0.91,0.04]..[-1.39,0.87,0.28] size=[0.86,1.78,0.24]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Leg_1: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=1.22e-4 bbox=[-1.51,0.73,0.00]..[-1.45,0.79,0.06] size=[0.05,0.05,0.06]
+  tags: bottom(1) side(12) top(1)
+- Sofa_Leg_2: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=1.22e-4 bbox=[-2.17,0.73,0.00]..[-2.11,0.79,0.06] size=[0.05,0.05,0.06]
+  tags: bottom(1) side(12) top(1)
+- Sofa_Leg_3: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=1.22e-4 bbox=[-1.51,-0.83,0.00]..[-1.45,-0.77,0.06] size=[0.05,0.05,0.06]
+  tags: bottom(1) side(12) top(1)
+- Sofa_Leg_4: V=24 F=14 WT=ok NM=0 B=0 g=0 vol=1.22e-4 bbox=[-2.17,-0.83,0.00]..[-2.11,-0.77,0.06] size=[0.05,0.05,0.06]
+  tags: bottom(1) side(12) top(1)
+- Sofa_Pillow_1: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.013 bbox=[-2.08,0.37,0.41]..[-1.84,0.75,0.71] size=[0.24,0.37,0.30]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Pillow_2: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.011 bbox=[-2.06,-0.77,0.42]..[-1.86,-0.43,0.70] size=[0.21,0.35,0.28]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Seat_1: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.087 bbox=[-2.14,-0.02,0.28]..[-1.38,0.76,0.43] size=[0.76,0.78,0.15]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Seat_2: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.087 bbox=[-2.14,-0.80,0.28]..[-1.38,-0.02,0.43] size=[0.76,0.78,0.15]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Sofa_Throw: V=48 F=62 WT=ok NM=0 B=0 g=0 vol=0.014 bbox=[-1.88,-0.84,0.43]..[-1.32,-0.36,0.48] size=[0.56,0.48,0.06]
+  tags: back(1) bevel(24) bevel_corner(32) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Baseboard_North: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.016 bbox=[-2.40,2.17,0.00]..[2.40,2.20,0.11] size=[4.80,0.03,0.11]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Baseboard_West: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.015 bbox=[-2.40,-2.20,0.00]..[-2.37,2.20,0.11] size=[0.03,4.40,0.11]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Beam_Mid: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.191 bbox=[-2.42,-0.09,2.93]..[2.42,0.09,3.15] size=[4.84,0.18,0.22]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Beam_North: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.191 bbox=[-2.42,1.26,2.93]..[2.42,1.44,3.15] size=[4.84,0.18,0.22]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Beam_South: V=24 F=26 WT=ok NM=0 B=0 g=0 vol=0.191 bbox=[-2.42,-1.44,2.93]..[2.42,-1.26,3.15] size=[4.84,0.18,0.22]
+  tags: back(1) bevel(12) bevel_corner(8) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Ceiling: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.243 bbox=[-2.54,-2.20,3.15]..[2.40,2.34,3.25] size=[4.94,4.54,0.10]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Floor: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.534 bbox=[-2.40,-2.20,-0.12]..[2.40,2.20,0.00] size=[4.80,4.40,0.12]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- Struct_Wall_North: V=16 F=24 WT=ok NM=0 B=0 g=1 vol=1.777 bbox=[-2.40,2.20,-0.00]..[2.40,2.34,3.20] size=[4.80,0.14,3.20]
+  tags: bottom(8) hole(4) side(4) top(8)
+- Struct_Wall_West: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=2.034 bbox=[-2.54,-2.20,0.00]..[-2.40,2.34,3.20] size=[0.14,4.54,3.20]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinFrame_Left: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.016 bbox=[-1.59,2.16,1.17]..[-1.53,2.34,2.67] size=[0.06,0.18,1.50]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinFrame_Mullion_Center: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00334 bbox=[-0.67,2.21,1.18]..[-0.63,2.29,2.24] size=[0.04,0.07,1.06]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinFrame_Right: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.016 bbox=[0.23,2.16,1.17]..[0.29,2.34,2.67] size=[0.06,0.18,1.50]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinFrame_Sill: V=12 F=10 WT=ok NM=0 B=0 g=0 vol=0.025 bbox=[-1.63,2.08,1.13]..[0.33,2.34,1.18] size=[1.96,0.26,0.05]
+  tags: bevel(4) bottom(1) side(4) top(1)
+- WinFrame_Top: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.021 bbox=[-1.61,2.16,2.65]..[0.31,2.34,2.71] size=[1.92,0.18,0.06]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinFrame_TransomBar: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.00648 bbox=[-1.55,2.21,2.22]..[0.25,2.29,2.26] size=[1.80,0.08,0.04]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinGlass_Main: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.028 bbox=[-1.52,2.26,1.20]..[0.22,2.28,2.22] size=[1.74,0.02,1.02]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+- WinGlass_Transom: V=8 F=6 WT=ok NM=0 B=0 g=0 vol=0.010 bbox=[-1.52,2.26,2.27]..[0.22,2.28,2.63] size=[1.74,0.02,0.36]
+  tags: back(1) bottom(1) front(1) left(1) right(1) top(1)
+diff: +Bed_Base (vol=0.390); +Bed_Duvet (vol=0.295); +Bed_Lumbar (vol=0.018); +Bed_Throw (vol=0.037); +Chair_Back (vol=0.00627); +Chair_Foot (vol=0.00417); +Chair_Post (vol=7.41e-4); +Chair_Seat (vol=0.00806); +CoffeeTable_Leg1 (vol=4.44e-4); +CoffeeTable_Leg2 (vol=4.44e-4); +CoffeeTable_Leg3 (vol=4.44e-4); +CoffeeTable_Mug (vol=4.29e-4); +CoffeeTable_Top (vol=0.014); +Darkroom_Cord_1 (vol=1.28e-4); +Darkroom_Cord_2 (vol=1.28e-4); +Darkroom_Cord_3 (vol=1.28e-4); +Darkroom_Tray (vol=0.00109); +Darkroom_Tray_Photo (vol=8.40e-5); +Desk_Apron (vol=0.00626); +Desk_Leg_BL (vol=0.00207); +Desk_Leg_BR (vol=0.00207); +Desk_Leg_FL (vol=0.00207); +Desk_Leg_FR (vol=0.00207); +Desk_Top (vol=0.064); +Door_Entry (vol=0.079); +Door_Frame_Left (vol=0.011); +Door_Frame_Right (vol=0.011); +Door_Frame_Top (vol=0.00529); +Door_Handle (vol=1.33e-4); +Door_Panel_Bot (vol=0.00687); +Door_Panel_Top (vol=0.00687); +Hero_Cat_Body (vol=0.00520); +Hero_Cat_Head (vol=0.00149); +Hero_FilmCanister_Body (vol=2.78e-4); +Hero_FilmCanister_Cap (vol=5.64e-5); +Hero_FilmCanister_Leader (vol=1.25e-5); +Hero_GooseneckLamp_Arm (vol=2.12e-4); +Hero_GooseneckLamp_Base (vol=7.76e-4); +Hero_GooseneckLamp_Shade (vol=6.37e-4); +Hero_MaMai_Body (vol=0.00269); +Hero_MaMai_EarL (vol=3.76e-5); +Hero_MaMai_EarR (vol=3.76e-5); +Hero_MaMai_Head (vol=0.00152); +Hero_MaMai_Scarf (vol=3.30e-4); +Hero_VinylPlayer_Label (vol=2.41e-5); +Hero_VinylPlayer_Platter (vol=8.82e-4); +Hero_VinylPlayer_Plinth (vol=0.00966); +Hero_VinylPlayer_Tonearm (vol=1.68e-5); +Hero_VinylPlayer_TonearmPivot (vol=5.67e-5); +Lamp_GlowingBulbCore (vol=1.33e-4); +PolaroidPhoto_01 (vol=2.08e-4); +PolaroidPhoto_02 (vol=2.08e-4); +PolaroidPhoto_03 (vol=2.08e-4); +PolaroidPhoto_04 (vol=2.08e-4); +PolaroidPhoto_05 (vol=2.08e-4); +PolaroidPhoto_06 (vol=2.08e-4); +PolaroidPhoto_07 (vol=2.08e-4); +PolaroidPhoto_08 (vol=2.08e-4); +PolaroidPhoto_09 (vol=2.08e-4); +PolaroidPhoto_10 (vol=2.08e-4); +PolaroidPhoto_11 (vol=2.08e-4); +PolaroidPhoto_12 (vol=2.08e-4); +PolaroidPhoto_13 (vol=2.08e-4); +PolaroidPhoto_14 (vol=2.08e-4); +PolaroidPhoto_15 (vol=2.08e-4); +PolaroidPhoto_16 (vol=2.08e-4); +PolaroidPhoto_17 (vol=2.08e-4); +PolaroidPhoto_18 (vol=2.08e-4); +PolaroidPhoto_19 (vol=2.08e-4); +PolaroidPhoto_20 (vol=2.08e-4); +PolaroidPhoto_21 (vol=2.08e-4); +PolaroidPhoto_22 (vol=2.08e-4); +PolaroidPhoto_23 (vol=2.08e-4); +PolaroidPhoto_24 (vol=2.08e-4); +PolaroidPhoto_25 (vol=2.08e-4); +PolaroidPhoto_26 (vol=2.08e-4); +PolaroidPhoto_27 (vol=2.08e-4); +PolaroidPhoto_28 (vol=2.08e-4); +PolaroidPhoto_29 (vol=2.08e-4); +PolaroidPhoto_30 (vol=2.08e-4); +Props_Book_1 (vol=0.00181); +Props_Book_2 (vol=0.00135); +Props_Book_3 (vol=0.00228); +Props_Book_4 (vol=0.00166); +Props_Book_5 (vol=0.00157); +Props_Bookshelf_Back (vol=0.028); +Props_Bookshelf_Left (vol=0.022); +Props_Bookshelf_Right (vol=0.022); +Props_Bookshelf_S0 (vol=0.00521); +Props_Bookshelf_S1 (vol=0.00521); +Props_Bookshelf_S2 (vol=0.00521); +Props_Bookshelf_S3 (vol=0.00521); +Props_Bookshelf_S4 (vol=0.00521); +Props_Rug (vol=0.071); +Socket_Wall_Clip_01 (vol=6.91e-6); +Socket_Wall_Clip_02 (vol=6.91e-6); +Socket_Wall_Clip_03 (vol=6.91e-6); +Socket_Wall_Clip_04 (vol=6.91e-6); +Socket_Wall_Clip_05 (vol=6.91e-6); +Socket_Wall_Clip_06 (vol=6.91e-6); +Socket_Wall_Clip_07 (vol=6.91e-6); +Socket_Wall_Clip_08 (vol=6.91e-6); +Socket_Wall_Clip_09 (vol=6.91e-6); +Socket_Wall_Clip_10 (vol=6.91e-6); +Socket_Wall_Clip_11 (vol=6.91e-6); +Socket_Wall_Clip_12 (vol=6.91e-6); +Socket_Wall_Clip_13 (vol=6.91e-6); +Socket_Wall_Clip_14 (vol=6.91e-6); +Socket_Wall_Clip_15 (vol=6.91e-6); +Socket_Wall_Clip_16 (vol=6.91e-6); +Socket_Wall_Clip_17 (vol=6.91e-6); +Socket_Wall_Clip_18 (vol=6.91e-6); +Socket_Wall_Clip_19 (vol=6.91e-6); +Socket_Wall_Clip_20 (vol=6.91e-6); +Socket_Wall_Clip_21 (vol=6.91e-6); +Socket_Wall_Clip_22 (vol=6.91e-6); +Socket_Wall_Clip_23 (vol=6.91e-6); +Socket_Wall_Clip_24 (vol=6.91e-6); +Socket_Wall_Clip_25 (vol=6.91e-6); +Socket_Wall_Clip_26 (vol=6.91e-6); +Socket_Wall_Clip_27 (vol=6.91e-6); +Socket_Wall_Clip_28 (vol=6.91e-6); +Socket_Wall_Clip_29 (vol=6.91e-6); +Socket_Wall_Clip_30 (vol=6.91e-6); +Sofa_Arm_N (vol=0.055); +Sofa_Arm_S (vol=0.055); +Sofa_Back (vol=0.215); +Sofa_Base (vol=0.364); +Sofa_Leg_1 (vol=1.22e-4); +Sofa_Leg_2 (vol=1.22e-4); +Sofa_Leg_3 (vol=1.22e-4); +Sofa_Leg_4 (vol=1.22e-4); +Sofa_Pillow_1 (vol=0.013); +Sofa_Pillow_2 (vol=0.011); +Sofa_Seat_1 (vol=0.087); +Sofa_Seat_2 (vol=0.087); +Sofa_Throw (vol=0.014); +Struct_Baseboard_North (vol=0.016); +Struct_Baseboard_West (vol=0.015); +Struct_Beam_Mid (vol=0.191); +Struct_Beam_North (vol=0.191); +Struct_Beam_South (vol=0.191); +Struct_Ceiling (vol=2.243); +Struct_Floor (vol=2.534); +Struct_Wall_North (vol=1.777); +Struct_Wall_West (vol=2.034); +WinFrame_Left (vol=0.016); +WinFrame_Mullion_Center (vol=0.00334); +WinFrame_Right (vol=0.016); +WinFrame_Sill (vol=0.025); +WinFrame_Top (vol=0.021); +WinFrame_TransomBar (vol=0.00648); +WinGlass_Main (vol=0.028); +WinGlass_Transom (vol=0.010)

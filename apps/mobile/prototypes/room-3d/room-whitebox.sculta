@@ -1,0 +1,535 @@
+# TimeMate V1 — Procedural Whitebox Immersive Room (PROTO-02 / ADR-0004)
+# Throwaway prototype primary source on branch `prototype/room-3d`.
+#
+# Coordinate convention:
+#   Sculta is right-handed Z-up (meters): X = East, Y = North, Z = Up.
+#   glTF 2.0 / Three.js export maps (X, Y, Z) -> (X, Z, -Y), so:
+#     Three.js X = East (+), Y = Up (+), Z = South (-Y_sculta).
+#
+# Interactive node prefixes required by spec.md §1.1:
+#   Hero_GooseneckLamp*  / Lamp_GlowingBulbCore*
+#   Hero_FilmCanister*   / Darkroom_*
+#   PolaroidPhoto_01..30 / Socket_Wall_Clip_01..30
+#   Hero_MaMai*
+#   WinGlass*            / WinFrame_*
+#   Hero_VinylPlayer*
+#   Door_*
+
+units("m")
+smooth(38)
+
+# ── Shared palette (60-30-10 + 3%, sRGB linear approx) ────────────────────────
+# 60% dark architectural shell
+wall_col      = (0.169, 0.145, 0.125)   # #2B2520 warm dark plaster
+walnut_dark   = (0.180, 0.118, 0.075)   # #2E1E13 deep walnut floor & beams
+walnut_mid    = (0.349, 0.243, 0.157)   # #593E28 desk, shelf, door, frames
+shadow_trim   = (0.095, 0.070, 0.052)   # dark baseboard & metal accents
+brass_col     = (0.680, 0.490, 0.240)   # warm aged brass
+dark_metal    = (0.110, 0.105, 0.102)   # matte anodized dark charcoal
+cord_col      = (0.430, 0.340, 0.250)   # hemp string
+
+# 30% warm tactile fabrics (no plastic leather!)
+sofa_oat      = (0.682, 0.627, 0.557)   # #AEA08E warm oatmeal fabric
+duvet_oat     = (0.784, 0.690, 0.573)   # #C8B092 oatmeal duvet
+throw_char    = (0.227, 0.208, 0.196)   # #3A3532 deep charcoal knit throw
+pillow_terra  = (0.553, 0.329, 0.220)   # #8D5438 terracotta lumbar pillow
+rug_col       = (0.235, 0.196, 0.165)   # #3C322A woven muted rug
+paper_cream   = (0.935, 0.900, 0.840)   # polaroid frame & notebook
+cat_col       = (0.620, 0.490, 0.370)   # warm ginger-taupe sleeping cat
+mamai_body    = (0.860, 0.770, 0.660)   # matte ceramic/plush MaMai proxy
+mamai_accent  = (0.890, 0.590, 0.310)   # warm amber scarf/ears
+
+# 10% 2400K warm focal light (replaced/enhanced with custom amber shader at runtime)
+amber_shade   = (0.961, 0.620, 0.176)   # #F59E2D honey-amber gooseneck shade
+bulb_core     = (1.000, 0.840, 0.580)   # hot tungsten core
+
+# ── 1. Room shell (floor, North wall with true window cutout, West wall, beams) ─
+Struct_Floor = box(4.80, 4.40, 0.12, at=(0.0, 0.0, -0.06))
+  | mat("walnut_floor", color=walnut_dark, roughness=0.72)
+  | flat()
+  | group("Struct_Room")
+
+# North wall at Y_sculta = +2.20 (Three.js Z = -2.20), extruded upright via rot
+# Wall spans X=[-2.40, +2.40], Z=[0.0, 3.20]. Window cutout X=[-1.55, +0.25], Z=[1.18, 2.66]
+Struct_Wall_North = extrude2d(
+    [(-2.40, 0.0), (2.40, 0.0), (2.40, 3.20), (-2.40, 3.20)],
+    -0.14, 0.0,
+    holes=[[(-1.55, 1.18), (0.25, 1.18), (0.25, 2.66), (-1.55, 2.66)]]
+  )
+  | rot(90, 0, 0)
+  | move(0.0, 2.20, 0.0)
+  | mat("plaster_wall", color=wall_col, roughness=0.95)
+  | flat()
+  | group("Struct_Room")
+
+# West wall at X_sculta = -2.40 (supports 30-slot photo wall + sofa)
+Struct_Wall_West = box(0.14, 4.54, 3.20, at=(-2.47, 0.07, 1.60))
+  | mat("plaster_wall", color=wall_col, roughness=0.95)
+  | flat()
+  | group("Struct_Room")
+
+# Baseboards
+Struct_Baseboard_North = box(4.80, 0.03, 0.11, at=(0.0, 2.185, 0.055))
+  | mat("shadow_trim", color=shadow_trim, roughness=0.78)
+  | flat()
+  | group("Struct_Room")
+
+Struct_Baseboard_West = box(0.03, 4.40, 0.11, at=(-2.385, 0.0, 0.055))
+  | mat("shadow_trim", color=shadow_trim, roughness=0.78)
+  | flat()
+  | group("Struct_Room")
+
+# Exposed dark walnut roof beams overhead (East-West)
+_beam_proto = box(4.84, 0.18, 0.22)
+  | bevel("sharp", 0.01, 1)
+  | mat("walnut_beam", color=walnut_dark, roughness=0.80)
+  | flat()
+
+Struct_Beam_North = _beam_proto | move(0.0, 1.35, 3.04) | group("Struct_Room")
+Struct_Beam_Mid   = _beam_proto | move(0.0, 0.00, 3.04) | group("Struct_Room")
+Struct_Beam_South = _beam_proto | move(0.0, -1.35, 3.04) | group("Struct_Room")
+
+# Ceiling cap (high ambient block; camera looks slightly downward from inside)
+Struct_Ceiling = box(4.94, 4.54, 0.10, at=(-0.07, 0.07, 3.20))
+  | mat("plaster_ceil", color=(0.115, 0.098, 0.085), roughness=0.96)
+  | flat()
+  | group("Struct_Room")
+
+# Woven rug under coffee table
+Props_Rug = box(1.96, 2.26, 0.016, at=(-0.82, -0.10, 0.008))
+  | bevel("top_rim", 0.006, 1)
+  | mat("woven_rug", color=rug_col, roughness=0.96)
+  | group("Props_Decor")
+
+# ── 2. North high window & frosted transom (WinFrame_*, WinGlass*) ───────────
+# Window center X=-0.65, Y=2.26, Z=1.92 (width 1.80, height 1.48)
+WinFrame_Sill = box(1.96, 0.26, 0.05, at=(-0.65, 2.21, 1.155))
+  | bevel("top_rim", 0.008, 1)
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinFrame_Top = box(1.92, 0.18, 0.06, at=(-0.65, 2.25, 2.68))
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinFrame_Left = box(0.06, 0.18, 1.50, at=(-1.56, 2.25, 1.92))
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinFrame_Right = box(0.06, 0.18, 1.50, at=(0.26, 2.25, 1.92))
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinFrame_TransomBar = box(1.80, 0.08, 0.045, at=(-0.65, 2.25, 2.24))
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinFrame_Mullion_Center = box(0.045, 0.07, 1.06, at=(-0.65, 2.25, 1.71))
+  | mat("walnut_frame", color=walnut_mid, roughness=0.68)
+  | group("WinFrame_Main")
+
+WinGlass_Main = box(1.74, 0.016, 1.02, at=(-0.65, 2.27, 1.71))
+  | mat("window_glass", color=(0.08, 0.12, 0.22), roughness=0.14, alpha=0.22, transmission=0.65)
+  | flat()
+  | group("WinGlass_Group")
+
+WinGlass_Transom = box(1.74, 0.016, 0.36, at=(-0.65, 2.27, 2.45))
+  | mat("window_frosted", color=(0.22, 0.24, 0.30), roughness=0.75, alpha=0.58, transmission=0.35)
+  | flat()
+  | group("WinGlass_Group")
+
+# ── 3. Entry door (Door_*) at North-East corner ──────────────────────────────
+Door_Frame_Top = box(0.98, 0.09, 0.06, at=(1.74, 2.18, 2.15))
+  | mat("walnut_frame", color=walnut_dark, roughness=0.70)
+  | group("Door_Entry_Group")
+
+Door_Frame_Left = box(0.06, 0.09, 2.12, at=(1.28, 2.18, 1.06))
+  | mat("walnut_frame", color=walnut_dark, roughness=0.70)
+  | group("Door_Entry_Group")
+
+Door_Frame_Right = box(0.06, 0.09, 2.12, at=(2.20, 2.18, 1.06))
+  | mat("walnut_frame", color=walnut_dark, roughness=0.70)
+  | group("Door_Entry_Group")
+
+Door_Entry = box(0.84, 0.045, 2.10, at=(1.74, 2.17, 1.05))
+  | bevel("sharp", 0.005, 1)
+  | mat("walnut_door", color=walnut_mid, roughness=0.66)
+  | group("Door_Entry_Group")
+
+Door_Panel_Top = box(0.60, 0.016, 0.72, at=(1.74, 2.14, 1.50))
+  | bevel("sharp", 0.004, 1)
+  | mat("walnut_door_panel", color=walnut_dark, roughness=0.70)
+  | group("Door_Entry_Group")
+
+Door_Panel_Bot = box(0.60, 0.016, 0.72, at=(1.74, 2.14, 0.56))
+  | bevel("sharp", 0.004, 1)
+  | mat("walnut_door_panel", color=walnut_dark, roughness=0.70)
+  | group("Door_Entry_Group")
+
+Door_Handle = cyl(0.024, 0.075, segs=18, axis="y", at=(1.42, 2.11, 0.98))
+  | mat("aged_brass", color=brass_col, metallic=0.82, roughness=0.34)
+  | group("Door_Entry_Group")
+
+# ── 4. Study desk, chair & hero desktop props ────────────────────────────────
+Desk_Top = box(1.92, 0.74, 0.045, at=(-0.66, 1.76, 0.72))
+  | bevel("top_rim", 0.008, 1)
+  | mat("walnut_desk", color=walnut_mid, roughness=0.58)
+  | group("Props_Desk")
+
+_desk_leg = box(0.055, 0.055, 0.70)
+  | bevel("vertical", 0.006, 1)
+  | mat("walnut_leg", color=walnut_dark, roughness=0.68)
+
+Desk_Leg_FL = _desk_leg | move(-1.54, 1.46, 0.35) | group("Props_Desk")
+Desk_Leg_FR = _desk_leg | move(0.22, 1.46, 0.35)  | group("Props_Desk")
+Desk_Leg_BL = _desk_leg | move(-1.54, 2.06, 0.35) | group("Props_Desk")
+Desk_Leg_BR = _desk_leg | move(0.22, 2.06, 0.35)  | group("Props_Desk")
+
+Desk_Apron = box(1.74, 0.04, 0.09, at=(-0.66, 2.06, 0.65))
+  | mat("walnut_leg", color=walnut_dark, roughness=0.68)
+  | group("Props_Desk")
+
+# Desk chair pulled slightly out at gentle diagonal (rotate centered BEFORE move!)
+Chair_Seat = box(0.44, 0.42, 0.045)
+  | bevel("all", 0.012, 1)
+  | rot(0, 0, -18)
+  | move(-0.62, 1.04, 0.44)
+  | mat("chair_fabric", color=sofa_oat, roughness=0.92)
+  | group("Props_Chair")
+
+Chair_Back = box(0.42, 0.045, 0.34)
+  | bevel("all", 0.010, 1)
+  | rot(8, 0, -18)
+  | move(-0.56, 0.86, 0.66)
+  | mat("chair_wood", color=walnut_mid, roughness=0.62)
+  | group("Props_Chair")
+
+Chair_Post = cyl(0.024, 0.42, segs=16, at=(-0.62, 1.04, 0.21))
+  | mat("dark_metal", color=dark_metal, metallic=0.65, roughness=0.45)
+  | group("Props_Chair")
+
+Chair_Foot = cyl(0.22, 0.028, segs=24, at=(-0.62, 1.04, 0.014))
+  | bevel("top_rim", 0.008, 1)
+  | mat("dark_metal", color=dark_metal, metallic=0.65, roughness=0.45)
+  | group("Props_Chair")
+
+# ── 4a. Hero_GooseneckLamp* & Lamp_GlowingBulbCore* ──────────────────────────
+Hero_GooseneckLamp_Base = cyl(0.095, 0.028, segs=28, at=(-1.28, 1.84, 0.756))
+  | bevel("top_rim", 0.008, 2)
+  | mat("lamp_base", color=brass_col, metallic=0.78, roughness=0.36)
+  | group("Hero_GooseneckLamp")
+
+_neck_path = bezier([(-1.28, 1.84, 0.77), (-1.34, 1.90, 1.04), (-1.20, 1.80, 1.24), (-1.08, 1.72, 1.18)], segs=20)
+Hero_GooseneckLamp_Arm = tube(_neck_path, 0.011, segs=14)
+  | mat("lamp_arm", color=brass_col, metallic=0.80, roughness=0.32)
+  | group("Hero_GooseneckLamp")
+
+# Hollow conical translucent honey-amber shade via revolve (open bottom so bulb shines cleanly)
+Hero_GooseneckLamp_Shade = revolve([
+    (0.036, 0.072), (0.048, 0.068), (0.118, -0.065),
+    (0.110, -0.065), (0.042, 0.060), (0.036, 0.062)
+  ], segs=28)
+  | rot(18, 22, 0)
+  | move(-1.08, 1.72, 1.13)
+  | mat("amber_lampshade", color=amber_shade, roughness=0.42, emissive=(0.96, 0.54, 0.14), alpha=0.88, transmission=0.35)
+  | group("Hero_GooseneckLamp")
+
+Lamp_GlowingBulbCore = sphere(0.032, segs=20, rings=12, at=(-1.06, 1.70, 1.095))
+  | mat("bulb_core", color=bulb_core, roughness=0.20, emissive=(1.0, 0.80, 0.48))
+  | group("Hero_GooseneckLamp")
+
+# ── 4b. Hero_FilmCanister* & Darkroom_Tray ───────────────────────────────────
+Hero_FilmCanister_Body = cyl(0.032, 0.088, segs=22, at=(-0.44, 1.72, 0.786))
+  | bevel("top_rim", 0.004, 1)
+  | mat("film_body", color=dark_metal, metallic=0.72, roughness=0.38)
+  | group("Hero_FilmCanister")
+
+Hero_FilmCanister_Cap = cyl(0.034, 0.016, segs=22, at=(-0.44, 1.72, 0.836))
+  | bevel("top_rim", 0.003, 1)
+  | mat("film_cap", color=(0.86, 0.64, 0.22), roughness=0.46)
+  | group("Hero_FilmCanister")
+
+Hero_FilmCanister_Leader = box(0.055, 0.006, 0.038)
+  | rot(0, 0, -24)
+  | move(-0.39, 1.70, 0.775)
+  | mat("film_strip", color=(0.30, 0.19, 0.10), roughness=0.42)
+  | group("Hero_FilmCanister")
+
+Darkroom_Tray = box(0.24, 0.19, 0.024, at=(-0.74, 1.76, 0.754))
+  | bevel("top_rim", 0.004, 1)
+  | mat("darkroom_tray", color=(0.14, 0.10, 0.09), roughness=0.52)
+  | group("Darkroom_Station")
+
+Darkroom_Tray_Photo = box(0.14, 0.15, 0.004)
+  | rot(0, 0, 8)
+  | move(-0.74, 1.76, 0.768)
+  | mat("polaroid_paper", color=paper_cream, roughness=0.82)
+  | group("Darkroom_Station")
+
+# ── 4c. Hero_VinylPlayer* (plinth, spinning platter, tonearm pivot) ──────────
+Hero_VinylPlayer_Plinth = box(0.42, 0.34, 0.068, at=(0.00, 1.76, 0.776))
+  | bevel("top_rim", 0.008, 1)
+  | mat("walnut_vinyl", color=walnut_dark, roughness=0.52)
+  | group("Hero_VinylPlayer")
+
+Hero_VinylPlayer_Platter = cyl(0.142, 0.014, segs=36, at=(-0.03, 1.76, 0.818))
+  | mat("vinyl_disc", color=(0.055, 0.055, 0.058), metallic=0.18, roughness=0.30)
+  | group("Hero_VinylPlayer")
+  | pivot((-0.03, 1.76, 0.818))
+
+Hero_VinylPlayer_Label = cyl(0.044, 0.004, segs=24, at=(-0.03, 1.76, 0.827))
+  | mat("vinyl_label", color=pillow_terra, roughness=0.72)
+  | group("Hero_VinylPlayer")
+  | pivot((-0.03, 1.76, 0.818))
+
+Hero_VinylPlayer_TonearmPivot = cyl(0.024, 0.032, segs=18, at=(0.145, 1.87, 0.826))
+  | mat("aged_brass", color=brass_col, metallic=0.85, roughness=0.30)
+  | group("Hero_VinylPlayer")
+
+Hero_VinylPlayer_Tonearm = box(0.010, 0.21, 0.008)
+  | rot(0, 0, 18)
+  | move(0.115, 1.76, 0.840)
+  | mat("aged_brass", color=brass_col, metallic=0.85, roughness=0.28)
+  | group("Hero_VinylPlayer")
+
+# ── 5. Bookshelf & Hero_MaMai* figurine ──────────────────────────────────────
+Props_Bookshelf_Left = box(0.035, 0.32, 1.94, at=(0.44, 1.96, 0.97))
+  | mat("walnut_shelf", color=walnut_dark, roughness=0.66)
+  | group("Props_Bookshelf")
+
+Props_Bookshelf_Right = box(0.035, 0.32, 1.94, at=(1.08, 1.96, 0.97))
+  | mat("walnut_shelf", color=walnut_dark, roughness=0.66)
+  | group("Props_Bookshelf")
+
+Props_Bookshelf_Back = box(0.66, 0.022, 1.94, at=(0.76, 2.11, 0.97))
+  | mat("walnut_shelf_back", color=(0.14, 0.095, 0.062), roughness=0.82)
+  | group("Props_Bookshelf")
+
+_shelf_plank = box(0.62, 0.30, 0.028)
+  | mat("walnut_shelf", color=walnut_mid, roughness=0.64)
+
+Props_Bookshelf_S0 = _shelf_plank | move(0.76, 1.96, 0.04)  | group("Props_Bookshelf")
+Props_Bookshelf_S1 = _shelf_plank | move(0.76, 1.96, 0.56)  | group("Props_Bookshelf")
+Props_Bookshelf_S2 = _shelf_plank | move(0.76, 1.96, 1.08)  | group("Props_Bookshelf")
+Props_Bookshelf_S3 = _shelf_plank | move(0.76, 1.96, 1.56)  | group("Props_Bookshelf")
+Props_Bookshelf_S4 = _shelf_plank | move(0.76, 1.96, 1.925) | group("Props_Bookshelf")
+
+# Simple book blocks for silhouette warmth
+Props_Book_1 = box(0.042, 0.18, 0.24, at=(0.53, 1.96, 0.695)) | mat("book_a", color=pillow_terra, roughness=0.86) | group("Props_Bookshelf")
+Props_Book_2 = box(0.036, 0.17, 0.22, at=(0.575, 1.96, 0.685)) | mat("book_b", color=duvet_oat, roughness=0.88) | group("Props_Bookshelf")
+Props_Book_3 = box(0.048, 0.19, 0.25, at=(0.622, 1.96, 0.700)) | mat("book_c", color=throw_char, roughness=0.86) | group("Props_Bookshelf")
+Props_Book_4 = box(0.040, 0.18, 0.23, at=(0.98, 1.96, 1.690)) | mat("book_d", color=sofa_oat, roughness=0.88) | group("Props_Bookshelf")
+Props_Book_5 = box(0.044, 0.17, 0.21, at=(0.93, 1.96, 1.680)) | mat("book_e", color=pillow_terra, roughness=0.86) | group("Props_Bookshelf")
+
+# Hero_MaMai* figurine on eye-level shelf (z = 1.094 -> Three.js y = 1.094)
+Hero_MaMai_Body = cone(0.088, 0.056, 0.165, segs=22, at=(0.76, 1.93, 1.178))
+  | mat("mamai_body", color=mamai_body, roughness=0.82)
+  | group("Hero_MaMai")
+
+Hero_MaMai_Scarf = torus(0.056, 0.018, segs=20, rings=10, at=(0.76, 1.93, 1.255))
+  | mat("mamai_scarf", color=mamai_accent, roughness=0.85)
+  | group("Hero_MaMai")
+
+Hero_MaMai_Head = sphere(0.072, segs=22, rings=14, at=(0.76, 1.93, 1.325))
+  | mat("mamai_head", color=mamai_body, roughness=0.80)
+  | group("Hero_MaMai")
+
+Hero_MaMai_EarL = cone(0.022, 0.004, 0.064, segs=12)
+  | rot(0, -14, 0)
+  | move(0.71, 1.93, 1.385)
+  | mat("mamai_ear", color=mamai_accent, roughness=0.85)
+  | group("Hero_MaMai")
+
+Hero_MaMai_EarR = cone(0.022, 0.004, 0.064, segs=12)
+  | rot(0, 14, 0)
+  | move(0.81, 1.93, 1.385)
+  | mat("mamai_ear", color=mamai_accent, roughness=0.85)
+  | group("Hero_MaMai")
+
+# ── 6. Fabric sofa (oatmeal bouclé whitebox proxy), throw, pillows, cat ──────
+# Located along West wall: X=[-2.26, -1.36], Y=[-0.92, +0.88] (Three.js Z=[-0.88, +0.92])
+Sofa_Base = box(0.86, 1.78, 0.24, at=(-1.82, -0.02, 0.16))
+  | bevel("all", 0.03, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.92)
+  | group("Props_Sofa")
+
+Sofa_Seat_1 = box(0.76, 0.78, 0.15, at=(-1.76, 0.37, 0.355))
+  | bevel("all", 0.035, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.94)
+  | group("Props_Sofa")
+
+Sofa_Seat_2 = box(0.76, 0.78, 0.15, at=(-1.76, -0.41, 0.355))
+  | bevel("all", 0.035, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.94)
+  | group("Props_Sofa")
+
+Sofa_Back = box(0.22, 1.78, 0.56, at=(-2.16, -0.02, 0.54))
+  | bevel("all", 0.04, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.94)
+  | group("Props_Sofa")
+
+Sofa_Arm_N = box(0.86, 0.15, 0.44, at=(-1.82, 0.80, 0.36))
+  | bevel("all", 0.035, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.93)
+  | group("Props_Sofa")
+
+Sofa_Arm_S = box(0.86, 0.15, 0.44, at=(-1.82, -0.84, 0.36))
+  | bevel("all", 0.035, 2)
+  | mat("sofa_oatmeal", color=sofa_oat, roughness=0.93)
+  | group("Props_Sofa")
+
+Sofa_Leg_1 = cyl(0.026, 0.06, segs=12, at=(-1.48, 0.76, 0.03)) | mat("walnut_leg", color=walnut_dark, roughness=0.70) | group("Props_Sofa")
+Sofa_Leg_2 = cyl(0.026, 0.06, segs=12, at=(-2.14, 0.76, 0.03)) | mat("walnut_leg", color=walnut_dark, roughness=0.70) | group("Props_Sofa")
+Sofa_Leg_3 = cyl(0.026, 0.06, segs=12, at=(-1.48, -0.80, 0.03)) | mat("walnut_leg", color=walnut_dark, roughness=0.70) | group("Props_Sofa")
+Sofa_Leg_4 = cyl(0.026, 0.06, segs=12, at=(-2.14, -0.80, 0.03)) | mat("walnut_leg", color=walnut_dark, roughness=0.70) | group("Props_Sofa")
+
+# Knit throw blanket & lumbar pillows
+Sofa_Throw = box(0.56, 0.48, 0.055, at=(-1.60, -0.60, 0.455))
+  | bevel("all", 0.02, 2)
+  | mat("knit_throw", color=throw_char, roughness=0.96)
+  | group("Props_Sofa")
+
+Sofa_Pillow_1 = box(0.14, 0.36, 0.30)
+  | bevel("all", 0.045, 2)
+  | rot(0, 14, -12)
+  | move(-1.96, 0.56, 0.56)
+  | mat("pillow_terracotta", color=pillow_terra, roughness=0.93)
+  | group("Props_Sofa")
+
+Sofa_Pillow_2 = box(0.13, 0.34, 0.28)
+  | bevel("all", 0.042, 2)
+  | rot(0, 12, 10)
+  | move(-1.96, -0.60, 0.56)
+  | mat("duvet_oat", color=duvet_oat, roughness=0.94)
+  | group("Props_Sofa")
+
+# Sleeping cat proxy on north sofa cushion
+Hero_Cat_Body = sphere(0.13, segs=18, rings=12)
+  | scale(1.15, 0.88, 0.58)
+  | move(-1.72, 0.22, 0.485)
+  | mat("sleeping_cat", color=cat_col, roughness=0.92)
+  | group("Props_Cat")
+
+Hero_Cat_Head = sphere(0.072, segs=16, rings=10, at=(-1.60, 0.16, 0.520))
+  | mat("sleeping_cat", color=cat_col, roughness=0.92)
+  | group("Props_Cat")
+
+# ── 7. Round coffee table & cozy mug ─────────────────────────────────────────
+CoffeeTable_Top = cyl(0.36, 0.036, segs=32, at=(-0.74, -0.02, 0.38))
+  | bevel("top_rim", 0.008, 1)
+  | mat("walnut_table", color=walnut_mid, roughness=0.56)
+  | group("Props_CoffeeTable")
+
+CoffeeTable_Leg1 = cyl(0.020, 0.37, segs=12, at=(-0.54, 0.14, 0.185))  | mat("walnut_leg", color=walnut_dark, roughness=0.68) | group("Props_CoffeeTable")
+CoffeeTable_Leg2 = cyl(0.020, 0.37, segs=12, at=(-0.94, 0.14, 0.185))  | mat("walnut_leg", color=walnut_dark, roughness=0.68) | group("Props_CoffeeTable")
+CoffeeTable_Leg3 = cyl(0.020, 0.37, segs=12, at=(-0.74, -0.26, 0.185)) | mat("walnut_leg", color=walnut_dark, roughness=0.68) | group("Props_CoffeeTable")
+
+CoffeeTable_Mug = cyl(0.040, 0.088, segs=18, at=(-0.68, 0.06, 0.442))
+  | bevel("top_rim", 0.006, 1)
+  | mat("ceramic_mug", color=paper_cream, roughness=0.40)
+  | group("Props_CoffeeTable")
+
+# ── 8. Layered cozy bed (South-West foreground depth) ────────────────────────
+# X=[-2.26, -0.58], Y=[-2.08, -1.16] (Three.js Z=[+1.16, +2.08])
+Bed_Base = box(1.70, 0.96, 0.24, at=(-1.42, -1.62, 0.14))
+  | bevel("sharp", 0.015, 1)
+  | mat("walnut_bed", color=walnut_dark, roughness=0.72)
+  | group("Props_Bed")
+
+Bed_Duvet = box(1.64, 0.92, 0.20, at=(-1.42, -1.62, 0.35))
+  | bevel("all", 0.048, 2)
+  | mat("duvet_oat", color=duvet_oat, roughness=0.93)
+  | group("Props_Bed")
+
+Bed_Throw = box(0.62, 0.94, 0.065, at=(-0.90, -1.62, 0.44))
+  | bevel("all", 0.025, 2)
+  | mat("bed_throw_charcoal", color=throw_char, roughness=0.96)
+  | group("Props_Bed")
+
+Bed_Lumbar = box(0.18, 0.56, 0.20)
+  | bevel("all", 0.045, 2)
+  | rot(0, 18, 0)
+  | move(-2.02, -1.62, 0.52)
+  | mat("pillow_terracotta", color=pillow_terra, roughness=0.93)
+  | group("Props_Bed")
+
+# ── 9. 30-slot shared photo wall on West wall (PolaroidPhoto_01..30) ─────────
+# 3 horizontal hemp cords at Z = 2.08, 1.70, 1.32; 10 slots per row across Y = +0.92 .. -1.06
+def make_cord(z_height) = tube([(-2.365, 1.08, z_height + 0.025), (-2.358, 0.00, z_height - 0.032), (-2.365, -1.16, z_height + 0.025)], 0.0045, segs=8)
+
+Darkroom_Cord_1 = make_cord(2.14) | mat("hemp_cord", color=cord_col, roughness=0.95) | group("Darkroom_PhotoWall")
+Darkroom_Cord_2 = make_cord(1.76) | mat("hemp_cord", color=cord_col, roughness=0.95) | group("Darkroom_PhotoWall")
+Darkroom_Cord_3 = make_cord(1.38) | mat("hemp_cord", color=cord_col, roughness=0.95) | group("Darkroom_PhotoWall")
+
+# 10 polaroids per row × 3 rows = 30 explicit named nodes with individual clip sockets
+# Hinge pivots sit at each wooden clothespin so clicking flips PolaroidPhoto_XX around its clip!
+def mk_clip(y, z) = box(0.012, 0.016, 0.036, at=(-2.346, y, z + 0.008)) | mat("wood_clip", color=walnut_mid, roughness=0.72)
+
+def mk_polaroid(y, z, tilt) = box(0.008, 0.148, 0.176, at=(0.0, 0.0, -0.088)) | rot(tilt, 0, 0) | move(-2.342, y, z) | mat("polaroid_paper", color=paper_cream, roughness=0.84) | pivot((-2.342, y, z))
+
+# Row 1 (Z = 2.14 base, subtle catenary sag)
+Socket_Wall_Clip_01 = mk_clip(0.920, 2.140) | group("Darkroom_Clips")
+PolaroidPhoto_01    = mk_polaroid(0.920, 2.140, -3.0) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_02 = mk_clip(0.705, 2.127) | group("Darkroom_Clips")
+PolaroidPhoto_02    = mk_polaroid(0.705, 2.127, 2.2) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_03 = mk_clip(0.490, 2.118) | group("Darkroom_Clips")
+PolaroidPhoto_03    = mk_polaroid(0.490, 2.118, -1.5) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_04 = mk_clip(0.275, 2.112) | group("Darkroom_Clips")
+PolaroidPhoto_04    = mk_polaroid(0.275, 2.112, 3.4) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_05 = mk_clip(0.060, 2.108) | group("Darkroom_Clips")
+PolaroidPhoto_05    = mk_polaroid(0.060, 2.108, -2.0) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_06 = mk_clip(-0.155, 2.108) | group("Darkroom_Clips")
+PolaroidPhoto_06    = mk_polaroid(-0.155, 2.108, 1.8) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_07 = mk_clip(-0.370, 2.112) | group("Darkroom_Clips")
+PolaroidPhoto_07    = mk_polaroid(-0.370, 2.112, -3.2) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_08 = mk_clip(-0.585, 2.118) | group("Darkroom_Clips")
+PolaroidPhoto_08    = mk_polaroid(-0.585, 2.118, 2.5) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_09 = mk_clip(-0.800, 2.127) | group("Darkroom_Clips")
+PolaroidPhoto_09    = mk_polaroid(-0.800, 2.127, -1.4) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_10 = mk_clip(-1.015, 2.140) | group("Darkroom_Clips")
+PolaroidPhoto_10    = mk_polaroid(-1.015, 2.140, 2.8) | group("Darkroom_Polaroids")
+
+# Row 2 (Z = 1.76 base)
+Socket_Wall_Clip_11 = mk_clip(0.920, 1.760) | group("Darkroom_Clips")
+PolaroidPhoto_11    = mk_polaroid(0.920, 1.760, 2.4) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_12 = mk_clip(0.705, 1.747) | group("Darkroom_Clips")
+PolaroidPhoto_12    = mk_polaroid(0.705, 1.747, -2.6) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_13 = mk_clip(0.490, 1.738) | group("Darkroom_Clips")
+PolaroidPhoto_13    = mk_polaroid(0.490, 1.738, 1.6) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_14 = mk_clip(0.275, 1.732) | group("Darkroom_Clips")
+PolaroidPhoto_14    = mk_polaroid(0.275, 1.732, -3.1) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_15 = mk_clip(0.060, 1.728) | group("Darkroom_Clips")
+PolaroidPhoto_15    = mk_polaroid(0.060, 1.728, 2.0) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_16 = mk_clip(-0.155, 1.728) | group("Darkroom_Clips")
+PolaroidPhoto_16    = mk_polaroid(-0.155, 1.728, -1.8) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_17 = mk_clip(-0.370, 1.732) | group("Darkroom_Clips")
+PolaroidPhoto_17    = mk_polaroid(-0.370, 1.732, 3.0) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_18 = mk_clip(-0.585, 1.738) | group("Darkroom_Clips")
+PolaroidPhoto_18    = mk_polaroid(-0.585, 1.738, -2.2) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_19 = mk_clip(-0.800, 1.747) | group("Darkroom_Clips")
+PolaroidPhoto_19    = mk_polaroid(-0.800, 1.747, 1.5) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_20 = mk_clip(-1.015, 1.760) | group("Darkroom_Clips")
+PolaroidPhoto_20    = mk_polaroid(-1.015, 1.760, -2.8) | group("Darkroom_Polaroids")
+
+# Row 3 (Z = 1.38 base)
+Socket_Wall_Clip_21 = mk_clip(0.920, 1.380) | group("Darkroom_Clips")
+PolaroidPhoto_21    = mk_polaroid(0.920, 1.380, -2.1) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_22 = mk_clip(0.705, 1.367) | group("Darkroom_Clips")
+PolaroidPhoto_22    = mk_polaroid(0.705, 1.367, 2.9) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_23 = mk_clip(0.490, 1.358) | group("Darkroom_Clips")
+PolaroidPhoto_23    = mk_polaroid(0.490, 1.358, -1.6) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_24 = mk_clip(0.275, 1.352) | group("Darkroom_Clips")
+PolaroidPhoto_24    = mk_polaroid(0.275, 1.352, 2.3) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_25 = mk_clip(0.060, 1.348) | group("Darkroom_Clips")
+PolaroidPhoto_25    = mk_polaroid(0.060, 1.348, -2.9) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_26 = mk_clip(-0.155, 1.348) | group("Darkroom_Clips")
+PolaroidPhoto_26    = mk_polaroid(-0.155, 1.348, 1.7) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_27 = mk_clip(-0.370, 1.352) | group("Darkroom_Clips")
+PolaroidPhoto_27    = mk_polaroid(-0.370, 1.352, -2.4) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_28 = mk_clip(-0.585, 1.358) | group("Darkroom_Clips")
+PolaroidPhoto_28    = mk_polaroid(-0.585, 1.358, 3.1) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_29 = mk_clip(-0.800, 1.367) | group("Darkroom_Clips")
+PolaroidPhoto_29    = mk_polaroid(-0.800, 1.367, -1.9) | group("Darkroom_Polaroids")
+Socket_Wall_Clip_30 = mk_clip(-1.015, 1.380) | group("Darkroom_Clips")
+PolaroidPhoto_30    = mk_polaroid(-1.015, 1.380, 2.2) | group("Darkroom_Polaroids")
+

@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>TimeMate PROTO-02 · 3D Immersive Room Prototype (WebGL2)</title>
+  <style>
+    :root {
+      --bg: #0c0907;
+      --panel: rgba(24, 17, 12, 0.88);
+      --border: rgba(243, 211, 156, 0.22);
+      --text: #fff9ee;
+      --muted: rgba(228, 212, 199, 0.72);
+      --accent: #f3d39c;
+      --amber: #f59e2d;
+      --ok: #7fd49c;
+      --warn: #ffaa66;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+    #canvas-host { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #hud-top {
+      position: fixed; top: 8px; left: 8px; right: 8px; z-index: 20;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    }
+    .proto-badge {
+      pointer-events: auto; align-self: flex-start;
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--border);
+      font-size: 11px; color: var(--accent); letter-spacing: 0.2px;
+      backdrop-filter: blur(12px);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+    #hud-top-right {
+      pointer-events: auto;
+      display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-start;
+    }
+    button.pill {
+      appearance: none; cursor: pointer;
+      padding: 4px 8px; border-radius: 999px;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border); font-size: 10.5px;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+    button.pill:hover { border-color: var(--accent); }
+    button.pill.active { background: rgba(245, 158, 45, 0.24); border-color: var(--amber); color: var(--accent); }
+    button.pill.danger.active { background: rgba(220, 82, 62, 0.28); border-color: #ff7b66; }
+
+    #station-bar {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; gap: 5px; padding: 6px 8px; border-radius: 18px;
+      background: var(--panel); border: 1px solid var(--border);
+      max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
+      backdrop-filter: blur(14px);
+    }
+    #station-bar::-webkit-scrollbar { display: none; }
+    #station-bar button.pill { white-space: nowrap; }
+
+    #telemetry {
+      pointer-events: auto;
+      width: min(272px, calc(100vw - 16px)); padding: 9px 11px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--border);
+      font-size: 10.5px; line-height: 1.48; backdrop-filter: blur(12px);
+    }
+    #telemetry.collapsed { display: none; }
+    #telemetry h3 { font-size: 11px; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+    .kv { display: flex; justify-content: space-between; gap: 8px; }
+    .kv span:first-child { color: var(--muted); }
+    .kv span:last-child { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-align: right; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .sep { border-top: 1px solid rgba(255,255,255,0.08); margin: 5px 0; }
+
+    #toast {
+      position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 25;
+      padding: 6px 14px; border-radius: 999px; white-space: nowrap;
+      background: rgba(34, 23, 14, 0.94); border: 1px solid var(--amber);
+      color: var(--accent); font-size: 11.5px; pointer-events: none;
+      opacity: 0; transition: opacity 180ms ease;
+    }
+    #toast.show { opacity: 1; }
+    body.hide-hud #hud-top,
+    body.hide-hud #station-bar,
+    body.hide-hud #toast { display: none !important; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/three/build/three.module.js",
+        "three/addons/": "/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-host"></div>
+
+  <div id="hud-top">
+    <div class="proto-badge">
+      <span class="dot"></span>
+      <span>PROTO-02 · 抛弃式原型 · 2400K WebGL2</span>
+    </div>
+
+    <div id="hud-top-right">
+      <button class="pill active" data-mode="adr0004" id="btn-mode-adr">ADR-0004 调光</button>
+      <button class="pill danger" data-mode="bad_ceiling_fill" id="btn-mode-bad">A/B 反例</button>
+      <button class="pill" id="btn-atmo">氛围: 深夜暖灯</button>
+      <button class="pill" id="btn-stats">状态面板</button>
+      <button class="pill" id="btn-replay">重放 Bridge</button>
+      <button class="pill" id="btn-pause">暂停</button>
+      <button class="pill" id="btn-dispose">dispose()</button>
+    </div>
+
+    <div id="telemetry">
+      <h3>Bridge &amp; WebGL2 实时状态</h3>
+      <div id="telemetry-body">加载中...</div>
+    </div>
+  </div>
+
+  <div id="station-bar"></div>
+  <div id="toast"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('hud') === '0') document.body.classList.add('hide-hud');
+
+    // ── Portable constants mirrored from bridgeProtocol.ts & roomPrototypeConfig.ts ──
+    const CHUNK_RAW_BYTES = 589_824;        // 786,432 * 3 / 4 (multiple of 3 => zero mid-stream padding)
+    const CHUNK_B64_MAX_CHARS = 786_432;
+    const FOV_DEG = 52;
+
+    const STATIONS = [
+      { id: 'overview',     label: '全景 3/4', position: [3.25, 1.88, 3.05],  target: [-0.62, 1.05, -0.78] },
+      { id: 'lamp_desk',    label: '暖灯书桌', position: [-0.24, 1.44, -0.18], target: [-0.95, 0.96, -1.72] },
+      { id: 'darkroom',     label: '胶片暗房', position: [-0.22, 1.32, -0.62], target: [-0.62, 0.80, -1.74] },
+      { id: 'photo_wall',   label: '照片墙',   position: [-0.25, 1.64, 0.12],  target: [-2.35, 1.68, 0.04] },
+      { id: 'mamai',        label: '麦麦书架', position: [0.86, 1.36, -0.52],  target: [0.76, 1.24, -1.94] },
+      { id: 'window_vinyl', label: '窗景唱片', position: [0.28, 1.56, -0.18],  target: [-0.42, 1.42, -2.02] },
+      { id: 'sofa_cat',     label: '沙发小猫', position: [0.35, 1.18, 0.85],   target: [-1.72, 0.56, 0.02] },
+      { id: 'door',         label: '玄关房门', position: [0.65, 1.38, -0.18],  target: [1.72, 1.06, -2.14] },
+    ];
+
+    const ATMOSPHERES = [
+      {
+        id: 'warm_lamp', label: '深夜暖灯',
+        bg: 0x0c0907, hemiSky: 0x3b4d70, hemiGround: 0x26170e, hemiIntensity: 0.08,
+        envIntensity: 0.28, lampIntensity: 4.4, lampColor: 0xff9e40, lampDist: 6.2,
+        winColor: 0x233f75, winIntensity: 1.35, bloomStrength: 0.24, bloomThreshold: 0.82,
+        skyTint: 0xbad2ff, exposure: 0.96,
+      },
+      {
+        id: 'rainy_night', label: '微雨夜',
+        bg: 0x070c16, hemiSky: 0x2e4e85, hemiGround: 0x161210, hemiIntensity: 0.07,
+        envIntensity: 0.22, lampIntensity: 4.6, lampColor: 0xff9536, lampDist: 5.8,
+        winColor: 0x3c6ec4, winIntensity: 2.3, bloomStrength: 0.26, bloomThreshold: 0.82,
+        skyTint: 0x6ea0f5, exposure: 0.94,
+      },
+      {
+        id: 'sunset_blush', label: '日落晚霞',
+        bg: 0x18100f, hemiSky: 0xd98762, hemiGround: 0x2e1a12, hemiIntensity: 0.14,
+        envIntensity: 0.34, lampIntensity: 7.4, lampColor: 0xffa64a, lampDist: 5.8,
+        winColor: 0xe68452, winIntensity: 3.1, bloomStrength: 0.22, bloomThreshold: 0.84,
+        skyTint: 0xffad88, exposure: 1.06,
+      },
+      {
+        id: 'sunny_afternoon', label: '午后晴光',
+        bg: 0x1c1712, hemiSky: 0xe8d9c0, hemiGround: 0x453122, hemiIntensity: 0.22,
+        envIntensity: 0.42, lampIntensity: 3.0, lampColor: 0xffbb72, lampDist: 4.5,
+        winColor: 0xfff0d4, winIntensity: 4.6, bloomStrength: 0.16, bloomThreshold: 0.88,
+        skyTint: 0xfff3de, exposure: 1.02,
+      },
+      {
+        id: 'morning_glow', label: '晨光微亮',
+        bg: 0x181412, hemiSky: 0xf4cfa6, hemiGround: 0x3b2a1e, hemiIntensity: 0.18,
+        envIntensity: 0.36, lampIntensity: 4.5, lampColor: 0xffb363, lampDist: 5.0,
+        winColor: 0xffdfba, winIntensity: 3.6, bloomStrength: 0.18, bloomThreshold: 0.86,
+        skyTint: 0xffe4c4, exposure: 1.04,
+      },
+    ];
+
+    function fnv1a32Hex(bytes) {
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < bytes.length; i += 1) {
+        hash ^= bytes[i];
+        hash = Math.imul(hash, 0x01000193);
+      }
+      return (hash >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function uint8ToBase64(bytes) {
+      const block = 0x8000;
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += block) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + block));
+      }
+      return btoa(bin);
+    }
+
+    function base64ToUint8(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function runChunkedBridgeRoundTrip(rawBytes) {
+      const t0 = performance.now();
+      const checksum = fnv1a32Hex(rawBytes);
+      const totalChunks = Math.ceil(rawBytes.byteLength / CHUNK_RAW_BYTES);
+      const target = new Uint8Array(rawBytes.byteLength);
+      let writeOffset = 0;
+      let maxChunkChars = 0;
+
+      for (let idx = 0; idx < totalChunks; idx += 1) {
+        const start = idx * CHUNK_RAW_BYTES;
+        const slice = rawBytes.subarray(start, Math.min(rawBytes.byteLength, start + CHUNK_RAW_BYTES));
+        const b64 = uint8ToBase64(slice);
+        if (b64.length > CHUNK_B64_MAX_CHARS) {
+          throw new Error(`Chunk ${idx} exceeded ${CHUNK_B64_MAX_CHARS} chars`);
+        }
+        if (idx < totalChunks - 1 && b64.includes('=')) {
+          throw new Error(`Unexpected mid-stream Base64 padding at chunk ${idx}`);
+        }
+        const decoded = base64ToUint8(b64);
+        target.set(decoded, writeOffset);
+        writeOffset += decoded.byteLength;
+        if (b64.length > maxChunkChars) maxChunkChars = b64.length;
+      }
+      const actualChecksum = fnv1a32Hex(target);
+      const elapsedMs = Number((performance.now() - t0).toFixed(2));
+      return {
+        buffer: target.buffer,
+        totalBytes: rawBytes.byteLength,
+        totalChunks,
+        maxChunkChars,
+        checksumOk: actualChecksum === checksum && writeOffset === rawBytes.byteLength,
+        expectedChecksum: checksum,
+        actualChecksum,
+        elapsedMs,
+      };
+    }
+
+    function resolveNodeAction(chain) {
+      for (const name of chain) {
+        if (!name) continue;
+        if (name.startsWith('Hero_GooseneckLamp') || name.startsWith('Lamp_GlowingBulbCore')) {
+          return { nodeName: name, action: 'warm_lamp', label: '书桌暖灯 · 触碰传暖' };
+        }
+        if (name.startsWith('Hero_FilmCanister') || name.startsWith('Darkroom_Tray')) {
+          return { nodeName: name, action: 'open_darkroom', label: '胶片暗盒 · 暗房冲印' };
+        }
+        const m = /^(?:PolaroidPhoto|Socket_Wall_Clip)_(\d{2})$/.exec(name);
+        if (m) {
+          const slot = Number(m[1]);
+          if (slot >= 1 && slot <= 30) {
+            return { nodeName: name, action: 'flip_polaroid', slotIndex: slot, label: `共享照片墙 #${m[1]} · 点击翻面看手记` };
+          }
+        }
+        if (name.startsWith('Hero_MaMai')) {
+          return { nodeName: name, action: 'open_mamai', label: '麦麦摆件 · 跳转麦麦私聊' };
+        }
+        if (name.startsWith('Hero_VinylPlayer')) {
+          return { nodeName: name, action: 'toggle_vinyl', label: '黑胶唱机 · 切换氛围与转动' };
+        }
+        if (name.startsWith('WinGlass') || name.startsWith('WinFrame_')) {
+          return { nodeName: name, action: 'cycle_atmosphere', label: '北向高窗 · 昼夜氛围切换' };
+        }
+        if (name.startsWith('Door_')) {
+          return { nodeName: name, action: 'exit_room', label: '玄关房门 · 退出沉浸房间' };
+        }
+      }
+      return null;
+    }
+
+    // ── Procedural textures (kept tiny & budgeted) ────────────────────────────
+    function createContactAoTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
+      grad.addColorStop(0.0, 'rgba(10, 6, 4, 0.72)');
+      grad.addColorStop(0.55, 'rgba(10, 6, 4, 0.36)');
+      grad.addColorStop(1.0, 'rgba(10, 6, 4, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      return tex;
+    }
+
+    function createPolaroidTexture(slotIdx, isBack) {
+      const c = document.createElement('canvas');
+      c.width = 192; c.height = 224;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isBack ? '#efe5d6' : '#f4eee2';
+      ctx.fillRect(0, 0, 192, 224);
+      if (isBack) {
+        ctx.strokeStyle = 'rgba(120,90,62,0.22)';
+        ctx.lineWidth = 1;
+        for (let y = 52; y < 190; y += 26) {
+          ctx.beginPath(); ctx.moveTo(22, y); ctx.lineTo(170, y); ctx.stroke();
+        }
+        ctx.fillStyle = '#5c4028';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(`#${String(slotIdx).padStart(2, '0')} 手记`, 22, 42);
+        ctx.font = '13px sans-serif';
+        ctx.fillText('“今晚窗外很安静”', 22, 74);
+        ctx.fillText('“想和你坐在这盏灯下”', 22, 100);
+        ctx.fillStyle = '#9b744f';
+        ctx.fillText('2400K · 暗房冲印', 22, 178);
+      } else {
+        const hues = [28, 36, 18, 212, 342, 44, 152, 24];
+        const h = hues[slotIdx % hues.length];
+        const g = ctx.createLinearGradient(0, 14, 0, 176);
+        g.addColorStop(0, `hsl(${h}, 34%, ${26 + (slotIdx % 4) * 6}%)`);
+        g.addColorStop(1, `hsl(${(h + 18) % 360}, 42%, ${48 + (slotIdx % 3) * 8}%)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(14, 14, 164, 162);
+        // Subtle warm glow orb inside each mock memory photo
+        const orb = ctx.createRadialGradient(
+          54 + ((slotIdx * 29) % 88), 58 + ((slotIdx * 19) % 68), 4,
+          96, 94, 72
+        );
+        orb.addColorStop(0, 'rgba(255, 224, 166, 0.72)');
+        orb.addColorStop(1, 'rgba(255, 190, 110, 0.0)');
+        ctx.fillStyle = orb;
+        ctx.fillRect(14, 14, 164, 162);
+        ctx.fillStyle = '#6c533c';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(`记忆 #${String(slotIdx).padStart(2, '0')}`, 16, 204);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      return tex;
+    }
+
+    // Translucent honey-amber lampshade shader (ADR-0004: NO opaque plastic lampshade!)
+    function createAmberShadeMaterial() {
+      return new THREE.ShaderMaterial({
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        uniforms: {
+          uIntensity: { value: 1.0 },
+          uBaseColor: { value: new THREE.Color('#a44c0c') },
+          uGlowColor: { value: new THREE.Color('#f59e2d') },
+          uPulse: { value: 0.0 },
+        },
+        vertexShader: `
+          varying vec3 vNormalW;
+          varying vec3 vViewPos;
+          varying float vLocalY;
+          void main() {
+            vLocalY = position.y;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mv.xyz;
+            vNormalW = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          uniform float uIntensity;
+          uniform vec3 uBaseColor;
+          uniform vec3 uGlowColor;
+          uniform float uPulse;
+          varying vec3 vNormalW;
+          varying vec3 vViewPos;
+          varying float vLocalY;
+          void main() {
+            vec3 V = normalize(vViewPos);
+            float ndv = abs(dot(normalize(vNormalW), V));
+            float rim = pow(1.0 - ndv, 1.7);
+            float bottomGlow = smoothstep(0.08, -0.06, vLocalY);
+            float core = 0.28 + 0.56 * ndv;
+            vec3 col = mix(uBaseColor, uGlowColor, clamp(core * 0.62 + bottomGlow * 0.42, 0.0, 1.0));
+            col *= (0.48 + 0.58 * uIntensity + 0.25 * uPulse);
+            col += uGlowColor * rim * 0.24 * uIntensity;
+            float alpha = clamp(0.86 + 0.12 * rim - 0.16 * bottomGlow, 0.66, 0.96);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+      });
+    }
+
+    // Minimal procedural dark-warm IBL environment via PMREMGenerator (zero heavy HDR downloads)
+    function createDarkWarmEnvironment(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x0d0a08);
+      const warmPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(3, 3),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb463).multiplyScalar(1.4), side: THREE.DoubleSide })
+      );
+      warmPanel.position.set(-2.5, 1.8, -1.5);
+      warmPanel.lookAt(0, 0, 0);
+      envScene.add(warmPanel);
+      const coolWindow = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.5, 2.5),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3a5d98).multiplyScalar(0.85), side: THREE.DoubleSide })
+      );
+      coolWindow.position.set(0, 2.2, -3.5);
+      coolWindow.lookAt(0, 0, 0);
+      envScene.add(coolWindow);
+      const rt = pmrem.fromScene(envScene, 0.04);
+      warmPanel.geometry.dispose(); warmPanel.material.dispose();
+      coolWindow.geometry.dispose(); coolWindow.material.dispose();
+      pmrem.dispose();
+      return rt;
+    }
+
+    // ── Renderer & Composer setup ─────────────────────────────────────────────
+    const host = document.getElementById('canvas-host');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    // ADR-0004: Static PCFSoftShadowMap refreshed ONCE per entry / atmosphere change
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.info.autoReset = false;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0907);
+
+    const camera = new THREE.PerspectiveCamera(FOV_DEG, window.innerWidth / window.innerHeight, 0.08, 40);
+    camera.position.set(...STATIONS[0].position);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.85;
+    controls.maxDistance = 6.2;
+    controls.minPolarAngle = 0.45;
+    controls.maxPolarAngle = Math.PI * 0.52;
+    controls.minAzimuthAngle = -0.15;
+    controls.maxAzimuthAngle = Math.PI * 0.58;
+    controls.target.set(...STATIONS[0].target);
+    controls.update();
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.24, 0.45, 0.82
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const envRT = createDarkWarmEnvironment(renderer);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.28;
+
+    // ── Lights (strictly NO ceiling fill in ADR-0004 mode) ───────────────────
+    const hemiLight = new THREE.HemisphereLight(0x3b4d70, 0x26170e, 0.08);
+    scene.add(hemiLight);
+
+    const deskLampLight = new THREE.PointLight(0xff9e40, 4.4, 6.2, 2.0);
+    deskLampLight.position.set(-1.05, 1.08, -1.68);
+    deskLampLight.castShadow = true;
+    deskLampLight.shadow.mapSize.set(1024, 1024);
+    deskLampLight.shadow.bias = -0.002;
+    deskLampLight.shadow.normalBias = 0.015;
+    deskLampLight.shadow.radius = 3.2;
+    scene.add(deskLampLight);
+
+    // Gentle local practical bounce inside gooseneck cone pool onto sofa/photo wall
+    const deskPoolFill = new THREE.SpotLight(0xffa751, 2.1, 5.2, Math.PI * 0.38, 0.85, 1.7);
+    deskPoolFill.position.set(-1.08, 1.18, -1.72);
+    deskPoolFill.target.position.set(-1.25, 0.25, -0.78);
+    scene.add(deskPoolFill);
+    scene.add(deskPoolFill.target);
+
+    // Soft gallery wash grazing the photo wall & sofa (very restrained 2400K wall sconce feel)
+    const wallGrazingLight = new THREE.PointLight(0xffb56b, 2.2, 4.8, 1.9);
+    wallGrazingLight.position.set(-1.45, 1.92, -0.15);
+    scene.add(wallGrazingLight);
+
+    // Faint bookshelf rim so MaMai & entry door read in dark sanctuary without washing shadows
+    const shelfAccent = new THREE.PointLight(0xffc07a, 1.9, 3.8, 2.0);
+    shelfAccent.position.set(1.02, 1.55, -1.28);
+    scene.add(shelfAccent);
+
+    // North window sky directional key
+    const windowLight = new THREE.DirectionalLight(0x284375, 1.45);
+    windowLight.position.set(-0.65, 2.6, -4.6);
+    windowLight.target.position.set(-0.65, 0.65, 0.4);
+    scene.add(windowLight);
+    scene.add(windowLight.target);
+
+    // A/B BAD comparison light (OFF by default! Demonstrates plastic washout if added)
+    const badCeilingFillLight = new THREE.PointLight(0xfff5e8, 0.0, 12, 1.0);
+    badCeilingFillLight.position.set(0.2, 2.85, 0.4);
+    scene.add(badCeilingFillLight);
+
+    // ── State & Diagnostics ───────────────────────────────────────────────────
+    let roomRoot = null;
+    let amberShadeMat = null;
+    let bulbCoreMat = null;
+    let vinylPlatter = null;
+    let vinylLabel = null;
+    let vinylPlaying = true;
+    let treesMesh = null;
+    let skyMesh = null;
+    let contactAoTex = null;
+    let shadowRefreshCount = 0;
+    let lastAtmosphereIdx = 0;
+    let lightingMode = 'adr0004';
+    let paused = false;
+    let disposed = false;
+    let rafId = 0;
+    let warmPulse = 0;
+    let lastBridgeReport = null;
+    let lastHit = null;
+    const polaroidEntries = new Map(); // slotIndex -> { pivot, targetAngle, currentAngle, flipped }
+    const dynamicDisposables = [];
+
+    function requestStaticShadowRefresh() {
+      renderer.shadowMap.needsUpdate = true;
+      shadowRefreshCount += 1;
+    }
+
+    // Wrap WebGLRenderer shadowMap update tracking cleanly
+    const toastEl = document.getElementById('toast');
+    let toastTimer = 0;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function applyLighting() {
+      const a = ATMOSPHERES[lastAtmosphereIdx];
+      const isBad = lightingMode === 'bad_ceiling_fill';
+
+      scene.background = new THREE.Color(isBad ? 0x262320 : a.bg);
+      hemiLight.color.setHex(a.hemiSky);
+      hemiLight.groundColor.setHex(a.hemiGround);
+      hemiLight.intensity = isBad ? 1.45 : a.hemiIntensity;
+      scene.environmentIntensity = isBad ? 1.15 : a.envIntensity;
+
+      deskLampLight.color.setHex(a.lampColor);
+      deskLampLight.intensity = a.lampIntensity;
+      deskLampLight.distance = a.lampDist;
+
+      deskPoolFill.intensity = a.id === 'sunny_afternoon' ? 1.2 : (a.id === 'morning_glow' ? 1.6 : 2.1);
+      wallGrazingLight.intensity = a.id === 'sunny_afternoon' ? 1.0 : 2.2;
+      shelfAccent.intensity = a.id === 'sunny_afternoon' ? 0.9 : 1.9;
+
+      windowLight.color.setHex(a.winColor);
+      windowLight.intensity = a.winIntensity;
+
+      badCeilingFillLight.intensity = isBad ? 18.0 : 0.0;
+
+      bloomPass.strength = isBad ? 0.0 : a.bloomStrength;
+      bloomPass.threshold = a.bloomThreshold;
+      renderer.toneMappingExposure = isBad ? 1.12 : a.exposure;
+
+      if (skyMesh && skyMesh.material) {
+        skyMesh.material.color.setHex(a.skyTint);
+      }
+      if (amberShadeMat) {
+        amberShadeMat.uniforms.uIntensity.value = isBad ? 0.35 : (a.lampIntensity / 4.4);
+      }
+      if (bulbCoreMat) {
+        bulbCoreMat.emissiveIntensity = a.id === 'sunny_afternoon' ? 0.65 : 1.75;
+      }
+
+      document.getElementById('btn-atmo').textContent = `氛围: ${a.label}`;
+      document.getElementById('btn-mode-adr').classList.toggle('active', !isBad);
+      document.getElementById('btn-mode-bad').classList.toggle('active', isBad);
+
+      requestStaticShadowRefresh();
+      updateTelemetry();
+    }
+
+    function addContactAoDecals() {
+      contactAoTex = createContactAoTexture();
+      const aoMat = new THREE.MeshBasicMaterial({
+        map: contactAoTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.92,
+      });
+      // [x, z, width, depth, y] in Three.js Y-up
+      const footprints = [
+        [-1.82, 0.02, 1.18, 2.08, 0.020],   // sofa
+        [-1.42, 1.62, 1.98, 1.24, 0.008],   // bed
+        [-0.74, 0.02, 0.94, 0.94, 0.020],   // coffee table
+        [-0.66, -1.76, 2.18, 0.98, 0.008],  // desk
+        [-0.62, -1.04, 0.62, 0.62, 0.020],  // chair
+        [0.76, -1.96, 0.88, 0.56, 0.008],   // bookshelf
+      ];
+      for (const [x, z, w, d, y] of footprints) {
+        const geo = new THREE.PlaneGeometry(w, d);
+        const m = new THREE.Mesh(geo, aoMat);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, y, z);
+        m.name = 'ContactAO_Patch';
+        scene.add(m);
+        dynamicDisposables.push(geo);
+      }
+      dynamicDisposables.push(aoMat, contactAoTex);
+    }
+
+    async function addDualLayerWindowBackdrop() {
+      const loader = new THREE.TextureLoader();
+      const [skyTex, treesTex] = await Promise.all([
+        loader.loadAsync('./assets/tex_window_sky_bokeh.webp'),
+        loader.loadAsync('./assets/tex_window_trees_dof_rgba.webp'),
+      ]);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      treesTex.colorSpace = THREE.SRGBColorSpace;
+
+      // Sky & warm city bokeh plane at 2.80m outside north window (z = -2.27 - 2.80 = -5.07)
+      const skyGeo = new THREE.PlaneGeometry(7.2, 5.2);
+      const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, depthWrite: true });
+      skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      skyMesh.position.set(-0.65, 2.05, -5.07);
+      skyMesh.name = 'WindowBackdrop_SkyBokeh';
+      scene.add(skyMesh);
+
+      // Slightly curved soft DoF trees silhouette layer at 0.85m outside window (z = -3.12)
+      const treeGeo = new THREE.PlaneGeometry(2.55, 1.95, 10, 1);
+      const pos = treeGeo.attributes.position;
+      for (let i = 0; i < pos.count; i += 1) {
+        const px = pos.getX(i);
+        pos.setZ(i, -0.06 * (px * px) * 0.25);
+      }
+      treeGeo.computeVertexNormals();
+      const treeMat = new THREE.MeshBasicMaterial({
+        map: treesTex,
+        transparent: true,
+        depthWrite: false,
+      });
+      treesMesh = new THREE.Mesh(treeGeo, treeMat);
+      treesMesh.position.set(-0.65, 1.98, -3.12);
+      treesMesh.name = 'WindowBackdrop_TreesDoF';
+      scene.add(treesMesh);
+
+      dynamicDisposables.push(skyGeo, skyMat, skyTex, treeGeo, treeMat, treesTex);
+    }
+
+    function upgradeSceneMaterialsAndProps(root) {
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+
+        // Gather ancestor prefix name for material/shadow rules
+        const name = obj.name || obj.parent?.name || '';
+        const isGlass = name.startsWith('WinGlass');
+        const isAmberShade = name.startsWith('Hero_GooseneckLamp_Shade');
+        const isBulb = name.startsWith('Lamp_GlowingBulbCore');
+        const isFabric =
+          name.startsWith('Sofa_') && !name.startsWith('Sofa_Leg') ||
+          name.startsWith('Bed_Duvet') ||
+          name.startsWith('Bed_Throw') ||
+          name.startsWith('Bed_Lumbar') ||
+          name.startsWith('Chair_Seat');
+
+        if (isAmberShade) {
+          amberShadeMat = createAmberShadeMaterial();
+          obj.material = amberShadeMat;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          return;
+        }
+
+        if (isBulb) {
+          bulbCoreMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#fff0cf'),
+            emissive: new THREE.Color('#ffbc61'),
+            emissiveIntensity: 2.6,
+            roughness: 0.15,
+            toneMapped: false,
+          });
+          obj.material = bulbCoreMat;
+          obj.castShadow = false;
+          return;
+        }
+
+        if (isGlass) {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(name.includes('Transom') ? '#8ea0bd' : '#5f7ea8'),
+            transparent: true,
+            opacity: name.includes('Transom') ? 0.34 : 0.10,
+            roughness: name.includes('Transom') ? 0.72 : 0.10,
+            metalness: 0.05,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          obj.castShadow = false;
+          return;
+        }
+
+        if (isFabric && obj.material?.color) {
+          const oldColor = obj.material.color.clone();
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: oldColor,
+            roughness: 0.92,
+            metalness: 0.0,
+            sheen: 0.65,
+            sheenRoughness: 0.85,
+            sheenColor: new THREE.Color('#fff0dc'),
+          });
+        }
+
+        const isWallOrFloor =
+          name.startsWith('Struct_Floor') ||
+          name.startsWith('Struct_Wall') ||
+          name.startsWith('Struct_Ceiling') ||
+          name.startsWith('Props_Rug');
+        obj.castShadow = !isWallOrFloor && !name.startsWith('PolaroidPhoto_');
+        obj.receiveShadow = true;
+
+        if (name.startsWith('Hero_VinylPlayer_Platter')) {
+          vinylPlatter = obj;
+        }
+        if (name.startsWith('Hero_VinylPlayer_Label')) {
+          vinylLabel = obj;
+        }
+
+        // Attach mini procedural photo + back handwritten note planes to each PolaroidPhoto_XX
+        const pm = /^PolaroidPhoto_(\d{2})$/.exec(name);
+        if (pm) {
+          const slot = Number(pm[1]);
+          const frontTex = createPolaroidTexture(slot, false);
+          const backTex = createPolaroidTexture(slot, true);
+          const planeGeo = new THREE.PlaneGeometry(0.146, 0.172);
+          const frontMat = new THREE.MeshStandardMaterial({
+            map: frontTex,
+            roughness: 0.78,
+            metalness: 0.0,
+          });
+          const backMat = new THREE.MeshStandardMaterial({
+            map: backTex,
+            roughness: 0.88,
+            metalness: 0.0,
+          });
+          // Compute local bounding box so stickers mount flush to the card face (facing +X East)
+          obj.geometry.computeBoundingBox();
+          const bb = obj.geometry.boundingBox;
+          const cx = (bb.min.x + bb.max.x) * 0.5;
+          const cy = (bb.min.y + bb.max.y) * 0.5;
+          const cz = (bb.min.z + bb.max.z) * 0.5;
+          const frontMesh = new THREE.Mesh(planeGeo, frontMat);
+          frontMesh.rotation.y = Math.PI / 2;
+          frontMesh.position.set(bb.max.x + 0.0015, cy, cz);
+          frontMesh.name = `PolaroidPhoto_${pm[1]}_Front`;
+          const backMesh = new THREE.Mesh(planeGeo, backMat);
+          backMesh.rotation.y = -Math.PI / 2;
+          backMesh.position.set(bb.min.x - 0.0015, cy, cz);
+          backMesh.name = `PolaroidPhoto_${pm[1]}_Back`;
+          obj.add(frontMesh);
+          obj.add(backMesh);
+          polaroidEntries.set(slot, {
+            pivot: obj,
+            baseRotY: obj.rotation.y,
+            currentFlip: 0,
+            targetFlip: 0,
+            flipped: false,
+          });
+          dynamicDisposables.push(planeGeo, frontMat, backMat, frontTex, backTex);
+        }
+      });
+    }
+
+    function disposeRoomHierarchy() {
+      if (roomRoot) {
+        roomRoot.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (m.map) m.map.dispose();
+              m.dispose();
+            }
+          }
+        });
+        scene.remove(roomRoot);
+        roomRoot = null;
+      }
+      polaroidEntries.clear();
+    }
+
+    async function loadRoomViaChunkedBridge() {
+      const resp = await fetch('./assets/immersive-room.glb');
+      const rawBytes = new Uint8Array(await resp.arrayBuffer());
+      const report = await runChunkedBridgeRoundTrip(rawBytes);
+      lastBridgeReport = report;
+
+      const loader = new GLTFLoader();
+      const gltf = await new Promise((resolve, reject) => {
+        loader.parse(report.buffer, '', resolve, reject);
+      });
+
+      disposeRoomHierarchy();
+      roomRoot = gltf.scene;
+      scene.add(roomRoot);
+      upgradeSceneMaterialsAndProps(roomRoot);
+      applyLighting();
+      return report;
+    }
+
+    function getAncestorNames(obj) {
+      const out = [];
+      let cur = obj;
+      while (cur && cur !== scene) {
+        if (cur.name) out.push(cur.name);
+        cur = cur.parent;
+      }
+      return out;
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function handleRoomHit(hitObj) {
+      const chain = getAncestorNames(hitObj);
+      const act = resolveNodeAction(chain);
+      if (!act) return null;
+      lastHit = { ...act, timestamp: Date.now() };
+      if (act.action === 'warm_lamp') {
+        warmPulse = 1.0;
+        showToast(act.label);
+      } else if (act.action === 'flip_polaroid' && act.slotIndex) {
+        const e = polaroidEntries.get(act.slotIndex);
+        if (e) {
+          e.flipped = !e.flipped;
+          e.targetFlip = e.flipped ? Math.PI : 0;
+        }
+        showToast(`${act.label}${e?.flipped ? ' (背面)' : ' (正面)'}`);
+      } else if (act.action === 'cycle_atmosphere') {
+        lastAtmosphereIdx = (lastAtmosphereIdx + 1) % ATMOSPHERES.length;
+        applyLighting();
+        showToast(`${act.label} → ${ATMOSPHERES[lastAtmosphereIdx].label}`);
+      } else if (act.action === 'toggle_vinyl') {
+        vinylPlaying = !vinylPlaying;
+        showToast(`${act.label} (${vinylPlaying ? '播放中' : '已暂停'})`);
+      } else {
+        showToast(act.label);
+      }
+      updateTelemetry();
+      return act;
+    }
+
+    let pointerDownPos = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (disposed || !roomRoot) return;
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(roomRoot.children, true);
+      if (hits.length > 0) handleRoomHit(hits[0].object);
+    });
+
+    function setStation(id) {
+      const s = STATIONS.find((x) => x.id === id) || STATIONS[0];
+      camera.position.set(...s.position);
+      controls.target.set(...s.target);
+      controls.update();
+      document.querySelectorAll('#station-bar button.pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.station === s.id);
+      });
+    }
+
+    function updateTelemetry() {
+      const info = renderer.info;
+      const body = document.getElementById('telemetry-body');
+      const b = lastBridgeReport;
+      body.innerHTML = [
+        `<div class="kv"><span>GLB 体积</span><span>${b ? (b.totalBytes / 1024).toFixed(1) + ' KiB' : '—'}</span></div>`,
+        `<div class="kv"><span>分片数 / 最大字符</span><span>${b ? b.totalChunks + ' / ' + b.maxChunkChars.toLocaleString() : '—'}</span></div>`,
+        `<div class="kv"><span>FNV-1a 校验</span><span class="${b?.checksumOk ? 'ok' : 'warn'}">${b ? (b.checksumOk ? 'PASS ' + b.actualChecksum : 'FAIL') : '—'} (${b ? b.elapsedMs + 'ms' : ''})</span></div>`,
+        '<div class="sep"></div>',
+        `<div class="kv"><span>静态阴影刷新</span><span class="ok">${shadowRefreshCount} 次 (autoUpdate=false)</span></div>`,
+        `<div class="kv"><span>调光模式</span><span>${lightingMode === 'adr0004' ? '2400K ADR-0004' : '反例: 顶光泛滥'}</span></div>`,
+        `<div class="kv"><span>Geometries / Textures</span><span>${info.memory.geometries} / ${info.memory.textures}</span></div>`,
+        `<div class="kv"><span>Draw Calls / Tris</span><span>${info.render.calls} / ${info.render.triangles.toLocaleString()}</span></div>`,
+        `<div class="kv"><span>循环状态</span><span class="${paused || disposed ? 'warn' : 'ok'}">${disposed ? 'DISPOSED' : (paused ? 'PAUSED' : 'RUNNING')}</span></div>`,
+        '<div class="sep"></div>',
+        `<div class="kv"><span>最近拾取</span><span>${lastHit ? lastHit.nodeName : '点击灯/拍立得/胶片/门'}</span></div>`,
+        `<div class="kv"><span>触发动作</span><span>${lastHit ? lastHit.action : '—'}</span></div>`,
+      ].join('');
+    }
+
+    function pauseLoop() {
+      paused = true;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      document.getElementById('btn-pause').textContent = '继续';
+      updateTelemetry();
+    }
+
+    function resumeLoop() {
+      if (disposed) return;
+      paused = false;
+      document.getElementById('btn-pause').textContent = '暂停';
+      animate();
+      updateTelemetry();
+    }
+
+    function disposeAll() {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      disposeRoomHierarchy();
+      for (const d of dynamicDisposables) {
+        if (d && typeof d.dispose === 'function') d.dispose();
+      }
+      dynamicDisposables.length = 0;
+      envRT.dispose();
+      composer.dispose();
+      controls.dispose();
+      renderer.dispose();
+      updateTelemetry();
+      showToast('已完整 dispose() 释放 WebGL 资源');
+    }
+
+    // ── UI Wiring ─────────────────────────────────────────────────────────────
+    const bar = document.getElementById('station-bar');
+    for (const st of STATIONS) {
+      const btn = document.createElement('button');
+      btn.className = `pill${st.id === 'overview' ? ' active' : ''}`;
+      btn.dataset.station = st.id;
+      btn.textContent = st.label;
+      btn.onclick = () => setStation(st.id);
+      bar.appendChild(btn);
+    }
+
+    document.getElementById('btn-mode-adr').onclick = () => { lightingMode = 'adr0004'; applyLighting(); };
+    document.getElementById('btn-mode-bad').onclick = () => { lightingMode = 'bad_ceiling_fill'; applyLighting(); };
+    document.getElementById('btn-atmo').onclick = () => {
+      lastAtmosphereIdx = (lastAtmosphereIdx + 1) % ATMOSPHERES.length;
+      applyLighting();
+    };
+    document.getElementById('btn-stats').onclick = () => {
+      document.getElementById('telemetry').classList.toggle('collapsed');
+    };
+    document.getElementById('btn-replay').onclick = async () => {
+      const r = await loadRoomViaChunkedBridge();
+      showToast(`分片重放完成: ${r.totalChunks} 片 · ${r.elapsedMs}ms`);
+    };
+    document.getElementById('btn-pause').onclick = () => (paused ? resumeLoop() : pauseLoop());
+    document.getElementById('btn-dispose').onclick = () => disposeAll();
+
+    window.addEventListener('resize', () => {
+      if (disposed) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+      bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+    });
+
+    // ── Render Loop ───────────────────────────────────────────────────────────
+    const clock = new THREE.Clock();
+    function renderOneFrame() {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      controls.update();
+
+      if (warmPulse > 0) {
+        warmPulse = Math.max(0, warmPulse - dt * 1.4);
+        if (amberShadeMat) amberShadeMat.uniforms.uPulse.value = warmPulse;
+        deskLampLight.intensity = ATMOSPHERES[lastAtmosphereIdx].lampIntensity * (1 + warmPulse * 0.45);
+      }
+      if (vinylPlatter && vinylPlaying) {
+        vinylPlatter.rotation.y += dt * 1.25;
+      }
+      if (vinylLabel && vinylPlaying) {
+        vinylLabel.rotation.y += dt * 1.25;
+      }
+      if (treesMesh) {
+        treesMesh.position.x = -0.65 + Math.sin(t * 0.45) * 0.032;
+        treesMesh.rotation.z = Math.sin(t * 0.35) * 0.008;
+      }
+      for (const e of polaroidEntries.values()) {
+        if (Math.abs(e.targetFlip - e.currentFlip) > 0.002) {
+          e.currentFlip += (e.targetFlip - e.currentFlip) * Math.min(1, dt * 10);
+          e.pivot.rotation.y = e.baseRotY + e.currentFlip;
+        }
+      }
+      renderer.info.reset();
+      composer.render();
+    }
+
+    function animate() {
+      if (paused || disposed) return;
+      rafId = requestAnimationFrame(animate);
+      renderOneFrame();
+    }
+
+    // ── Headless QA / Inspection Hook ─────────────────────────────────────────
+    window.__TIMEMATE_ROOM_PROTO__ = {
+      ready: false,
+      getReport() {
+        const names = [];
+        roomRoot?.traverse((o) => { if (o.name) names.push(o.name); });
+        return {
+          bridge: lastBridgeReport,
+          nodeCount: names.length,
+          hasNodes: {
+            lamp: names.some((n) => n.startsWith('Hero_GooseneckLamp')),
+            bulb: names.some((n) => n.startsWith('Lamp_GlowingBulbCore')),
+            film: names.some((n) => n.startsWith('Hero_FilmCanister')),
+            darkroom: names.some((n) => n.startsWith('Darkroom_Tray')),
+            polaroids: new Set(names.filter((n) => /^PolaroidPhoto_\d{2}$/.test(n))).size,
+            clips: new Set(names.filter((n) => /^Socket_Wall_Clip_\d{2}$/.test(n))).size,
+            mamai: names.some((n) => n.startsWith('Hero_MaMai')),
+            windowGlass: names.some((n) => n.startsWith('WinGlass')),
+            vinyl: names.some((n) => n.startsWith('Hero_VinylPlayer')),
+            door: names.some((n) => n.startsWith('Door_')),
+          },
+          shadowAutoUpdate: renderer.shadowMap.autoUpdate,
+          shadowRefreshCount,
+          lightingMode,
+          atmosphere: ATMOSPHERES[lastAtmosphereIdx].id,
+          memory: {
+            geometries: renderer.info.memory.geometries,
+            textures: renderer.info.memory.textures,
+          },
+          render: {
+            calls: renderer.info.render.calls,
+            triangles: renderer.info.render.triangles,
+          },
+          paused,
+          disposed,
+          lastHit,
+        };
+      },
+      setStation(id) { setStation(id); renderOneFrame(); },
+      setAtmosphere(id) {
+        const idx = ATMOSPHERES.findIndex((a) => a.id === id);
+        if (idx >= 0) { lastAtmosphereIdx = idx; applyLighting(); renderOneFrame(); }
+      },
+      setLightingMode(mode) { lightingMode = mode; applyLighting(); renderOneFrame(); },
+      setHud(show) { document.body.classList.toggle('hide-hud', !show); },
+      // Programmatically raycast directly at a named node's world bounding center (proves real Three.js Raycaster hit!)
+      raycastNodeByName(targetPrefix) {
+        let targetObj = null;
+        roomRoot?.traverse((o) => {
+          if (!targetObj && o.isMesh && (o.name === targetPrefix || o.name.startsWith(targetPrefix))) {
+            targetObj = o;
+          }
+        });
+        if (!targetObj) return { found: false, targetPrefix };
+        const box = new THREE.Box3().setFromObject(targetObj);
+        const center = box.getCenter(new THREE.Vector3());
+        // Shoot ray straight from camera to the node's world center
+        const origin = camera.position.clone();
+        const dir = center.clone().sub(origin).normalize();
+        raycaster.set(origin, dir);
+        const hits = raycaster.intersectObjects(roomRoot.children, true);
+        const matchedHit = hits.find((h) => getAncestorNames(h.object).some((n) => n.startsWith(targetPrefix)));
+        const directHit = hits[0] ? handleRoomHit(hits[0].object) : null;
+        const hitFromTarget = matchedHit ? resolveNodeAction(getAncestorNames(matchedHit.object)) : null;
+        return {
+          found: true,
+          targetMesh: targetObj.name,
+          firstHitMesh: hits[0]?.object?.name ?? null,
+          occludedByFirstHit: Boolean(hits[0] && matchedHit && hits[0].object !== matchedHit.object),
+          directAction: directHit,
+          targetAction: hitFromTarget,
+        };
+      },
+      renderFrames(n = 5) {
+        for (let i = 0; i < n; i += 1) renderOneFrame();
+        return this.getReport();
+      },
+      // Programmatically verify multi-chunk (>786,432 chars) transfer with synthetic 2.1 MiB GLB-like buffer
+      async testMultiChunkBridge() {
+        const size = 2_150_400; // 3 full 589,824B chunks + 1 tail 380,928B chunk = 4 chunks
+        const buf = new Uint8Array(size);
+        for (let i = 0; i < size; i += 1) buf[i] = (i * 31 + 17) & 0xff;
+        const r = await runChunkedBridgeRoundTrip(buf);
+        return {
+          totalBytes: r.totalBytes,
+          totalChunks: r.totalChunks,
+          maxChunkChars: r.maxChunkChars,
+          checksumOk: r.checksumOk,
+          elapsedMs: r.elapsedMs,
+        };
+      },
+      pause: pauseLoop,
+      resume: resumeLoop,
+      dispose: disposeAll,
+    };
+
+    (async () => {
+      addContactAoDecals();
+      await addDualLayerWindowBackdrop();
+      await loadRoomViaChunkedBridge();
+      renderOneFrame();
+      updateTelemetry();
+      window.__TIMEMATE_ROOM_PROTO__.ready = true;
+      animate();
+    })().catch((err) => {
+      console.error(err);
+      document.getElementById('telemetry-body').textContent = `ERR: ${err.message}`;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+{
+  "consoleErrors": [],
+  "initial": {
+    "bridge": {
+      "buffer": {},
+      "totalBytes": 408936,
+      "totalChunks": 1,
+      "maxChunkChars": 545248,
+      "checksumOk": true,
+      "expectedChecksum": "76c889ac",
+      "actualChecksum": "76c889ac",
+      "elapsedMs": 10
+    },
+    "nodeCount": 234,
+    "hasNodes": {
+      "lamp": true,
+      "bulb": true,
+      "film": true,
+      "darkroom": true,
+      "polaroids": 30,
+      "clips": 30,
+      "mamai": true,
+      "windowGlass": true,
+      "vinyl": true,
+      "door": true
+    },
+    "shadowAutoUpdate": false,
+    "shadowRefreshCount": 1,
+    "lightingMode": "adr0004",
+    "atmosphere": "warm_lamp",
+    "memory": {
+      "geometries": 149,
+      "textures": 38
+    },
+    "render": {
+      "calls": 121,
+      "triangles": 5228
+    },
+    "paused": false,
+    "disposed": false,
+    "lastHit": null
+  },
+  "multiChunk": {
+    "totalBytes": 2150400,
+    "totalChunks": 4,
+    "maxChunkChars": 786432,
+    "checksumOk": true,
+    "elapsedMs": 42
+  },
+  "shadowStaticOk": true,
+  "shadowAtmoOk": true,
+  "raycastHits": {
+    "hitLamp": {
+      "found": true,
+      "targetMesh": "Hero_GooseneckLamp_Shade",
+      "firstHitMesh": "Hero_GooseneckLamp_Shade",
+      "occludedByFirstHit": false,
+      "directAction": {
+        "nodeName": "Hero_GooseneckLamp_Shade",
+        "action": "warm_lamp",
+        "label": "书桌暖灯 · 触碰传暖"
+      },
+      "targetAction": {
+        "nodeName": "Hero_GooseneckLamp_Shade",
+        "action": "warm_lamp",
+        "label": "书桌暖灯 · 触碰传暖"
+      }
+    },
+    "hitPolaroid": {
+      "found": true,
+      "targetMesh": "PolaroidPhoto_05",
+      "firstHitMesh": "PolaroidPhoto_05_Front",
+      "occludedByFirstHit": false,
+      "directAction": {
+        "nodeName": "PolaroidPhoto_05",
+        "action": "flip_polaroid",
+        "slotIndex": 5,
+        "label": "共享照片墙 #05 · 点击翻面看手记"
+      },
+      "targetAction": {
+        "nodeName": "PolaroidPhoto_05",
+        "action": "flip_polaroid",
+        "slotIndex": 5,
+        "label": "共享照片墙 #05 · 点击翻面看手记"
+      }
+    },
+    "hitFilm": {
+      "found": true,
+      "targetMesh": "Hero_FilmCanister_Body",
+      "firstHitMesh": "Hero_FilmCanister_Body",
+      "occludedByFirstHit": false,
+      "directAction": {
+        "nodeName": "Hero_FilmCanister_Body",
+        "action": "open_darkroom",
+        "label": "胶片暗盒 · 暗房冲印"
+      },
+      "targetAction": {
+        "nodeName": "Hero_FilmCanister_Body",
+        "action": "open_darkroom",
+        "label": "胶片暗盒 · 暗房冲印"
+      }
+    },
+    "hitVinyl": {
+      "found": true,
+      "targetMesh": "Hero_VinylPlayer_Platter",
+      "firstHitMesh": "Hero_VinylPlayer_Label",
+      "occludedByFirstHit": true,
+      "directAction": {
+        "nodeName": "Hero_VinylPlayer_Label",
+        "action": "toggle_vinyl",
+        "label": "黑胶唱机 · 切换氛围与转动"
+      },
+      "targetAction": {
+        "nodeName": "Hero_VinylPlayer_Platter",
+        "action": "toggle_vinyl",
+        "label": "黑胶唱机 · 切换氛围与转动"
+      }
+    },
+    "hitMamai": {
+      "found": true,
+      "targetMesh": "Hero_MaMai_Body",
+      "firstHitMesh": "Hero_MaMai_Body",
+      "occludedByFirstHit": false,
+      "directAction": {
+        "nodeName": "Hero_MaMai_Body",
+        "action": "open_mamai",
+        "label": "麦麦摆件 · 跳转麦麦私聊"
+      },
+      "targetAction": {
+        "nodeName": "Hero_MaMai_Body",
+        "action": "open_mamai",
+        "label": "麦麦摆件 · 跳转麦麦私聊"
+      }
+    },
+    "hitWindow": {
+      "found": true,
+      "targetMesh": "WinGlass_Main",
+      "firstHitMesh": "WinFrame_Mullion_Center",
+      "occludedByFirstHit": true,
+      "directAction": {
+        "nodeName": "WinFrame_Mullion_Center",
+        "action": "cycle_atmosphere",
+        "label": "北向高窗 · 昼夜氛围切换"
+      },
+      "targetAction": {
+        "nodeName": "WinGlass_Main",
+        "action": "cycle_atmosphere",
+        "label": "北向高窗 · 昼夜氛围切换"
+      }
+    },
+    "hitDoor": {
+      "found": true,
+      "targetMesh": "Door_Entry",
+      "firstHitMesh": "Door_Entry",
+      "occludedByFirstHit": false,
+      "directAction": {
+        "nodeName": "Door_Entry",
+        "action": "exit_room",
+        "label": "玄关房门 · 退出沉浸房间"
+      },
+      "targetAction": {
+        "nodeName": "Door_Entry",
+        "action": "exit_room",
+        "label": "玄关房门 · 退出沉浸房间"
+      }
+    }
+  },
+  "lifecycle": {
+    "paused": true,
+    "resumedPausedFlag": false,
+    "disposed": true,
+    "memoryBeforeDispose": {
+      "geometries": 180,
+      "textures": 68
+    },
+    "memoryAfterDispose": {
+      "geometries": 0,
+      "textures": 0
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "prototype": "PROTO-02",
+  "issue": 19,
+  "branch": "prototype/room-3d",
+  "adr": "docs/adr/0004-sculta-and-ai3d-uv-preserved-pipeline.md",
+  "specSections": ["1.1", "1.4", "2.3.11", "6"],
+  "assets": [
+    {
+      "path": "assets/immersive-room.glb",
+      "kind": "3d-greybox",
+      "status": "disposable-whitebox",
+      "sourceTool": "sculta 0.4.7",
+      "sourceScript": "room-whitebox.sculta",
+      "coordinateExport": "glTF 2.0 Y-up (x=East, y=Up, z=South)",
+      "parts": 154,
+      "sizeBytes": 408740,
+      "budgetMaxBytes": 10485760,
+      "manifoldStrict": true,
+      "license": "project-internal-procedural",
+      "notes": "Contains all spec §1.1 interactive node prefixes plus 30 hinged PolaroidPhoto_01..30 & Socket_Wall_Clip_01..30 nodes. Organic furniture/cat/MaMai use Sculta whitebox proxies pending Tripo/Hunyuan3D + @gltf-transform/cli simplify UV-preserved swap."
+    },
+    {
+      "path": "assets/tex_window_sky_bokeh.webp",
+      "kind": "background-layer",
+      "status": "procedural-placeholder",
+      "sourceTool": "Pillow (generate-window-dof.py)",
+      "dimensions": "1024x1024",
+      "format": "WEBP RGB",
+      "sizeBytes": 9996,
+      "layerDepthMeters": 2.8,
+      "license": "project-internal-procedural"
+    },
+    {
+      "path": "assets/tex_window_trees_dof_rgba.webp",
+      "kind": "foreground-alpha-layer",
+      "status": "procedural-placeholder",
+      "sourceTool": "Pillow (generate-window-dof.py)",
+      "dimensions": "1024x1024",
+      "format": "WEBP RGBA",
+      "sizeBytes": 87454,
+      "layerDepthMeters": 0.85,
+      "license": "project-internal-procedural"
+    }
+  ],
+  "deferredProductionAssets": [
+    "Tripo/Hunyuan3D organic sofa + knit throw + pillows + bed + sleeping cat + MaMai figurine (simplify with @gltf-transform/cli --error 0.005, max 1024x1024 WebP, NO Smart UV Project re-bake)",
+    "room-overview-cover.webp (<= 100 KB, 16:10)",
+    "backdrop-{morning_glow,sunny_afternoon,sunset_blush,warm_lamp,rainy_night}.webp (<= 150 KB each)"
+  ]
+}
