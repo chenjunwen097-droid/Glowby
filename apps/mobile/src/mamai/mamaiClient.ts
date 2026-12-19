@@ -77,6 +77,7 @@ export function createMaMaiClient(config: MaMaiClientConfig): MaMaiClient {
     let conversationId: string | null = req.conversationId;
     let messageId: string | null = null;
     let text = '';
+    let safetyCard = false;
     let done: Extract<MaMaiSseEvent, { type: 'done' }> | null = null;
 
     try {
@@ -88,12 +89,19 @@ export function createMaMaiClient(config: MaMaiClientConfig): MaMaiClient {
         for (const event of parsed.events) {
           onEvent?.(event);
           if (event.type === 'meta') {
-            conversationId = event.conversationId;
-            messageId = event.messageId;
+            conversationId = event.conversationId ?? conversationId;
+            messageId = event.messageId ?? messageId;
           } else if (event.type === 'delta') {
             text += event.text;
+            safetyCard = safetyCard || event.safetyCard === true;
           } else if (event.type === 'done') {
             done = event;
+            safetyCard = safetyCard || event.safetyCard === true;
+            // Backend delta and done both carry the full content; prefer
+            // the longer authoritative text instead of concatenating.
+            if (event.text && event.text.length > text.length) {
+              text = event.text;
+            }
           } else if (event.type === 'error') {
             throw new Error(event.message || event.code);
           }
@@ -127,7 +135,7 @@ export function createMaMaiClient(config: MaMaiClientConfig): MaMaiClient {
       messageId,
       text,
       structuredBlocks: parseStructuredBlocks(done.structuredBlocks),
-      safetyCard: done.safetyCard ?? false,
+      safetyCard,
       viaReplay: false,
     };
   };
@@ -165,12 +173,11 @@ export interface FetchMaMaiTransportsConfig {
 }
 
 /**
- * Default transports against the spec.md §4 endpoint
- * `POST /api/v1/mamai/messages/stream` (Bearer JWT + `client_request_id` /
- * `Idempotency-Key`).
- * TODO(联调): confirm with backend the replay path (`/api/v1/mamai/messages`)
- * and request/response field naming once the MaMai API lands; until then the
- * client stays transport-injectable and no field is assumed beyond spec.md.
+ * Default transports against the backend endpoints (apps/api/API.md,
+ * main a9c4274): `POST /api/v1/mamai/messages/stream` (SSE `event:` lines,
+ * data `{content}` or `{type:'support'}`) and idempotent replay
+ * `POST /api/v1/mamai/messages`. Request body is `{content,
+ * client_request_id}` with Bearer JWT + `Idempotency-Key`.
  */
 export function createFetchMaMaiTransports(config: FetchMaMaiTransportsConfig): {
   streamTransport: MaMaiStreamTransport;
@@ -189,8 +196,7 @@ export function createFetchMaMaiTransports(config: FetchMaMaiTransportsConfig): 
 
   const bodyFor = (req: MaMaiSendRequest) =>
     JSON.stringify({
-      text: req.text,
-      conversation_id: req.conversationId,
+      content: req.text,
       client_request_id: req.clientRequestId,
     });
 
@@ -238,9 +244,14 @@ export function createFetchMaMaiTransports(config: FetchMaMaiTransportsConfig): 
       messageId: typeof data.message_id === 'string' ? data.message_id : null,
       clientRequestId:
         typeof data.client_request_id === 'string' ? data.client_request_id : req.clientRequestId,
-      text: typeof data.text === 'string' ? data.text : '',
+      text:
+        typeof data.content === 'string'
+          ? data.content
+          : typeof data.text === 'string'
+            ? data.text
+            : '',
       structuredBlocks: Array.isArray(data.structured_blocks) ? data.structured_blocks : undefined,
-      safetyCard: data.safety_card === true,
+      safetyCard: data.type === 'support' || data.safety_card === true,
     };
   };
 

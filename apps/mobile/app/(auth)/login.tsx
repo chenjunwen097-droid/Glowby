@@ -9,6 +9,12 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  authErrorMessage,
+  BACKEND_NOT_CONFIGURED_MESSAGE,
+  getConfiguredAuthClient,
+  relationshipToCoupleInfo,
+} from '../../src/auth/authClient';
 import { isValidEmail, isValidPassword, sanitizeNextPath } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
@@ -37,24 +43,25 @@ export default function LoginScreen() {
       setError('密码至少需要 8 位字符');
       return;
     }
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
+      const session = await client.login(trimmedEmail, password);
+      await client.persistSession(session);
+      const me = await client.me();
       await signIn(
-        {
-          id: `user-${Date.now().toString(36)}`,
-          email: trimmedEmail,
-          nickname: trimmedEmail.split('@')[0] || 'TimeMate',
-          avatarUrl: null,
-          vocalEmotionEnabled: true,
-          roomCopresenceEnabled: true,
-        },
-        {
-          accessToken: 'mock-access-token',
-          refreshToken: 'mock-refresh-token',
-        },
+        me.user,
+        session.tokens,
+        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
+    } catch (err) {
+      setError(authErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

@@ -2,21 +2,17 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import {
+  authErrorMessage,
+  BACKEND_NOT_CONFIGURED_MESSAGE,
+  getConfiguredAuthClient,
+  relationshipToCoupleInfo,
+} from '../src/auth/authClient';
 import { isValidInviteCode } from '../src/auth/authValidation';
 import { GlassSurface, Screen } from '../src/components';
 import { useAuth } from '../src/providers';
-import {
-  canBindNewPartner,
-  cancelUnbind,
-  getCooldownRemainingDays,
-  initiateUnbind,
-  releaseCooldownEarly,
-} from '../src/state/pairing';
+import { canBindNewPartner, getCooldownRemainingDays } from '../src/state/pairing';
 import { useThemeTokens } from '../src/theme';
-
-function generateSixDigitCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
 
 export default function PairingScreen() {
   const tokens = useThemeTokens();
@@ -28,8 +24,7 @@ export default function PairingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [confirmUnbindOpen, setConfirmUnbindOpen] = useState(false);
   const [confirmEarlyReleaseOpen, setConfirmEarlyReleaseOpen] = useState(false);
-  const [myConsent, setMyConsent] = useState(false);
-  const [partnerConsent, setPartnerConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const cooldown = couple?.cooldown ?? null;
   const bindCheck = canBindNewPartner(cooldown);
@@ -65,8 +60,33 @@ export default function PairingScreen() {
     );
   }
 
-  const handleConfirmPair = () => {
-    if (!bindCheck.allowed) {
+  const runPairingAction = async (
+    action: (client: NonNullable<ReturnType<typeof getConfiguredAuthClient>>) => Promise<void>,
+  ) => {
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await action(client);
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGenerateInvite = () =>
+    runPairingAction(async (client) => {
+      const { code } = await client.createInvite();
+      setMyInviteCode(code);
+    });
+
+  const handleConfirmPair = (confirmReleaseCoupleId?: string) => {
+    if (!confirmReleaseCoupleId && !bindCheck.allowed) {
       setError('当前处于关系绑定或冷静期中，请先释放原关系');
       return;
     }
@@ -74,55 +94,32 @@ export default function PairingScreen() {
       setError('请输入有效的 6 位数字邀请码');
       return;
     }
-    setError(null);
-    setCouple({
-      id: `couple-${partnerCode.trim()}`,
-      partnerId: 'partner-mock',
-      partnerNickname: 'TA',
-      partnerAvatarUrl: null,
-      myMonitoringConsentAt: null,
-      partnerMonitoringConsentAt: null,
-      cooldown: {
-        status: 'active',
-        unlinkedAt: null,
-        purgeAfterAt: null,
-        initiatedByUserId: null,
-      },
+    void runPairingAction(async (client) => {
+      const relationship = await client.joinCouple(partnerCode.trim(), confirmReleaseCoupleId);
+      setCouple(relationshipToCoupleInfo(relationship, null));
+      setPartnerCode('');
+      setConfirmEarlyReleaseOpen(false);
     });
   };
 
   const handleInitiateUnbind = () => {
     if (!couple || !user) return;
-    setCouple({
-      ...couple,
-      cooldown: initiateUnbind(user.id),
+    void runPairingAction(async (client) => {
+      const relationship = await client.unlinkCouple();
+      setCouple(relationshipToCoupleInfo(relationship, couple));
+      setConfirmUnbindOpen(false);
     });
-    setConfirmUnbindOpen(false);
   };
 
   const handleRestoreRelation = () => {
     if (!couple) return;
-    const nextCooldown = cancelUnbind(couple.cooldown, { myConsent, partnerConsent });
-    if (nextCooldown.status !== 'active') {
-      setError('需要双方均同意撤回解绑后才可恢复关系');
-      return;
-    }
-    setError(null);
-    setMyConsent(false);
-    setPartnerConsent(false);
-    setCouple({
-      ...couple,
-      cooldown: nextCooldown,
+    void runPairingAction(async (client) => {
+      const relationship = await client.restoreCouple();
+      setCouple(relationshipToCoupleInfo(relationship, couple));
+      if (relationship.unlinkedAt) {
+        setError('已记录你的撤回同意，等待对方也同意后恢复关系');
+      }
     });
-  };
-
-  const handleConfirmEarlyRelease = () => {
-    if (!couple) return;
-    const released = releaseCooldownEarly(couple.cooldown, true);
-    if (released.status === 'released') {
-      setCouple(null);
-    }
-    setConfirmEarlyReleaseOpen(false);
   };
 
   return (
@@ -138,7 +135,8 @@ export default function PairingScreen() {
           <GlassSurface level="L2" contentStyle={styles.card}>
             <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>邀请 TA 加入 TimeMate</Text>
             <Pressable
-              onPress={() => setMyInviteCode(generateSixDigitCode())}
+              onPress={() => void handleGenerateInvite()}
+              disabled={busy}
               style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
             >
               <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
@@ -168,7 +166,7 @@ export default function PairingScreen() {
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            <Pressable onPress={handleConfirmPair} style={styles.ctaWrap}>
+            <Pressable onPress={() => handleConfirmPair()} disabled={busy} style={styles.ctaWrap}>
               <LinearGradient
                 colors={tokens.ctaGradient}
                 start={{ x: 0, y: 0 }}
@@ -188,41 +186,37 @@ export default function PairingScreen() {
               双人空间当前处于只读冻结宽限期。双方均同意可撤回恢复；若需提前与新人配对，必须先确认提前结束冷静期并释放原关系。
             </Text>
 
-            <Pressable
-              onPress={() => setMyConsent((v) => !v)}
-              style={[styles.consentRow, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.consentText, { color: tokens.textPrimary }]}>
-                {myConsent ? '☑' : '☐'} 我同意撤回解绑
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setPartnerConsent((v) => !v)}
-              style={[styles.consentRow, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.consentText, { color: tokens.textPrimary }]}>
-                {partnerConsent ? '☑' : '☐'} 对方同意撤回解绑（演示开关）
-              </Text>
-            </Pressable>
-
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
-            <Pressable onPress={handleRestoreRelation} style={styles.ctaWrap}>
+            <Pressable onPress={handleRestoreRelation} disabled={busy} style={styles.ctaWrap}>
               <LinearGradient
                 colors={tokens.ctaGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.ctaBtn}
               >
-                <Text style={styles.ctaText}>恢复伴侣关系</Text>
+                <Text style={styles.ctaText}>我同意撤回解绑</Text>
               </LinearGradient>
             </Pressable>
 
+            <Text style={[styles.label, { color: tokens.textSecondary }]}>
+              与新人配对（将提前释放原关系）
+            </Text>
+            <TextInput
+              value={partnerCode}
+              onChangeText={setPartnerCode}
+              placeholder="新伴侣的 6 位邀请码"
+              placeholderTextColor={tokens.textSecondary}
+              keyboardType="number-pad"
+              maxLength={6}
+              style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
+            />
             <Pressable
               onPress={() => setConfirmEarlyReleaseOpen(true)}
+              disabled={busy}
               style={[styles.dangerBtn, { borderColor: '#F28B82' }]}
             >
-              <Text style={styles.dangerText}>提前结束冷静期并释放关系</Text>
+              <Text style={styles.dangerText}>提前结束冷静期并与新人配对</Text>
             </Pressable>
           </GlassSurface>
         ) : (
@@ -287,7 +281,7 @@ export default function PairingScreen() {
               二次确认：提前结束冷静期？
             </Text>
             <Text style={[styles.hint, { color: tokens.textSecondary }]}>
-              提前释放原关系后不可撤回，之后你可以立即使用新邀请码配对。
+              提前释放原关系后不可撤回，将使用你输入的新邀请码立即配对。
             </Text>
             <View style={styles.modalActions}>
               <Pressable
@@ -297,10 +291,11 @@ export default function PairingScreen() {
                 <Text style={{ color: tokens.textSecondary }}>再想想</Text>
               </Pressable>
               <Pressable
-                onPress={handleConfirmEarlyRelease}
+                onPress={() => couple && handleConfirmPair(couple.id)}
+                disabled={busy}
                 style={[styles.modalBtn, { borderColor: '#F28B82' }]}
               >
-                <Text style={styles.dangerText}>确认释放</Text>
+                <Text style={styles.dangerText}>确认释放并配对</Text>
               </Pressable>
             </View>
           </GlassSurface>

@@ -10,6 +10,11 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
+  authErrorMessage,
+  BACKEND_NOT_CONFIGURED_MESSAGE,
+  getConfiguredAuthClient,
+} from '../../src/auth/authClient';
+import {
   isValidEmail,
   isValidPassword,
   isValidVerificationCode,
@@ -45,17 +50,27 @@ export default function ForgotPasswordScreen() {
     return () => clearTimeout(timer);
   }, [cooldownSec]);
 
-  const handleSendCode = () => {
+  const handleSendCode = async () => {
     if (!isValidEmail(email)) {
       setError('请先输入有效的邮箱地址');
       return;
     }
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
     setError(null);
-    setCooldownSec(60);
-    setSuccessMsg('验证码已发送至你的邮箱（15 分钟内有效）');
+    try {
+      await client.forgotPassword(email.trim());
+      setCooldownSec(60);
+      setSuccessMsg('如果该邮箱已注册，验证码已发送（15 分钟内有效）');
+    } catch (err) {
+      setError(authErrorMessage(err));
+    }
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (!isValidEmail(email)) {
       setError('请输入有效的邮箱地址');
       return;
@@ -68,7 +83,18 @@ export default function ForgotPasswordScreen() {
       setError('新密码至少需要 8 位字符');
       return;
     }
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
     setError(null);
+    try {
+      await client.resetPassword(email.trim(), code.trim(), newPassword);
+    } catch (err) {
+      setError(authErrorMessage(err));
+      return;
+    }
     setSuccessMsg('密码已重置，请使用新密码登录');
     if (redirectTimerRef.current) {
       clearTimeout(redirectTimerRef.current);
