@@ -26,7 +26,7 @@ import {
 } from '../src/components/conversation';
 import type { MessageAnchorRect } from '../src/components/conversation/messageMenuLayout';
 import { MaMaiChatContent } from '../src/mamai';
-import { useAuth, useCouple, usePartnerChat } from '../src/providers';
+import { useAuth, useCouple, useGlobalRealtime, usePartnerChat } from '../src/providers';
 import {
   deleteMessageForMe,
   editMessage,
@@ -62,15 +62,20 @@ export default function ConversationScreen() {
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
+  const { status: realtimeStatus } = useGlobalRealtime();
   const {
     messages,
     viewerId,
     partnerName,
     coupleId,
+    lastSyncError,
     appendMessage,
     replaceMessage,
+    refreshMessages,
+    sendTextMessage,
     sendBilateralInviteMessage,
   } = usePartnerChat();
+  const isLive = Boolean(process.env.EXPO_PUBLIC_API_BASE_URL?.trim() && tier === 'paired' && couple);
 
   const [draft, setDraft] = useState('');
   const [quoteTarget, setQuoteTarget] = useState<ChatMessage | null>(null);
@@ -80,6 +85,7 @@ export default function ConversationScreen() {
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
   const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
+  const [maMaiAnchorId, setMaMaiAnchorId] = useState<string | null>(null);
   // Remount sheet content per open so initialDraft (long-press context)
   // is applied deterministically on every open, not only first mount.
   const [maMaiSheetSeq, setMaMaiSheetSeq] = useState(0);
@@ -124,6 +130,23 @@ export default function ConversationScreen() {
         setNotice(null);
       }
       setEditingTarget(null);
+      return;
+    }
+    const replyToId = quoteTarget?.id ?? null;
+    if (isLive) {
+      void sendTextMessage({ content: text, replyToId })
+        .then((outcome) => {
+          if (outcome?.kind === 'support') {
+            setNotice('已为你保留在当前私密提示中，未发送给对方。');
+          } else {
+            setNotice(null);
+          }
+        })
+        .catch(() => {
+          setDraft(text);
+          setNotice('发送失败，请检查网络后重试。');
+        });
+      setQuoteTarget(null);
       return;
     }
     appendMessage({
@@ -206,12 +229,13 @@ export default function ConversationScreen() {
     router.push('/mediation?mode=bilateral' as never);
   };
 
-  const openMaMaiSheet = (context: string | null) => {
+  const openMaMaiSheet = (context: string | null, anchorId: string | null = null) => {
     const decision = requestAccess('mamai_chat', '/conversation');
     if (decision.outcome !== 'allow' && decision.outcome !== 'sandbox') {
       return;
     }
     setMaMaiContext(context);
+    setMaMaiAnchorId(anchorId);
     setMaMaiSheetSeq((seq) => seq + 1);
     setMaMaiSheetVisible(true);
   };
@@ -223,11 +247,13 @@ export default function ConversationScreen() {
       case 'mamai_chat':
         openMaMaiSheet(
           `跟麦麦聊这句：${quotePreviewFor(message, viewerId, now)}`,
+          message.id,
         );
         break;
       case 'response_guidance':
         openMaMaiSheet(
           `回应引导：${quotePreviewFor(message, viewerId, now)}`,
+          message.id,
         );
         break;
       case 'reply':
@@ -345,9 +371,25 @@ export default function ConversationScreen() {
           </Pressable>
         </View>
 
-        <Text style={[styles.demoBanner, { color: tokens.textSecondary }]}>
-          本机演示数据源 · 后端接入后替换，消息不会同步给对方
-        </Text>
+        {isLive ? (
+          realtimeStatus !== 'connected' ? (
+            <Text style={[styles.demoBanner, { color: tokens.textAccent }]}>
+              {realtimeStatus === 'connecting'
+                ? '正在连接实时通道…'
+                : '实时连接已断开，正在自动重连…'}
+            </Text>
+          ) : lastSyncError ? (
+            <Pressable onPress={() => void refreshMessages()}>
+              <Text style={[styles.demoBanner, { color: tokens.textAccent }]}>
+                同步失败：{lastSyncError}（点击重试）
+              </Text>
+            </Pressable>
+          ) : null
+        ) : (
+          <Text style={[styles.demoBanner, { color: tokens.textSecondary }]}>
+            本机演示数据源 · 后端接入后替换，消息不会同步给对方
+          </Text>
+        )}
         {notice ? (
           <Text style={[styles.notice, { color: tokens.textAccent }]}>
             {notice}
@@ -445,6 +487,7 @@ export default function ConversationScreen() {
           key={maMaiSheetSeq}
           variant="sheet"
           initialDraft={maMaiContext ?? ''}
+          anchorMessageId={maMaiAnchorId}
           onClose={() => setMaMaiSheetVisible(false)}
           onOpenPreferences={() => {
             setMaMaiSheetVisible(false);

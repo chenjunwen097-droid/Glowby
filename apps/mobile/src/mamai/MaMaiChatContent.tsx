@@ -52,6 +52,8 @@ export interface MaMaiChatContentProps {
   transcribeVoice?: (voice: ComposerVoiceResult) => Promise<string>;
   /** Prefilled draft, e.g. from long-press「跟麦麦聊这句」in partner chat. */
   initialDraft?: string;
+  /** Source partner message ID when opened from a chat bubble long-press (`#68`). */
+  anchorMessageId?: string | null;
 }
 
 function createDefaultClient(): MaMaiClient {
@@ -84,6 +86,7 @@ export function MaMaiChatContent({
   client: injectedClient,
   transcribeVoice,
   initialDraft = '',
+  anchorMessageId = null,
 }: MaMaiChatContentProps) {
   const tokens = useThemeTokens();
   const { tier, requestAccess } = useAuth();
@@ -286,6 +289,17 @@ export function MaMaiChatContent({
         <SecondaryButton compact label="守护与偏好" onPress={handleOpenPreferences} />
       </View>
 
+      {variant === 'sheet' && anchorMessageId ? (
+        <View style={[styles.anchorBar, { borderColor: tokens.l1Border }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.anchorText, { color: tokens.textSecondary }]}
+          >
+            已关联当前聊天气泡 · 仅你可见
+          </Text>
+        </View>
+      ) : null}
+
       <FlatList
         style={styles.list}
         data={conversation.items}
@@ -407,4 +421,10 @@ const styles = StyleSheet.create({
   safetyTitle: { fontSize: 14, fontWeight: '700' },
   safetyText: { fontSize: 12, lineHeight: 17 },
   notice: { fontSize: 12, textAlign: 'center', paddingVertical: 6, paddingHorizontal: 16 },
+  anchorBar: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  anchorText: { fontSize: 11, textAlign: 'center' },
 });
