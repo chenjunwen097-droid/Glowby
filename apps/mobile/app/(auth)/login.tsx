@@ -72,7 +72,7 @@ export default function LoginScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.heading, { color: tokens.textPrimary }]}>回到 TimeMate</Text>
+        <Text style={[styles.heading, { color: tokens.textPrimary }]}>回到 Glowby</Text>
         <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
           在意彼此，也照顾自己
         </Text>
