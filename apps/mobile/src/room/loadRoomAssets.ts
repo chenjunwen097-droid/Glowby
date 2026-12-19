@@ -6,11 +6,7 @@ import {
   readFileInBase64Chunks,
   type BridgeGlbMessage,
 } from './bridgeProtocol';
-import {
-  ROOM_GLB_ASSET_MODULE,
-  ROOM_SKY_BOKEH_MODULE,
-  ROOM_TREES_DOF_MODULE,
-} from './roomAssets';
+import { ROOM_GLB_ASSET_MODULE } from './roomAssets';
 
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -33,31 +29,10 @@ export function encodeUint8ToBase64(bytes: Uint8Array): string {
 
 export interface LoadedRoomAssets {
   glbMessages: BridgeGlbMessage[];
-  skyBokehUri: string | null;
-  treesDofUri: string | null;
 }
 
 function isFileUri(uri: string | null | undefined): uri is string {
   return typeof uri === 'string' && uri.startsWith('file://');
-}
-
-async function readSmallAssetAsDataUri(uri: string | null): Promise<string | null> {
-  if (!uri) return null;
-  if (uri.startsWith('data:')) return uri;
-  try {
-    if (isFileUri(uri)) {
-      const b64 = await new File(uri).base64();
-      return `data:image/webp;base64,${b64}`;
-    }
-    // Android Release APK may return a drawable/resource name without `file://`.
-    // Fall back to fetch -> arrayBuffer -> base64 instead of throwing URI is not absolute.
-    const resp = await fetch(uri);
-    if (!resp.ok) return null;
-    const bytes = new Uint8Array(await resp.arrayBuffer());
-    return `data:image/webp;base64,${encodeUint8ToBase64(bytes)}`;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -67,16 +42,9 @@ async function readSmallAssetAsDataUri(uri: string | null): Promise<string | nul
  * and `IllegalArgumentException: URI is not absolute` on `FileSystemFile.base64()`.
  */
 export async function loadRoomAssetsForBridge(transferId: string): Promise<LoadedRoomAssets> {
-  const [glbAsset, skyAsset, treesAsset] = await Promise.all([
-    Asset.fromModule(ROOM_GLB_ASSET_MODULE).downloadAsync(),
-    Asset.fromModule(ROOM_SKY_BOKEH_MODULE).downloadAsync(),
-    Asset.fromModule(ROOM_TREES_DOF_MODULE).downloadAsync(),
-  ]);
-
+  const glbAsset = await Asset.fromModule(ROOM_GLB_ASSET_MODULE).downloadAsync();
   const glbMessages: BridgeGlbMessage[] = [];
   const glbUri = glbAsset.localUri ?? glbAsset.uri;
-  let skyBokehUri: string | null = skyAsset.localUri ?? skyAsset.uri ?? null;
-  let treesDofUri: string | null = treesAsset.localUri ?? treesAsset.uri ?? null;
 
   if (Platform.OS === 'web' || !isFileUri(glbUri)) {
     const resp = await fetch(glbUri);
@@ -90,16 +58,5 @@ export async function loadRoomAssetsForBridge(transferId: string): Promise<Loade
     );
   }
 
-  if (Platform.OS !== 'web') {
-    [skyBokehUri, treesDofUri] = await Promise.all([
-      readSmallAssetAsDataUri(skyBokehUri),
-      readSmallAssetAsDataUri(treesDofUri),
-    ]);
-  }
-
-  return {
-    glbMessages,
-    skyBokehUri,
-    treesDofUri,
-  };
+  return { glbMessages };
 }
