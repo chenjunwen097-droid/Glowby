@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ConflictFloatingOverlay } from '../components/ConflictFloatingOverlay';
 
 export interface ConflictOverlaySlotProps {
   children?: ReactNode;
@@ -6,8 +7,12 @@ export interface ConflictOverlaySlotProps {
 
 /**
  * Root-level slot for the non-modal global conflict floating overlay (`spec.md` §2.4).
- * TODO(FE-13): Mount ConflictFloatingOverlay implementation here.
  */
 export function ConflictOverlaySlot({ children }: ConflictOverlaySlotProps) {
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <ConflictFloatingOverlay />
+    </>
+  );
 }

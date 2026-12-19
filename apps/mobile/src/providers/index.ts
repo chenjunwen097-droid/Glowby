@@ -40,3 +40,8 @@ export {
   type PartnerChatContextValue,
   type PartnerChatProviderProps,
 } from './PartnerChatProvider';
+export {
+  GuardReviewProvider,
+  useGuardReview,
+  type GuardReviewContextValue,
+} from './GuardReviewProvider';

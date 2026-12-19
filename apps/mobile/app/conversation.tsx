@@ -465,7 +465,6 @@ export default function ConversationScreen() {
           onClose={() => setMaMaiSheetVisible(false)}
           onOpenPreferences={() => {
             setMaMaiSheetVisible(false);
-            // TODO(FE-13): drop cast once /profile/mamai-settings exists.
             router.push('/profile/mamai-settings' as never);
           }}
         />

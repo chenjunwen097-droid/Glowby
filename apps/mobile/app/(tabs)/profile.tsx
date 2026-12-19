@@ -13,7 +13,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { user, tier, requestAccess, signOut } = useAuth();
   const { couple, unbindCooldown } = useCouple();
-  const [inlineHint, setInlineHint] = useState<string | null>(null);
+  const [inlineHint] = useState<string | null>(null);
 
   const isGuest = tier === 'guest';
   const showDisclaimer = shouldShowGuestDisclaimer(tier);
@@ -47,7 +47,7 @@ export default function ProfileScreen() {
   const handleMaMaiSettingsPress = () => {
     const decision = requestAccess('mamai_preferences', '/profile/mamai-settings');
     if (decision.outcome === 'allow') {
-      setInlineHint('麦麦守护与偏好功能将在 FE-13 接入');
+      router.push('/profile/mamai-settings' as never);
     }
   };
 
