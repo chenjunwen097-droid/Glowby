@@ -212,6 +212,12 @@ describe('AUDIT-06 JS 遮罩三段式', () => {
     expect(src).not.toContain('useThemeTokens');
   });
 
+  test('生产组件无测试钩子（S3）：无 forceVisibleForTests / JEST_WORKER_ID 判断', () => {
+    const src = source();
+    expect(src).not.toContain('forceVisibleForTests');
+    expect(src).not.toContain('JEST_WORKER_ID');
+  });
+
   test('退出门控：appReady 且最短时长已过才退出', () => {
     const src = source();
     expect(src).toContain('appReady');

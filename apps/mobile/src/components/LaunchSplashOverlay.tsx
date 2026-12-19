@@ -31,18 +31,12 @@ const GLOW_ASSET = require('../../assets/images/splash-warm-glow.png');
 
 export interface LaunchSplashOverlayProps {
   appReady: boolean;
-  forceVisibleForTests?: boolean;
   onFirstPaint?: () => void;
 }
 
-export function LaunchSplashOverlay({
-  appReady,
-  forceVisibleForTests = false,
-  onFirstPaint,
-}: LaunchSplashOverlayProps) {
-  const skipInTests = Boolean(process.env.JEST_WORKER_ID) && !forceVisibleForTests;
-  const [minDurationElapsed, setMinDurationElapsed] = useState(skipInTests);
-  const [dismissed, setDismissed] = useState(skipInTests);
+export function LaunchSplashOverlay({ appReady, onFirstPaint }: LaunchSplashOverlayProps) {
+  const [minDurationElapsed, setMinDurationElapsed] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const paintedRef = useRef(false);
 
   const glowOpacity = useRef(new Animated.Value(0.58)).current;
@@ -59,7 +53,6 @@ export function LaunchSplashOverlay({
   }, [onFirstPaint]);
 
   useEffect(() => {
-    if (skipInTests) return undefined;
     const swell = Animated.parallel([
       Animated.timing(glowOpacity, {
         toValue: 0.84,
@@ -96,16 +89,12 @@ export function LaunchSplashOverlay({
       swell.stop();
       clearTimeout(timer);
     };
-  }, [glowOpacity, glowScale, skipInTests, stageTranslateY, wordmarkOpacity]);
+  }, [glowOpacity, glowScale, stageTranslateY, wordmarkOpacity]);
 
   const canExit = appReady && minDurationElapsed;
 
   useEffect(() => {
-    if (!canExit || dismissed || skipInTests) return undefined;
-    if (process.env.JEST_WORKER_ID) {
-      const doneTimer = setTimeout(() => setDismissed(true), EXIT_DURATION_MS);
-      return () => clearTimeout(doneTimer);
-    }
+    if (!canExit || dismissed) return undefined;
     const exit = Animated.parallel([
       Animated.timing(overlayScale, {
         toValue: 1.03,
@@ -130,9 +119,9 @@ export function LaunchSplashOverlay({
       exit.stop();
       clearTimeout(fallback);
     };
-  }, [canExit, dismissed, overlayOpacity, overlayScale, skipInTests]);
+  }, [canExit, dismissed, overlayOpacity, overlayScale]);
 
-  if (dismissed || skipInTests) {
+  if (dismissed) {
     return null;
   }
 
