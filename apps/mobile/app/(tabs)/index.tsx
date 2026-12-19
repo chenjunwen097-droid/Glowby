@@ -23,7 +23,7 @@ import {
 } from '../../src/state/statusCard';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
 
-const BRAND_CUTOUT = require('../../assets/images/brand-cutout.png');
+const AMBIENT_GLOW = require('../../assets/home/amber-glow-soft.png');
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
 const HERO_DARK = require('../../assets/home/hero-scene-dark.png');
 const HERO_LIGHT = require('../../assets/home/hero-scene-light.png');
@@ -63,14 +63,13 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { gap: compact ? 12 : 16, paddingTop: compact ? 10 : 16 },
+          { gap: compact ? 18 : 26, paddingTop: compact ? 12 : 20 },
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* 1. Top Brand Header */}
         <View style={styles.headerRow}>
           <View style={styles.brandLeft}>
-            <Image source={BRAND_CUTOUT} style={styles.brandIcon} resizeMode="contain" />
             <View>
               <Text style={[styles.brandTitle, { color: tokens.textPrimary }]}>TimeMate</Text>
               <Text style={[styles.brandSub, { color: tokens.textSecondary }]}>
@@ -99,7 +98,7 @@ export default function HomeScreen() {
 
             <Pressable
               onPress={handleMaMaiShortcut}
-              style={[styles.mamaiBtn, { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg }]}
+              style={[styles.mamaiBtn, { borderColor: tokens.l1Border, backgroundColor: tokens.mamaiBtnBg }]}
             >
               <Image source={MAMAI_AVATAR} style={styles.mamaiAvatar} resizeMode="contain" />
             </Pressable>
@@ -109,7 +108,7 @@ export default function HomeScreen() {
         {/* 2. Hero Main Card (Surface L3) */}
         <GlassSurface
           level="L3"
-          contentStyle={[styles.heroCard, { paddingVertical: compact ? 16 : 20 }]}
+          contentStyle={[styles.heroCard, { paddingVertical: compact ? 20 : 28 }]}
         >
           <View style={styles.heroLeft}>
             <Text style={[styles.heroText, { color: tokens.textPrimary }]}>
@@ -136,11 +135,20 @@ export default function HomeScreen() {
               </LinearGradient>
             </Pressable>
           </View>
-          <Image
-            source={mode === 'dark' ? HERO_DARK : HERO_LIGHT}
-            style={[styles.heroArt, compact && styles.heroArtCompact]}
-            resizeMode="contain"
-          />
+          <View style={styles.heroArtWrap}>
+            <Image
+              source={AMBIENT_GLOW}
+              tintColor={tokens.glowWarmColor}
+              style={[styles.heroHalo, { opacity: mode === 'dark' ? 0.62 : 0.5 }]}
+              resizeMode="contain"
+              pointerEvents="none"
+            />
+            <Image
+              source={mode === 'dark' ? HERO_DARK : HERO_LIGHT}
+              style={[styles.heroArt, compact && styles.heroArtCompact]}
+              resizeMode="contain"
+            />
+          </View>
         </GlassSurface>
 
         {/* 3. Your Status Section (48h TTL) */}
@@ -262,11 +270,20 @@ export default function HomeScreen() {
                 <View style={[styles.linkBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
                   <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
                 </View>
-                <Image
-                  source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
-                  style={styles.artifactIcon}
-                  resizeMode="contain"
-                />
+                <View style={styles.artifactWrap}>
+                  <Image
+                    source={AMBIENT_GLOW}
+                    tintColor={tokens.glowWarmColor}
+                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
+                    resizeMode="contain"
+                    pointerEvents="none"
+                  />
+                  <Image
+                    source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
+                    style={styles.artifactIcon}
+                    resizeMode="contain"
+                  />
+                </View>
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
                   轻拍传暖 · 同频状态
@@ -279,11 +296,20 @@ export default function HomeScreen() {
               style={styles.halfCardWrap}
             >
               <GlassSurface level="L2" contentStyle={styles.quickCard}>
-                <Image
-                  source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
-                  style={styles.artifactIcon}
-                  resizeMode="contain"
-                />
+                <View style={styles.artifactWrap}>
+                  <Image
+                    source={AMBIENT_GLOW}
+                    tintColor={tokens.glowWarmColor}
+                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
+                    resizeMode="contain"
+                    pointerEvents="none"
+                  />
+                  <Image
+                    source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
+                    style={styles.artifactIcon}
+                    resizeMode="contain"
+                  />
+                </View>
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
                   封存心意 · 定时寄出
@@ -391,7 +417,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  brandIcon: { width: 34, height: 34 },
   brandTitle: { fontSize: 18, fontWeight: '700' },
   brandSub: { fontSize: 11 },
   headerRight: {
@@ -411,13 +436,14 @@ const styles = StyleSheet.create({
   },
   pillText: { fontSize: 10, fontWeight: '600' },
   mamaiBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 46,
+    height: 46,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     overflow: 'hidden',
+    paddingBottom: 3,
   },
   mamaiAvatar: { width: 34, height: 34 },
   heroCard: {
@@ -453,22 +479,26 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
   heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
+  heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
+  heroHalo: { position: 'absolute', width: 190, height: 190 },
   heroArt: { width: 128, height: 96 },
+  artifactWrap: { alignItems: 'center', justifyContent: 'center' },
+  artifactHalo: { position: 'absolute', width: 128, height: 128 },
   heroArtCompact: { width: 110, height: 82 },
-  sectionBlock: { gap: 10 },
+  sectionBlock: { gap: 14 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  sectionTitle: { fontSize: 17, fontWeight: '700' },
   sectionMeta: { fontSize: 12 },
   emptyStatusCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    gap: 12,
+    padding: 20,
+    gap: 14,
   },
   emptyCloud: { fontSize: 28 },
   emptyTextWrap: { flex: 1, gap: 3 },
@@ -494,7 +524,7 @@ const styles = StyleSheet.create({
   statusNote: { fontSize: 13, lineHeight: 18 },
   pairRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 14,
   },
   halfCardWrap: { flex: 1 },
   pairStatusCard: {
@@ -503,9 +533,10 @@ const styles = StyleSheet.create({
   },
   pairEmotionIcon: { width: 24, height: 24 },
   quickCard: {
-    padding: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 14,
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   linkBadge: {
     position: 'absolute',
@@ -516,7 +547,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   linkBadgeText: { fontSize: 10, fontWeight: '700' },
-  artifactIcon: { width: 64, height: 64 },
+  artifactIcon: { width: 72, height: 72 },
   quickTitle: { fontSize: 15, fontWeight: '700' },
   quickSub: { fontSize: 11 },
   inlineHint: { fontSize: 12, textAlign: 'center' },

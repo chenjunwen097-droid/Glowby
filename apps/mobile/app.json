@@ -6,11 +6,15 @@
     "orientation": "portrait",
     "scheme": "timemate",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/images/brand-cutout.png",
+    "icon": "./assets/images/icon.png",
     "android": {
       "package": "com.timemate.app",
       "softwareKeyboardLayoutMode": "resize",
-      "usesCleartextTraffic": false
+      "usesCleartextTraffic": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      }
     },
     "plugins": [
       "expo-router"
