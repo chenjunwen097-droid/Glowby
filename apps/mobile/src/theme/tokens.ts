@@ -67,13 +67,17 @@ export const THEME_TOKENS = {
     textSecondary: '#6E5E4E',
     ctaGradient: ['#F9D4A7', '#F7C894', '#F1B46F'] as const,
     surfaceL1Bg: 'rgba(255,249,242,0.68)',
-    surfaceL2GlowAlpha: 0.22,
-    surfaceL3GlowAlpha: 0.35,
+    // AUDIT-16 (#76): light surface layers must not re-form the rectangular
+    // frame band — inner layer near-opaque so the border gradient cannot
+    // show through, border stops bounded so the top-left is not a white
+    // slab while the bottom-right frame still reads, corner glow faint.
+    surfaceL2GlowAlpha: 0.14,
+    surfaceL3GlowAlpha: 0.22,
     l1Border: 'rgba(184,116,42,0.16)',
-    l2Bg: 'rgba(255,251,245,0.66)',
-    l2BorderGradient: ['rgba(255,255,255,0.95)', 'rgba(241,180,111,0.28)', 'rgba(241,180,111,0.10)'] as const,
-    l3Gradient: ['rgba(255,247,238,0.88)', 'rgba(253,233,210,0.82)', 'rgba(249,218,180,0.78)'] as const,
-    l3BorderGradient: ['rgba(255,255,255,0.98)', 'rgba(241,180,111,0.34)', 'rgba(241,180,111,0.12)'] as const,
+    l2Bg: 'rgba(255,252,248,0.90)',
+    l2BorderGradient: ['rgba(255,255,255,0.55)', 'rgba(241,180,111,0.32)', 'rgba(241,180,111,0.20)'] as const,
+    l3Gradient: ['rgba(255,247,238,0.95)', 'rgba(253,233,210,0.93)', 'rgba(249,218,180,0.91)'] as const,
+    l3BorderGradient: ['rgba(255,255,255,0.60)', 'rgba(241,180,111,0.36)', 'rgba(241,180,111,0.22)'] as const,
     overlayOpaqueBg: '#FFF7EE',
     tabBarActiveBg: 'rgba(241,180,111,0.26)',
     ctaBloomColor: 'rgba(241,180,111,0.45)',
@@ -81,8 +85,10 @@ export const THEME_TOKENS = {
     glowWarmColor: '#F7C894',
     bgVignette: ['rgba(255,255,255,0)', 'rgba(241,180,111,0.10)'] as const,
     orbOpacity: [0.26, 0.18, 0.28] as const,
-    cardRimHighlight: 'rgba(255,255,255,0.85)',
-    cardInnerShade: ['rgba(241,180,111,0)', 'rgba(241,180,111,0.08)'] as const,
+    // AUDIT-16 (#76): no straight white rim strip / bottom shade band on
+    // cream interiors (old GlassSurface had neither layer in light mode).
+    cardRimHighlight: 'rgba(255,255,255,0.12)',
+    cardInnerShade: ['rgba(241,180,111,0)', 'rgba(241,180,111,0.04)'] as const,
     cardAmbientGlowAlpha: 0,
     ctaHighlight: 'rgba(255,255,255,0.72)',
     tabBarActiveGradient: ['rgba(249,212,167,0.72)', 'rgba(241,180,111,0.34)'] as const,
