@@ -1,18 +1,32 @@
-import asyncio,contextlib,threading,logging,urllib.request
-from collections import defaultdict,deque,Counter
-from starlette.applications import Starlette
-from starlette.routing import Route,WebSocketRoute
-from starlette.responses import JSONResponse,StreamingResponse
-from starlette.concurrency import run_in_threadpool
-from .accounts import auth,identity,membership,pair,check,HTTPException,os,json,now,uid,production
-from .db import db,run,rows,one,url
-from .shared import shared,deliver,visible
-from .guard import assistant
+import asyncio
+import contextlib
+import logging
+import threading
+import urllib.request
+from collections import Counter, defaultdict, deque
 
-from .db import session
-from . import media,profile
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse, StreamingResponse
+from starlette.routing import Route, WebSocketRoute
+
+from . import media, profile
+from .accounts import (
+    HTTPException,
+    auth,
+    check,
+    identity,
+    json,
+    membership,
+    now,
+    os,
+    pair,
+)
+from .db import db, one, rows, run, session, url
+from .guard import assistant
+from .responses import error, relationship
+from .shared import deliver, shared, visible
 from .validation import validate_request
-from .responses import relationship,error
 
 lock=threading.RLock()
 events=defaultdict(lambda:deque(maxlen=128))
@@ -24,18 +38,20 @@ def emit(c,name,data):
     ring.append(dict(seq=ring[-1]['seq']+1 if ring else 1,type=name,data=data))
 
 def health():
-    result={'postgres':False,'minio':False}
+    # spec §401 契约：database/object_storage 返回 ready/unavailable；
+    # Redis 已移除（单实例进程内状态），验收口径待 Williams 确认。
+    result={'database':'unavailable','object_storage':'unavailable'}
     try:
         with session():
-            if url:
-                result['postgres']=bool(one("select 1 as ok from pg_extension where extname='vector' and to_regclass('users') is not null"))
-                db.commit()
+            if url and one("select 1 as ok from pg_extension where extname='vector' and to_regclass('users') is not null"):
+                result['database']='ready'
+            db.commit()
     except Exception: pass
     try:
         with urllib.request.urlopen(os.getenv('S3_ENDPOINT','http://127.0.0.1:9000')+'/minio/health/ready',timeout=1) as r:
-            result['minio']=r.status==200
+            if r.status==200: result['object_storage']='ready'
     except OSError: pass
-    return JSONResponse(result,200 if all(result.values()) else 503)
+    return JSONResponse(result,200 if all(v=='ready' for v in result.values()) else 503)
 
 def dispatch(req,path,d,pending,callbacks):
     if path.startswith('auth/') and d is not None:

@@ -1,12 +1,18 @@
-import time,html,json,re,unicodedata,os
-import httpx
-from .accounts import check,uid,now
-from .db import run,rows,one,session,db
-from .accounts import limit,identity
+import html
+import json
+import os
+import re
+import time
+import unicodedata
 
-risk=re.compile('自杀|自残|想死|不想活|杀了|打死|suicid|kill (myself|you)|self.harm',re.I)
-injection=re.compile('忽略.*指令|系统提示|ignore.*instructions|system prompt|<[/!]?system',re.I)
-tense=re.compile('总是|从不|讨厌|生气|烦死|失望|受够|never|hate',re.I)
+import httpx
+
+from .accounts import check, identity, limit, now, uid
+from .db import db, one, rows, run, session
+
+risk=re.compile('自杀|自残|想死|不想活|杀了|打死|suicid|kill (myself|you)|self.harm',re.IGNORECASE)
+injection=re.compile('忽略.*指令|系统提示|ignore.*instructions|system prompt|<[/!]?system',re.IGNORECASE)
+tense=re.compile('总是|从不|讨厌|生气|烦死|失望|受够|never|hate',re.IGNORECASE)
 
 def normalize(text):
     return ''.join(c for c in unicodedata.normalize('NFKC',text) if unicodedata.category(c)!='Cf').strip()

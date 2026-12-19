@@ -1,11 +1,14 @@
-import os,unittest
+import os
+import unittest
+
 os.environ.update(LOCAL_DB=':memory:',DEV_CODES='1',ENVIRONMENT='test',JWT_SECRET='test')
 for k in ('DATABASE_URL','SMTP_HOST','DEEPSEEK_API_KEY','ZHIPU_API_KEY'): os.environ.pop(k,None)
 from starlette.testclient import TestClient
-from app.main import app,tick,events
-from app.db import db,run,one
-from app.accounts import uid,now
-from app.guard import on_multimodal_metadata_persisted
+
+from app.accounts import now, uid
+from app.db import db, one, run
+from app.main import app, events, tick
+
 base='/api/v1/'
 
 class Flow(unittest.TestCase):
@@ -158,7 +161,7 @@ class Flow(unittest.TestCase):
         self.post('messages',self.a,dict(content='late',message_type='capsule',scheduled_deliver_at=now()+259205),400)
 
     def test_jobs(self):
-        from app.jobs import compute_shard_slot,sweep
+        from app.jobs import compute_shard_slot, sweep
         from app.knowledge import rrf
         self.assertEqual(rrf([['a','b'],['b','c']],['a'])[0],'b')
         u=self.get('me',self.a)['user']['id']
@@ -225,7 +228,8 @@ class Flow(unittest.TestCase):
             self.assertEqual(ws.receive_json()['seq'],1)
 
     def test_media_flow(self):
-        from unittest.mock import patch,MagicMock
+        from unittest.mock import MagicMock, patch
+
         from app import media
         s3=MagicMock()
         s3.generate_presigned_url.return_value='https://mock.test/'
@@ -323,8 +327,10 @@ class Flow(unittest.TestCase):
 
     def test_model_retries(self):
         from unittest.mock import patch
-        from app.guard import companion
+
         import httpx
+
+        from app.guard import companion
         req=httpx.Request('POST','https://example.test')
         usage=dict(calls=0,tokens=0)
         replies=[httpx.Response(502,request=req),httpx.Response(200,request=req,
@@ -358,7 +364,7 @@ class Flow(unittest.TestCase):
         self.post('auth/login',data=dict(email=email,password='testonly1'),status=429)
 
     def test_media_avatar(self):
-        from unittest.mock import patch,MagicMock
+        from unittest.mock import MagicMock, patch
         s3=MagicMock()
         s3.generate_presigned_url.return_value='https://mock.test/'
         with patch.dict(os.environ,S3_PUBLIC_ENDPOINT='https://media.test'),patch('app.media.client',return_value=s3):

@@ -1,12 +1,25 @@
-import os, secrets, time, hashlib, hmac, base64, json, re, smtplib
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import smtplib
+import time
 from email.message import EmailMessage
+
 from starlette.exceptions import HTTPException
-from .db import run,one
+
+from .db import one, run
+
 
 def now(): return int(time.time())
 def uid(): return secrets.token_hex(16)
+from .config import production, secret
 from .validation import check
-from .config import production,secret
+
+
 def digest(value): return hmac.digest(secret,value.encode(),'sha256').hex()
 def encode(data): return base64.urlsafe_b64encode(data).decode().rstrip('=')
 def sign(body): return encode(hmac.digest(secret,body.encode(),'sha256'))

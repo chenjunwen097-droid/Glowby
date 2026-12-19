@@ -1,7 +1,11 @@
-import hashlib,time,logging
-from .accounts import now,uid
-from .db import run,rows,db,one,session
-from .guard import risk,injection,normalize
+import hashlib
+import logging
+import time
+
+from .accounts import now, uid
+from .db import db, one, rows, run, session
+from .guard import injection, normalize, risk
+
 
 def compute_shard_slot(entity_id):
     return int(hashlib.sha256(entity_id.encode()).hexdigest()[:4],16)%24
