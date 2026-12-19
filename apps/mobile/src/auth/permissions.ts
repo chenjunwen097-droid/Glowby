@@ -209,3 +209,42 @@ export function evaluateAccess(
     message: null,
   };
 }
+
+/**
+ * Route-level guard (#64 AUDIT-05), aligned with ACTION_MATRIX above.
+ * Maps a deep-linkable pathname to its protected action so direct entry
+ * (deep link / restored route) gets the same three-tier interception as
+ * in-app taps. Returns null for routes that must stay reachable for every
+ * tier: tabs (guest sandbox home), auth pages, and /mamai (guest demo
+ * preview, gated on send inside the page). Sandbox routes return a
+ * 'sandbox' decision — reachable, but honestly labelled as local preview.
+ */
+const ROUTE_ACTIONS: Record<string, ProtectedAction> = {
+  '/conversation': 'partner_chat',
+  '/mediation': 'communication_guard',
+  '/review': 'communication_guard',
+  '/profile/mamai-settings': 'mamai_preferences',
+  '/relationship-profile': 'mamai_preferences',
+  '/profile/account': 'profile_edit',
+  '/profile/edit': 'profile_edit',
+  '/pairing': 'pair_manage',
+  '/doll/connect': 'doll_connect',
+  '/doll/light': 'doll_light_preview',
+  '/memories': 'common_memories',
+  '/room': 'room_roam',
+  '/emotion/card': 'status_card_text',
+  '/emotion/capsule': 'capsule_unseal',
+};
+
+export function evaluateRouteAccess(
+  tier: AccessTier,
+  pathname: string,
+): AccessDecision | null {
+  const action =
+    ROUTE_ACTIONS[pathname] ??
+    (pathname.startsWith('/review/') ? 'communication_guard' : undefined);
+  if (!action) {
+    return null;
+  }
+  return evaluateAccess(tier, action, pathname);
+}

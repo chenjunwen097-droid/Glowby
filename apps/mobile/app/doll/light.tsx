@@ -223,10 +223,10 @@ export default function DollLightScreen() {
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
             <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
           </Pressable>
-          <Pressable onPress={() => router.push('/doll/connect' as never)}>
+          <Pressable accessibilityRole="button" accessibilityLabel="连接玩偶" onPress={() => router.push('/doll/connect' as never)}>
             <Text style={[styles.connectLink, { color: tokens.textSecondary }]}>连接玩偶 ›</Text>
           </Pressable>
         </View>
@@ -344,6 +344,9 @@ export default function DollLightScreen() {
               return (
                 <Pressable
                   key={state}
+                  accessibilityRole="button"
+                  accessibilityLabel={`灯语状态：${meta.label}`}
+                  accessibilityState={{ selected }}
                   onPress={() => handleSelectState(state)}
                   style={[
                     styles.stateCell,
@@ -379,6 +382,7 @@ export default function DollLightScreen() {
               </Text>
             </View>
             <Switch
+              accessibilityLabel="守夜模式开关"
               value={effectiveDnd}
               onValueChange={(next) => {
                 setDndEnabled(next);
@@ -458,7 +462,7 @@ export default function DollLightScreen() {
           <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text>
         ) : null}
 
-        <Pressable onPress={handleSync} style={styles.ctaWrap}>
+        <Pressable accessibilityRole="button" accessibilityLabel="同步我的灯语" onPress={handleSync} style={styles.ctaWrap}>
           <LinearGradient
             colors={tokens.ctaGradient}
             start={{ x: 0, y: 0 }}
