@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Image,
@@ -8,11 +8,11 @@ import {
   Switch,
   Text,
   View,
-  type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
@@ -125,12 +125,35 @@ export default function DollLightScreen() {
   };
 
   const brightnessSpan = DOLL_MAX_BRIGHTNESS - DOLL_MIN_BRIGHTNESS;
+  const brightnessRatio = Math.max(
+    0,
+    Math.min(1, (brightnessPercent - DOLL_MIN_BRIGHTNESS) / brightnessSpan),
+  );
+  const trackWidthRef = useRef(0);
+  trackWidthRef.current = trackWidth;
 
-  const handleTrackPress = (event: GestureResponderEvent) => {
-    if (trackWidth <= 0) return;
-    const ratio = event.nativeEvent.locationX / trackWidth;
+  const updateBrightnessFromX = (x: number) => {
+    const width = trackWidthRef.current;
+    if (width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, x / width));
     setBrightnessPercent(clampBrightnessPercent(DOLL_MIN_BRIGHTNESS + ratio * brightnessSpan));
   };
+
+  const sliderGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .hitSlop({ top: 14, bottom: 14, left: 10, right: 10 })
+        .runOnJS(true)
+        .onBegin((event) => {
+          updateBrightnessFromX(event.x);
+        })
+        .onUpdate((event) => {
+          updateBrightnessFromX(event.x);
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [brightnessSpan],
+  );
 
   const handleSync = () => {
     if (tier === 'paired') {
@@ -263,34 +286,53 @@ export default function DollLightScreen() {
                 {brightnessPercent}%
               </Text>
             </View>
-            <View style={styles.sliderRow}>
-              <Pressable
-                onPress={() => setBrightnessPercent(clampBrightnessPercent(brightnessPercent - 10))}
-                style={[styles.stepBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary, fontWeight: '700' }}>−</Text>
-              </Pressable>
-              <Pressable
-                onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
-                onPress={handleTrackPress}
-                style={[styles.track, { backgroundColor: tokens.l1Border }]}
-              >
+            <View
+              accessibilityRole="adjustable"
+              accessibilityLabel="灯语亮度滑条"
+              accessibilityValue={{
+                min: DOLL_MIN_BRIGHTNESS,
+                max: DOLL_MAX_BRIGHTNESS,
+                now: brightnessPercent,
+              }}
+              style={styles.sliderWrap}
+            >
+              <GestureDetector gesture={sliderGesture}>
                 <View
-                  style={[
-                    styles.trackFill,
-                    {
-                      width: `${((brightnessPercent - DOLL_MIN_BRIGHTNESS) / brightnessSpan) * 100}%`,
-                      backgroundColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
-                    },
-                  ]}
-                />
-              </Pressable>
-              <Pressable
-                onPress={() => setBrightnessPercent(clampBrightnessPercent(brightnessPercent + 10))}
-                style={[styles.stepBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary, fontWeight: '700' }}>＋</Text>
-              </Pressable>
+                  onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
+                  style={styles.sliderTouchArea}
+                >
+                  <View style={[styles.track, { backgroundColor: tokens.l1Border }]}>
+                    <View
+                      style={[
+                        styles.trackFill,
+                        {
+                          width: `${brightnessRatio * 100}%`,
+                          backgroundColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.thumb,
+                      {
+                        left: Math.max(0, Math.min(trackWidth, brightnessRatio * trackWidth)) - 11,
+                        backgroundColor: '#FFF9EE',
+                        borderColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
+                      },
+                    ]}
+                  />
+                </View>
+              </GestureDetector>
+              <View style={styles.sliderScaleRow}>
+                <Text style={[styles.sliderScaleText, { color: tokens.textSecondary }]}>
+                  {DOLL_MIN_BRIGHTNESS}%
+                </Text>
+                <Text style={[styles.sliderScaleText, { color: tokens.textSecondary }]}>
+                  {DOLL_MAX_BRIGHTNESS}%
+                </Text>
+              </View>
             </View>
           </View>
         </GlassSurface>
@@ -398,17 +440,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   brightnessValue: { fontSize: 13, fontWeight: '700' },
-  sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
+  sliderWrap: { gap: 4 },
+  sliderTouchArea: {
+    height: 36,
     justifyContent: 'center',
   },
   track: {
-    flex: 1,
     height: 8,
     borderRadius: 4,
     overflow: 'hidden',
@@ -417,6 +454,25 @@ const styles = StyleSheet.create({
   trackFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  thumb: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  sliderScaleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sliderScaleText: {
+    fontSize: 11,
   },
   notice: { fontSize: 12, textAlign: 'center' },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },

@@ -118,15 +118,35 @@ for (const [key, [cr, cg, cb]] of Object.entries(EMOTION_COLORS)) {
   writeAsset(`emotions/${key}.png`, png);
 }
 
+// Exact 2D heart SDF (Inigo Quilez), symmetric across x = 0, centered inside [-0.5, 0.5].
+function sdHeart(px, py) {
+  const x = Math.abs(px);
+  let y = py + 0.52;
+  if (y + x > 1.0) {
+    const dx = x - 0.25;
+    const dy = y - 0.75;
+    return Math.hypot(dx, dy) - Math.SQRT2 / 4.0;
+  }
+  const d1x = x;
+  const d1y = y - 1.0;
+  const m = 0.5 * Math.max(x + y, 0.0);
+  const d2x = x - m;
+  const d2y = y - m;
+  const dist = Math.sqrt(Math.min(d1x * d1x + d1y * d1y, d2x * d2x + d2y * d2y));
+  return dist * Math.sign(x - y);
+}
+
 // 1. Feathered heart alpha mask (RGB strictly 255,255,255)
 writeAsset(
   'doll/heart-feathered.png',
   encodeRgbaPng(256, 256, (x, y, w, h) => {
-    const px = ((x + 0.5) / w) * 2.6 - 1.3;
-    const py = 1.15 - ((y + 0.5) / h) * 2.6;
-    const aTerm = px * px + py * py - 0.72;
-    const implicit = aTerm * aTerm * aTerm - px * px * py * py * py;
-    const alpha = clamp01(1 - smoothstep(-0.08, 0.28, implicit));
+    const px = ((x + 0.5) / w - 0.5) * 1.56;
+    const py = (0.5 - (y + 0.5) / h) * 1.56 + 0.05;
+    const d = sdHeart(px, py);
+    // Crisp symmetric heart core + delicate feathered outer glow halo.
+    const core = 1 - smoothstep(-0.02, 0.045, d);
+    const halo = Math.exp(-Math.max(0, d) * 10.5) * 0.44;
+    const alpha = clamp01(Math.max(core, halo));
     return [255, 255, 255, Math.round(alpha * 255)];
   }),
 );
