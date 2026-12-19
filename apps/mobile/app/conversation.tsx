@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, X } from 'lucide-react-native';
@@ -251,11 +252,46 @@ export default function ConversationScreen() {
     }
   };
 
+  const pickDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/pdf',
+          'text/plain',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ],
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+      const asset = result.assets[0];
+      const maxBytes = 20 * 1024 * 1024;
+      if (typeof asset.size === 'number' && asset.size > maxBytes) {
+        setNotice('文件超过 20 MB 上限，请压缩后再发送。');
+        return;
+      }
+      appendMessage({
+        ...baseMessage(),
+        id: nextLocalId('local-file'),
+        messageType: 'file',
+        content: asset.name,
+        mediaUrl: asset.uri,
+        fileName: asset.name,
+        fileSizeBytes: asset.size ?? null,
+      });
+      setQuoteTarget(null);
+      setNotice(null);
+    } catch {
+      setNotice('选择文件失败，请稍后再试。');
+    }
+  };
+
   const handleToolAction = (action: ComposerToolAction) => {
     if (action === 'album' || action === 'camera') {
       void pickMedia(action);
     } else if (action === 'file') {
-      setNotice('文件选择尚未接入（缺少文档选择模块），没有发送任何文件。');
+      void pickDocument();
     } else if (action === 'mediation') {
       setMediationSheetVisible(true);
     }

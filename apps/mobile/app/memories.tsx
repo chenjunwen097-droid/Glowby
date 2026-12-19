@@ -11,7 +11,7 @@ import {
   Screen,
   SecondaryButton,
 } from '../src/components';
-import { useCommonMemories } from '../src/providers';
+import { useAuth, useCommonMemories } from '../src/providers';
 import { formatCapsuleTimestamp } from '../src/state/capsule';
 import {
   MEMORY_FILTER_OPTIONS,
@@ -26,6 +26,10 @@ import { useThemeTokens } from '../src/theme';
 export default function CommonMemoriesScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
+  const { tier } = useAuth();
+  const isLivePaired = Boolean(
+    tier === 'paired' && process.env.EXPO_PUBLIC_API_BASE_URL?.trim(),
+  );
   const { items, stats, removeFromMemories } = useCommonMemories();
 
   const [filter, setFilter] = useState<MemoryFilter>('all');
@@ -43,7 +47,7 @@ export default function CommonMemoriesScreen() {
           <View style={styles.headerText}>
             <Text style={[styles.heading, { color: tokens.textPrimary }]}>共同回忆</Text>
             <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
-              只读纪念时间流（本机演示聚合）
+              {isLivePaired ? '只读纪念时间流' : '只读纪念时间流（本机演示聚合）'}
             </Text>
           </View>
           <View style={[styles.totalBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
@@ -97,7 +101,9 @@ export default function CommonMemoriesScreen() {
               暂时还没有这类珍藏
             </Text>
             <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-              本机演示期间，保存状态卡片、拆封胶囊或收藏的话只会沉淀在这台设备上
+              {isLivePaired
+                ? '保存状态卡片、拆封情感胶囊或收藏对话后，都会自动沉淀到这里'
+                : '本机演示期间，保存状态卡片、拆封胶囊或收藏的话只会沉淀在这台设备上'}
             </Text>
           </GlassSurface>
         ) : (
@@ -187,7 +193,11 @@ export default function CommonMemoriesScreen() {
                 onPress={() => {
                   if (confirmRemoveItem) {
                     removeFromMemories(confirmRemoveItem);
-                    setNotice('本机演示：已在本机隐藏这条回忆，不会同步给对方（原聊天消息未删除）');
+                    setNotice(
+                      isLivePaired
+                        ? '已从共同回忆中移除（原聊天消息未删除）'
+                        : '本机演示：已在本机隐藏这条回忆，不会同步给对方（原聊天消息未删除）',
+                    );
                   }
                   setConfirmRemoveItem(null);
                 }}

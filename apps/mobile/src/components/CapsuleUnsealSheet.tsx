@@ -69,7 +69,9 @@ export function CapsuleUnsealSheet({
               <CapsuleArt size={120} glowing />
               <Text style={[styles.sealedHint, { color: tokens.textSecondary }]}>
                 {capsule.isDelivered
-                  ? '这枚情感胶囊已封存（本机演示），轻点拆封后才能看到里面写了什么。'
+                  ? capsule.isWelcomeDemo || capsule.isLocalSimulated
+                    ? '这枚情感胶囊已封存（本机演示），轻点拆封后才能看到里面写了什么。'
+                    : '这枚情感胶囊已封存，轻点拆封后才能看到里面写了什么。'
                   : '尚未到达定时寄出时间，内容处于严密保护中。'}
               </Text>
               {capsule.hasVoice ? (

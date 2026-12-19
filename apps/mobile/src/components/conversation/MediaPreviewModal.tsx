@@ -58,8 +58,7 @@ export function MediaPreviewModal({ message, onClose }: MediaPreviewModalProps) 
               <ImageIcon size={36} color={tokens.textSecondary} strokeWidth={1.6} />
             )}
             <Text style={[styles.emptyText, { color: tokens.textSecondary }]}>
-              本机演示消息没有真实媒体文件，接入后端后在此全屏
-              {isVideo ? '播放' : '预览'}。
+              暂时无法加载该媒体文件，请稍后重试。
             </Text>
           </View>
         )}

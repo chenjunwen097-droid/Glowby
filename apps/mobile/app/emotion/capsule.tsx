@@ -132,7 +132,11 @@ export default function EmotionCapsuleScreen() {
                   event.stopPropagation();
                   const ok = cancelScheduledCapsule(raw.id);
                   if (ok) {
-                    setNotice('本机演示：已取消这枚定时胶囊，不会同步给对方');
+                    setNotice(
+                      raw.isLocalSimulated
+                        ? '本机演示：已取消这枚定时胶囊，不会同步给对方'
+                        : '已取消这枚定时胶囊，对方不会看到',
+                    );
                   }
                 }}
               />
@@ -143,7 +147,11 @@ export default function EmotionCapsuleScreen() {
                 onPress={(event) => {
                   event.stopPropagation();
                   archiveCapsule(raw.id);
-                  setNotice('本机演示：已收进本机年轮册，不会同步给对方');
+                  setNotice(
+                    raw.isLocalSimulated
+                      ? '本机演示：已收进本机年轮册，不会同步给对方'
+                      : '已收进共同年轮册',
+                  );
                 }}
               />
             ) : null}
