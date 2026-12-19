@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Image,
   Pressable,
   ScrollView,
@@ -8,11 +9,11 @@ import {
   Switch,
   Text,
   View,
-  type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
@@ -26,11 +27,20 @@ import {
   shouldSuppressNonUrgentAlert,
 } from '../../src/state/dollLight';
 import { getDollLightVisual, useBreathingOpacity } from '../../src/theme/breathingClock';
-import { DOLL_LIGHT_COLORS, useThemeTokens, type DollLightState } from '../../src/theme';
+import {
+  BREATHING_CLOCK,
+  DOLL_LIGHT_COLORS,
+  useThemeMode,
+  useThemeTokens,
+  type DollLightState,
+} from '../../src/theme';
 
 const HEART_FEATHERED = require('../../assets/doll/heart-feathered.png');
+const HEART_HALO = require('../../assets/doll/heart-halo.png');
+const HEART_SHADING = require('../../assets/doll/heart-shading.png');
 
 export default function DollLightScreen() {
+  const mode = useThemeMode();
   const tokens = useThemeTokens();
   const router = useRouter();
   const { tier } = useAuth();
@@ -51,6 +61,7 @@ export default function DollLightScreen() {
 
   const rippleScale = useRef(new Animated.Value(0.85)).current;
   const rippleOpacity = useRef(new Animated.Value(0)).current;
+  const breathScale = useRef(new Animated.Value(0)).current;
   const lastActiveStateRef = useRef<DollLightState>(myState === 'dnd' ? 'home' : myState);
 
   useEffect(() => {
@@ -74,8 +85,53 @@ export default function DollLightScreen() {
   const activeColor = visual.color;
   const missOverrideOpacity =
     missStartMs !== null ? computeMissDoublePulseOpacity(missElapsedMs) : null;
-  const basePulseOpacity = visual.shouldPulse ? (missOverrideOpacity ?? breathingOpacity) : 0.72;
-  const heartOpacity = visual.isOutlineOnly ? 1 : basePulseOpacity * (brightnessPercent / 100);
+  const rawPulse = visual.shouldPulse ? (missOverrideOpacity ?? breathingOpacity) : 0.72;
+  // Keep a warm bedside-lamp glow floor while breathing smoothly with the global clock.
+  const bodyPulse = visual.shouldPulse ? 0.62 + 0.38 * rawPulse : rawPulse;
+  const brightnessFactor = brightnessPercent / 100;
+  const heartOpacity = visual.isOutlineOnly ? 1 : bodyPulse * brightnessFactor;
+  const haloOpacity = visual.isOutlineOnly
+    ? 0
+    : (visual.shouldPulse ? 0.38 + 0.48 * rawPulse : 0.34) * brightnessFactor;
+
+  useEffect(() => {
+    if (!visual.shouldPulse) {
+      breathScale.stopAnimation();
+      breathScale.setValue(0);
+      return;
+    }
+    const halfPeriod = BREATHING_CLOCK.periodMs / 2;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathScale, {
+          toValue: 1,
+          duration: halfPeriod,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(breathScale, {
+          toValue: 0,
+          duration: halfPeriod,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [breathScale, visual.shouldPulse]);
+
+  const heartCoreScale = breathScale.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.985, 1.038],
+  });
+  const heartHaloScale = breathScale.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.08, 1.2],
+  });
+  const isDark = mode === 'dark';
 
   const triggerWarmRipple = () => {
     rippleScale.setValue(0.85);
@@ -125,12 +181,35 @@ export default function DollLightScreen() {
   };
 
   const brightnessSpan = DOLL_MAX_BRIGHTNESS - DOLL_MIN_BRIGHTNESS;
+  const brightnessRatio = Math.max(
+    0,
+    Math.min(1, (brightnessPercent - DOLL_MIN_BRIGHTNESS) / brightnessSpan),
+  );
+  const trackWidthRef = useRef(0);
+  trackWidthRef.current = trackWidth;
 
-  const handleTrackPress = (event: GestureResponderEvent) => {
-    if (trackWidth <= 0) return;
-    const ratio = event.nativeEvent.locationX / trackWidth;
+  const updateBrightnessFromX = (x: number) => {
+    const width = trackWidthRef.current;
+    if (width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, x / width));
     setBrightnessPercent(clampBrightnessPercent(DOLL_MIN_BRIGHTNESS + ratio * brightnessSpan));
   };
+
+  const sliderGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .hitSlop({ top: 14, bottom: 14, left: 10, right: 10 })
+        .runOnJS(true)
+        .onBegin((event) => {
+          updateBrightnessFromX(event.x);
+        })
+        .onUpdate((event) => {
+          updateBrightnessFromX(event.x);
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [brightnessSpan],
+  );
 
   const handleSync = () => {
     if (tier === 'paired') {
@@ -159,40 +238,101 @@ export default function DollLightScreen() {
             : `当前：${DOLL_LIGHT_META[myState].label} · ${DOLL_LIGHT_META[myState].hint}`}
         </Text>
 
-        {/* Center Glowing Heart (tap to send warm pulse) */}
-        <View style={styles.heartStage}>
-          {!effectiveDnd ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.rippleRing,
-                {
-                  borderColor: activeColor,
-                  opacity: rippleOpacity,
-                  transform: [{ scale: rippleScale }],
-                },
-              ]}
-            />
-          ) : null}
-
-          <Pressable onPress={handleTapHeart} style={styles.heartBtn}>
-            {effectiveDnd ? (
-              <View style={styles.dndHeartBox}>
-                <Text style={styles.dndHeartGlyph}>♡</Text>
-              </View>
-            ) : (
-              <Image
-                source={HEART_FEATHERED}
-                tintColor={activeColor}
-                style={[styles.heartImage, { opacity: heartOpacity }]}
-                resizeMode="contain"
+        {/* Framed Hero Card: Layered Breathing Heart + Warm Tap Pill */}
+        <GlassSurface level="L2" borderRadius={28} contentStyle={styles.heroCard}>
+          <View style={styles.heartStage}>
+            {!effectiveDnd ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.rippleRing,
+                  {
+                    borderColor: activeColor,
+                    opacity: rippleOpacity,
+                    transform: [{ scale: rippleScale }],
+                  },
+                ]}
               />
-            )}
+            ) : null}
+
+            <Pressable
+              onPress={handleTapHeart}
+              accessibilityRole="button"
+              accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍大爱心传暖'}
+              style={styles.heartBtn}
+            >
+              {effectiveDnd ? (
+                <View style={styles.dndHeartBox}>
+                  <Text style={styles.dndHeartGlyph}>♡</Text>
+                </View>
+              ) : (
+                <View style={styles.heartLayerStack}>
+                  <Animated.Image
+                    source={HEART_HALO}
+                    tintColor={activeColor}
+                    resizeMode="contain"
+                    style={[
+                      styles.heartLayerImg,
+                      {
+                        opacity: haloOpacity,
+                        transform: [{ scale: heartHaloScale }],
+                      },
+                    ]}
+                  />
+                  <Animated.View
+                    style={[
+                      styles.heartCoreGroup,
+                      {
+                        opacity: heartOpacity,
+                        transform: [{ scale: heartCoreScale }],
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={HEART_FEATHERED}
+                      tintColor={activeColor}
+                      resizeMode="contain"
+                      style={styles.heartLayerImg}
+                    />
+                    <Image
+                      source={HEART_SHADING}
+                      resizeMode="contain"
+                      style={styles.heartLayerImg}
+                    />
+                  </Animated.View>
+                </View>
+              )}
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={handleTapHeart}
+            accessibilityRole="button"
+            accessibilityLabel={effectiveDnd ? '守夜静默中' : '轻拍传暖'}
+            style={({ pressed }) => [
+              styles.warmPill,
+              isDark ? styles.warmPillDark : styles.warmPillLight,
+              !effectiveDnd && {
+                borderColor: isDark ? 'rgba(244,196,130,0.52)' : 'rgba(184,116,42,0.42)',
+                shadowColor: activeColor,
+              },
+              effectiveDnd && styles.warmPillDnd,
+              pressed && styles.warmPillPressed,
+            ]}
+          >
+            {!effectiveDnd ? (
+              <Text style={[styles.warmPillIcon, { color: tokens.textAccent }]}>✦</Text>
+            ) : null}
+            <Text
+              style={[
+                styles.warmPillText,
+                { color: effectiveDnd ? tokens.textSecondary : tokens.textAccent },
+              ]}
+            >
+              {effectiveDnd ? '守夜静默中（全黑轮廓）' : '轻拍传暖'}
+            </Text>
           </Pressable>
-          <Text style={[styles.tapHint, { color: tokens.textSecondary }]}>
-            {effectiveDnd ? '守夜静默中（全黑轮廓）' : '轻拍大爱心 · 传一束暖光'}
-          </Text>
-        </View>
+        </GlassSurface>
 
         {/* 2x4 Eight-State Matrix */}
         <GlassSurface level="L2" contentStyle={styles.matrixCard}>
@@ -263,34 +403,53 @@ export default function DollLightScreen() {
                 {brightnessPercent}%
               </Text>
             </View>
-            <View style={styles.sliderRow}>
-              <Pressable
-                onPress={() => setBrightnessPercent(clampBrightnessPercent(brightnessPercent - 10))}
-                style={[styles.stepBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary, fontWeight: '700' }}>−</Text>
-              </Pressable>
-              <Pressable
-                onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
-                onPress={handleTrackPress}
-                style={[styles.track, { backgroundColor: tokens.l1Border }]}
-              >
+            <View
+              accessibilityRole="adjustable"
+              accessibilityLabel="灯语亮度滑条"
+              accessibilityValue={{
+                min: DOLL_MIN_BRIGHTNESS,
+                max: DOLL_MAX_BRIGHTNESS,
+                now: brightnessPercent,
+              }}
+              style={styles.sliderWrap}
+            >
+              <GestureDetector gesture={sliderGesture}>
                 <View
-                  style={[
-                    styles.trackFill,
-                    {
-                      width: `${((brightnessPercent - DOLL_MIN_BRIGHTNESS) / brightnessSpan) * 100}%`,
-                      backgroundColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
-                    },
-                  ]}
-                />
-              </Pressable>
-              <Pressable
-                onPress={() => setBrightnessPercent(clampBrightnessPercent(brightnessPercent + 10))}
-                style={[styles.stepBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary, fontWeight: '700' }}>＋</Text>
-              </Pressable>
+                  onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
+                  style={styles.sliderTouchArea}
+                >
+                  <View style={[styles.track, { backgroundColor: tokens.l1Border }]}>
+                    <View
+                      style={[
+                        styles.trackFill,
+                        {
+                          width: `${brightnessRatio * 100}%`,
+                          backgroundColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.thumb,
+                      {
+                        left: Math.max(0, Math.min(trackWidth, brightnessRatio * trackWidth)) - 11,
+                        backgroundColor: '#FFF9EE',
+                        borderColor: effectiveDnd ? DOLL_LIGHT_COLORS.lost : tokens.textAccent,
+                      },
+                    ]}
+                  />
+                </View>
+              </GestureDetector>
+              <View style={styles.sliderScaleRow}>
+                <Text style={[styles.sliderScaleText, { color: tokens.textSecondary }]}>
+                  {DOLL_MIN_BRIGHTNESS}%
+                </Text>
+                <Text style={[styles.sliderScaleText, { color: tokens.textSecondary }]}>
+                  {DOLL_MAX_BRIGHTNESS}%
+                </Text>
+              </View>
             </View>
           </View>
         </GlassSurface>
@@ -331,38 +490,96 @@ const styles = StyleSheet.create({
   connectLink: { fontSize: 13, fontWeight: '500' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
+  heroCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    gap: 10,
+  },
   heartStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    gap: 8,
+    width: 228,
+    height: 212,
   },
   rippleRing: {
     position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
+    width: 176,
+    height: 176,
+    borderRadius: 88,
     borderWidth: 2,
   },
   heartBtn: {
-    width: 156,
-    height: 156,
+    width: 212,
+    height: 212,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heartImage: { width: 150, height: 150 },
+  heartLayerStack: {
+    width: 212,
+    height: 212,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heartCoreGroup: {
+    width: 212,
+    height: 212,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heartLayerImg: {
+    position: 'absolute',
+    width: 212,
+    height: 212,
+  },
   dndHeartBox: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
+    width: 124,
+    height: 124,
+    borderRadius: 62,
     backgroundColor: '#000000',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dndHeartGlyph: { color: 'rgba(255,255,255,0.5)', fontSize: 44 },
-  tapHint: { fontSize: 12 },
+  dndHeartGlyph: { color: 'rgba(255,255,255,0.5)', fontSize: 48 },
+  warmPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  warmPillDark: {
+    backgroundColor: 'rgba(92,68,46,0.58)',
+  },
+  warmPillLight: {
+    backgroundColor: 'rgba(255,244,228,0.88)',
+  },
+  warmPillDnd: {
+    borderColor: 'rgba(255,255,255,0.18)',
+    shadowOpacity: 0,
+  },
+  warmPillPressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.97 }],
+  },
+  warmPillIcon: {
+    fontSize: 14,
+    lineHeight: 16,
+  },
+  warmPillText: {
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
   matrixCard: { padding: 16, gap: 10 },
   sectionTitle: { fontSize: 12, fontWeight: '600' },
   matrixGrid: {
@@ -398,17 +615,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   brightnessValue: { fontSize: 13, fontWeight: '700' },
-  sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
+  sliderWrap: { gap: 4 },
+  sliderTouchArea: {
+    height: 36,
     justifyContent: 'center',
   },
   track: {
-    flex: 1,
     height: 8,
     borderRadius: 4,
     overflow: 'hidden',
@@ -417,6 +629,25 @@ const styles = StyleSheet.create({
   trackFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  thumb: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  sliderScaleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sliderScaleText: {
+    fontSize: 11,
   },
   notice: { fontSize: 12, textAlign: 'center' },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },

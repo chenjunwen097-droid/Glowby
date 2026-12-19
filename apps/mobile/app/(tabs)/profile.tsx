@@ -1,6 +1,11 @@
+import { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { shouldShowGuestDisclaimer } from '../../src/auth/authValidation';
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  getProfileAvatarLetter,
+  getProfileDisplayName,
+  shouldShowGuestDisclaimer,
+} from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
 import { AppIcon, AppIconTile } from '../../src/components/AppIcon';
 import { useAuth, useCouple } from '../../src/providers';
@@ -11,12 +16,28 @@ export default function ProfileScreen() {
   const tokens = useThemeTokens();
   const { mode, toggleMode } = useTheme();
   const router = useRouter();
-  const { user, tier, requestAccess, signOut } = useAuth();
+  const {
+    user,
+    tier,
+    sessionUnreachable,
+    requestAccess,
+    signOut,
+    refreshRelationship,
+  } = useAuth();
   const { couple, unbindCooldown } = useCouple();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user || sessionUnreachable) {
+        void refreshRelationship();
+      }
+    }, [user, sessionUnreachable, refreshRelationship]),
+  );
 
   const isGuest = tier === 'guest';
   const showDisclaimer = shouldShowGuestDisclaimer(tier);
-  const avatarLetter = (user?.nickname?.trim()?.[0] ?? '访').toUpperCase();
+  const displayName = getProfileDisplayName(user);
+  const avatarLetter = getProfileAvatarLetter(user);
 
   const pairingStatusLabel =
     tier === 'guest'
@@ -82,7 +103,7 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.profileInfo}>
               <Text style={[styles.nickname, { color: tokens.textPrimary }]}>
-                {user ? user.nickname : '访客体验中'}
+                {displayName}
               </Text>
               <Text style={[styles.email, { color: tokens.textSecondary }]}>
                 {user ? user.email : '点击登录或注册账号'}
@@ -100,7 +121,9 @@ export default function ProfileScreen() {
         {showDisclaimer ? (
           <GlassSurface level="L1" contentStyle={styles.disclaimerCard}>
             <Text style={[styles.disclaimerText, { color: tokens.textSecondary }]}>
-              访客本地体验的数据不会保存，注册后也不会迁移。
+              {sessionUnreachable
+                ? '网络暂时不可用，登录凭据已保留；点击此处或回到前台后会自动重试。'
+                : '访客本地体验的数据不会保存，注册后也不会迁移。'}
             </Text>
           </GlassSurface>
         ) : null}

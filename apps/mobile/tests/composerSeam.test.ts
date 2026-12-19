@@ -38,19 +38,31 @@ describe('slotHeightFor holdSlot invariant', () => {
     expect(slotHeightFor(state('toolbar'), 320, 120)).toBe(320);
   });
 
-  test('keyboard with holdSlot shrinks so ime + slot >= panelHeight', () => {
+  test('keyboard with holdSlot holds at least panel height across all IME positions', () => {
     for (const ime of [0, 80, 200, 319, 320, 400]) {
       const slot = slotHeightFor(state('keyboard', 'emoji'), 320, ime);
-      expect(slot).toBeGreaterThanOrEqual(0);
-      expect(ime + slot).toBeGreaterThanOrEqual(320);
+      expect(slot).toBeGreaterThanOrEqual(320);
+      expect(slot).toBeGreaterThanOrEqual(ime);
     }
-    expect(slotHeightFor(state('keyboard', 'toolbar'), 320, 200)).toBe(120);
+    expect(slotHeightFor(state('keyboard', 'toolbar'), 320, 200)).toBe(320);
+    expect(slotHeightFor(state('keyboard', 'toolbar'), 320, 360)).toBe(360);
   });
 
-  test('none/voice/keyboard without holdSlot occupy nothing', () => {
+  test('keyboard tracks live IME height minus safe-area bottom inset (edge-to-edge multi-device)', () => {
     expect(slotHeightFor(state('none'), 320, 0)).toBe(0);
     expect(slotHeightFor(state('voice'), 320, 0)).toBe(0);
-    expect(slotHeightFor(state('keyboard'), 320, 320)).toBe(0);
+    // Edge-to-edge Android / iOS: keyboard does NOT shrink window, so slot tracks IME.
+    expect(slotHeightFor(state('keyboard'), 320, 320)).toBe(320);
+    // Gesture bar (24dp) already padded by <Screen safeAreaBottom>: zero double gap.
+    expect(slotHeightFor(state('keyboard'), 320, 320, 24)).toBe(296);
+    // 3-button nav (48dp)
+    expect(slotHeightFor(state('keyboard'), 320, 320, 48)).toBe(272);
+    // iPhone Face ID (34dp)
+    expect(slotHeightFor(state('keyboard'), 320, 336, 34)).toBe(302);
+    // Smooth dismissal while mode already switched to none/voice.
+    expect(slotHeightFor(state('voice'), 320, 120, 20)).toBe(100);
+    // Inset larger than IME clamps to 0.
+    expect(slotHeightFor(state('keyboard'), 320, 16, 24)).toBe(0);
   });
 
   test('NaN readings never produce NaN layout', () => {
@@ -102,10 +114,14 @@ describe('persisted keyboard height parsing/persist gate', () => {
     expect(shouldPersistKeyboardHeight(600, 1, null)).toBe(false);
   });
 
-  test('panelHeightFor falls back when nothing persisted', () => {
+  test('panelHeightFor falls back when nothing persisted and caps on compact screens', () => {
     expect(panelHeightFor(null)).toBe(300);
     expect(panelHeightFor(336)).toBe(336);
     expect(panelHeightFor(Number.NaN)).toBe(300);
+    // Compact 600dp phone: cap panel at 45% (270dp) so chat stream stays visible.
+    expect(panelHeightFor(360, 600)).toBe(270);
+    // Very tiny split-screen keeps at least minKeyboardHeight (180dp).
+    expect(panelHeightFor(300, 320)).toBe(180);
   });
 });
 

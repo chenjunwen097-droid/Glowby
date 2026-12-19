@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
 import {
   deriveAccessTier,
   evaluateAccess,
@@ -15,7 +16,7 @@ import {
   type AccessTier,
   type ProtectedAction,
 } from '../auth/permissions';
-import { getConfiguredAuthClient } from '../auth/authClient';
+import { getConfiguredAuthClient, relationshipToCoupleInfo } from '../auth/authClient';
 import { restoreSession } from '../auth/sessionRestore';
 import type { AuthTokens, CoupleInfo, UserProfile } from '../contracts/api';
 import { createGuestSandboxStore, type GuestSandboxStore } from '../state/guestSandbox';
@@ -35,12 +36,15 @@ export interface AuthContextValue {
   tier: AccessTier;
   /** True until cold-start session restore settles; tier is not final yet. */
   restoring: boolean;
+  /** True when stored tokens exist but the backend was unreachable during restore. */
+  sessionUnreachable: boolean;
   guestSandbox: GuestSandboxStore;
   gatePrompt: GatePrompt | null;
   requestAccess: (action: ProtectedAction, nextPath?: string | null) => AccessDecision;
   dismissGate: () => void;
   signIn: (user: UserProfile, tokens: AuthTokens, couple?: CoupleInfo | null) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshRelationship: () => Promise<CoupleInfo | null>;
   setCouple: (couple: CoupleInfo | null) => void;
   updateProfile: (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => void;
 }
@@ -54,8 +58,11 @@ export interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [couple, setCouple] = useState<CoupleInfo | null>(null);
+  const coupleRef = useRef<CoupleInfo | null>(null);
+  coupleRef.current = couple;
   const [gatePrompt, setGatePrompt] = useState<GatePrompt | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [sessionUnreachable, setSessionUnreachable] = useState(false);
   // Bumped by signIn/signOut so a slow cold-start restore can never
   // overwrite a newer explicit auth action (account switch safety).
   const authGenerationRef = useRef(0);
@@ -93,9 +100,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setUser(outcome.user);
           setCouple(outcome.couple);
           setGatePrompt(null);
+          setSessionUnreachable(false);
+        } else if (outcome.status === 'unreachable') {
+          setSessionUnreachable(true);
+        } else {
+          setSessionUnreachable(false);
         }
         // guest / expired / unreachable: stay at guest tier. Expired
-        // already cleared tokens; unreachable keeps them for next launch.
+        // already cleared tokens; unreachable keeps them for next launch/retry.
       })
       .catch(() => {})
       .finally(() => {
@@ -111,6 +123,35 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // Runs once on mount; guestSandbox is a stable ref-backed store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Retry cold-start restore when the app returns to foreground after an unreachable boot.
+  useEffect(() => {
+    if (!sessionUnreachable || user !== null) {
+      return;
+    }
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      const generation = authGenerationRef.current;
+      void restoreSession({
+        tokenStorage: tokenStorageRef.current,
+        client: getConfiguredAuthClient(),
+      })
+        .then((outcome) => {
+          if (authGenerationRef.current !== generation) return;
+          if (outcome.status === 'restored') {
+            guestSandbox.reset();
+            setUser(outcome.user);
+            setCouple(outcome.couple);
+            setGatePrompt(null);
+            setSessionUnreachable(false);
+          } else if (outcome.status !== 'unreachable') {
+            setSessionUnreachable(false);
+          }
+        })
+        .catch(() => {});
+    });
+    return () => sub.remove();
+  }, [sessionUnreachable, user, guestSandbox]);
 
   const tier = deriveAccessTier({
     isAuthenticated: user !== null,
@@ -148,10 +189,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       authGenerationRef.current += 1;
       // Guest sandbox data is strictly ephemeral and never migrates on login.
       guestSandbox.reset();
-      await tokenStorageRef.current.setTokens(tokens).catch(() => {});
+      await tokenStorageRef.current.setTokens(tokens);
       setUser(nextUser);
       setCouple(nextCouple);
       setGatePrompt(null);
+      setSessionUnreachable(false);
       setRestoring(false);
     },
     [guestSandbox],
@@ -171,8 +213,30 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUser(null);
     setCouple(null);
     setGatePrompt(null);
+    setSessionUnreachable(false);
     setRestoring(false);
   }, [guestSandbox]);
+
+  const refreshRelationship = useCallback(async (): Promise<CoupleInfo | null> => {
+    const client = getConfiguredAuthClient();
+    if (!client) return null;
+    const generation = authGenerationRef.current;
+    try {
+      const me = await client.me();
+      if (authGenerationRef.current !== generation) return null;
+      const nextCouple = me.relationship
+        ? relationshipToCoupleInfo(me.relationship, coupleRef.current)
+        : null;
+      setUser(me.user);
+      setSessionUnreachable(false);
+      setCouple(nextCouple);
+      coupleRef.current = nextCouple;
+      return nextCouple;
+    } catch {
+      // Transient network errors never clear an active session.
+      return null;
+    }
+  }, []);
 
   const updateProfile = useCallback(
     (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => {
@@ -187,12 +251,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       couple,
       tier,
       restoring,
+      sessionUnreachable,
       guestSandbox,
       gatePrompt,
       requestAccess,
       dismissGate,
       signIn,
       signOut,
+      refreshRelationship,
       setCouple,
       updateProfile,
     }),
@@ -201,12 +267,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       couple,
       tier,
       restoring,
+      sessionUnreachable,
       guestSandbox,
       gatePrompt,
       requestAccess,
       dismissGate,
       signIn,
       signOut,
+      refreshRelationship,
       updateProfile,
     ],
   );

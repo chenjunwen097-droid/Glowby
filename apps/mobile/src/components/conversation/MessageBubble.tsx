@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../state/partnerChat';
 import { useThemeTokens } from '../../theme';
 import { CapsuleAudioPlayer } from '../CapsuleAudioPlayer';
+import type { MessageAnchorRect } from './messageMenuLayout';
 
 export interface MessageBubbleProps {
   message: ChatMessage;
@@ -21,7 +22,7 @@ export interface MessageBubbleProps {
   partnerName?: string;
   /** Injectable clock for tests/previews; defaults to Date.now(). */
   nowMs?: number;
-  onLongPress?: (message: ChatMessage) => void;
+  onLongPress?: (message: ChatMessage, anchor?: MessageAnchorRect) => void;
   /** Left-swipe quote reply. */
   onQuoteReply?: (message: ChatMessage) => void;
   /** Image/video tap: host shows the fullscreen preview. */
@@ -60,6 +61,11 @@ export function MessageBubble({
   const isOwn = message.senderId === viewerId;
   const [translateX, setTranslateX] = useState(0);
   const [transcriptShown, setTranscriptShown] = useState(false);
+  const bubbleRef = useRef<{
+    measureInWindow?: (
+      cb: (x: number, y: number, width: number, height: number) => void,
+    ) => void;
+  } | null>(null);
 
   const swipeGesture = Gesture.Pan()
     .activeOffsetX([-24, 24])
@@ -289,18 +295,38 @@ export function MessageBubble({
   return (
     <GestureDetector gesture={swipeGesture}>
       <View style={[styles.row, alignStyle, { transform: [{ translateX }] }]}>
-        <Pressable
-          accessibilityLabel="消息，长按查看操作，左滑引用回复"
-          onLongPress={() => onLongPress?.(message)}
-          delayLongPress={350}
-          style={[
-            styles.bubble,
-            masked.messageType === 'sticker' ? styles.bubbleBare : null,
-            masked.messageType === 'sticker'
-              ? null
-              : { backgroundColor: bubbleBg, borderColor: tokens.l1Border },
-          ]}
+        <View
+          ref={(node) => {
+            bubbleRef.current = node as {
+              measureInWindow?: (
+                cb: (x: number, y: number, width: number, height: number) => void,
+              ) => void;
+            } | null;
+          }}
+          collapsable={false}
+          style={styles.bubbleMeasure}
         >
+          <Pressable
+            accessibilityLabel="消息，长按查看操作，左滑引用回复"
+            onLongPress={() => {
+              if (!onLongPress) return;
+              if (bubbleRef.current?.measureInWindow) {
+                bubbleRef.current.measureInWindow((x, y, width, height) => {
+                  onLongPress(message, { x, y, width, height });
+                });
+              } else {
+                onLongPress(message);
+              }
+            }}
+            delayLongPress={350}
+            style={[
+              styles.bubble,
+              masked.messageType === 'sticker' ? styles.bubbleBare : null,
+              masked.messageType === 'sticker'
+                ? null
+                : { backgroundColor: bubbleBg, borderColor: tokens.l1Border },
+            ]}
+          >
           {quotedMessage ? (
             <View
               style={[
@@ -325,7 +351,8 @@ export function MessageBubble({
               ? ` · ${masked.understandingFeedback}`
               : ''}
           </Text>
-        </Pressable>
+          </Pressable>
+        </View>
       </View>
     </GestureDetector>
   );
@@ -339,8 +366,10 @@ const styles = StyleSheet.create({
   },
   rowOwn: { justifyContent: 'flex-end' },
   rowPartner: { justifyContent: 'flex-start' },
-  bubble: {
+  bubbleMeasure: {
     maxWidth: '82%',
+  },
+  bubble: {
     borderWidth: 1,
     borderRadius: 18,
     paddingHorizontal: 14,

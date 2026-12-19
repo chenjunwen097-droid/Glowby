@@ -9,9 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type {
+  ConflictReviewDetailDto,
+  ReviewFeedbackRating,
+} from '../contracts/conflictReview';
 import {
   buildNeutralGuardPauseNotice,
   createInitialConflictOverlayState,
+  createInitialConflictReviewDetails,
   createInitialGuardReviewSeed,
   deriveGuardStatus,
   evaluateEvidenceGate,
@@ -45,6 +50,16 @@ export interface GuardReviewContextValue {
   clearAllPreferences: () => void;
   evaluations: RelationshipEvaluation[];
   reviews: ConflictReviewCard[];
+  reviewDetails: ConflictReviewDetailDto[];
+  pendingShareInviteId: string | null;
+  getReviewDetail: (id: string) => ConflictReviewDetailDto | null;
+  voteReviewFeedback: (id: string, rating: ReviewFeedbackRating) => void;
+  inviteReviewShare: (id: string) => { ok: boolean; message: string };
+  acceptReviewShare: (id: string) => { ok: boolean; message: string };
+  declineReviewShare: (id: string) => { ok: boolean; message: string };
+  revokeReviewShare: (id: string) => { ok: boolean; message: string };
+  archiveReviewRecord: (id: string, target: 'capsule' | 'memory') => { ok: boolean; message: string };
+  deleteReviewRecord: (id: string) => void;
   generateReview: () => { ok: boolean; message: string };
   overlayState: ConflictOverlayState;
   dismissConflictOverlay: () => void;
@@ -73,6 +88,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const { messages, viewerId, partnerName } = usePartnerChat();
 
   const seed = useMemo(() => createInitialGuardReviewSeed(), []);
+  const detailSeed = useMemo(() => createInitialConflictReviewDetails(), []);
 
   // Local optimistic consent state initialized from couple metadata (synced once BE handshake lands).
   const [myConsentAt, setMyConsentAt] = useState<string | null>(
@@ -90,6 +106,8 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [evaluations, setEvaluations] = useState<RelationshipEvaluation[]>(seed.evaluations);
   const [reviews, setReviews] = useState<ConflictReviewCard[]>(seed.reviews);
+  const [reviewDetails, setReviewDetails] = useState<ConflictReviewDetailDto[]>(detailSeed);
+  const [pendingShareInviteId, setPendingShareInviteId] = useState<string | null>(null);
 
   const [overlayState, dispatchOverlay] = useReducer(
     reduceConflictOverlay,
@@ -141,6 +159,8 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     setPreferences(freshSeed.preferences);
     setEvaluations(freshSeed.evaluations);
     setReviews(freshSeed.reviews);
+    setReviewDetails(createInitialConflictReviewDetails());
+    setPendingShareInviteId(null);
     setPreferenceError(null);
     setGuardNotice(null);
     setMyConsentAt(couple?.myMonitoringConsentAt ?? null);
@@ -202,6 +222,46 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
           evaluationId: payload.evaluationId,
           partnerName,
         });
+      } else if (envelope.type === 'review.share_invited') {
+        const payload = (envelope.payload ?? {}) as { review_id?: string };
+        if (payload.review_id) {
+          setPendingShareInviteId(payload.review_id);
+        }
+      } else if (envelope.type === 'review.share_accepted') {
+        const payload = (envelope.payload ?? {}) as { review_id?: string };
+        if (payload.review_id) {
+          setPendingShareInviteId(null);
+          setReviewDetails((prev) =>
+            prev.map((item) =>
+              item.id === payload.review_id
+                ? {
+                    ...item,
+                    visibility: 'shared',
+                    share: {
+                      ...item.share,
+                      status: 'accepted',
+                      canViewDualSeries: item.sufficientEvidence,
+                    },
+                  }
+                : item,
+            ),
+          );
+        }
+      } else if (envelope.type === 'review.visibility_changed') {
+        const payload = (envelope.payload ?? {}) as { review_id?: string; visibility?: string };
+        if (payload.review_id && payload.visibility === 'private') {
+          setReviewDetails((prev) =>
+            prev.map((item) =>
+              item.id === payload.review_id
+                ? {
+                    ...item,
+                    visibility: 'private',
+                    share: { ...item.share, status: 'revoked', canViewDualSeries: false },
+                  }
+                : item,
+            ),
+          );
+        }
       }
     });
   }, [subscribe, guardStatus, partnerName, user?.id]);
@@ -315,15 +375,47 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     });
 
     const reviewId = nextId('rev');
+    const createdIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const evidenceCounts = {
+      rounds: Math.floor(bidirectionalTurns / 2),
+      myCount: myContributions,
+      partnerCount: partnerContributions,
+      substantial: substantiveContributions,
+    };
     if (!gate.sufficient) {
       const gapCard: ConflictReviewCard = {
         id: reviewId,
         evaluationId: evaluations[0]?.id ?? 'eval-latest',
-        createdAt: new Date(nowMs).toISOString(),
+        createdAt: createdIso,
         sufficientEvidence: false,
         evidenceGapReasons: gate.gapReasons,
       };
+      const gapDetail: ConflictReviewDetailDto = {
+        id: reviewId,
+        evaluationId: gapCard.evaluationId,
+        createdAt: createdIso,
+        expiresAt: expiresIso,
+        windowStartAt: new Date(windowStartMs).toISOString(),
+        windowEndAt: createdIso,
+        durationSec: 0,
+        triggerSource: 'manual',
+        visibility: 'private',
+        share: { status: 'none', role: 'owner', canViewDualSeries: false },
+        sufficientEvidence: false,
+        evidenceCounts,
+        evidenceGapReasons: gate.gapReasons,
+        tensionMode: 'band',
+        peakBand: null,
+        summaryText: '当前授权窗口内的有效互动尚不足以生成曲线与双视角分析。',
+        series: null,
+        effectiveness: null,
+        reviewCard: null,
+        myFeedback: null,
+        archivedMemoryId: null,
+      };
       setReviews((prev) => [gapCard, ...prev]);
+      setReviewDetails((prev) => [gapDetail, ...prev]);
       return {
         ok: true,
         message: '当前证据不足以生成可靠双视角结论，已为你诚实列出信息缺口。',
@@ -333,7 +425,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     const card: ConflictReviewCard = {
       id: reviewId,
       evaluationId: evaluations[0]?.id ?? 'eval-latest',
-      createdAt: new Date(nowMs).toISOString(),
+      createdAt: createdIso,
       sufficientEvidence: true,
       evidenceGapReasons: [],
       myPerspective: {
@@ -350,12 +442,141 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
         '如果我们各自先歇十分钟，再慢慢把心里话说明白好吗？',
       ],
     };
+    const detailTemplate = createInitialConflictReviewDetails(nowMs)[0];
+    const generatedDetail: ConflictReviewDetailDto = {
+      ...detailTemplate,
+      id: reviewId,
+      evaluationId: card.evaluationId,
+      createdAt: createdIso,
+      expiresAt: expiresIso,
+      triggerSource: 'manual',
+      visibility: 'private',
+      share: { status: 'none', role: 'owner', canViewDualSeries: false },
+      evidenceCounts,
+      evidenceGapReasons: [],
+      myFeedback: null,
+      archivedMemoryId: null,
+    };
     setReviews((prev) => [card, ...prev]);
+    setReviewDetails((prev) => [generatedDetail, ...prev]);
     return {
       ok: true,
       message: '已生成一条基于已授权对话的双视角复盘（仅你本人私密可见）。',
     };
   }, [guardStatus, myConsentAt, partnerConsentAt, messages, viewerId, evaluations]);
+
+  const getReviewDetail = useCallback(
+    (id: string) => reviewDetails.find((item) => item.id === id) ?? null,
+    [reviewDetails],
+  );
+
+  const voteReviewFeedback = useCallback((id: string, rating: ReviewFeedbackRating) => {
+    setReviewDetails((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, myFeedback: rating } : item)),
+    );
+  }, []);
+
+  const inviteReviewShare = useCallback((id: string) => {
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              share: {
+                ...item.share,
+                status: 'pending',
+                role: 'owner',
+                canViewDualSeries: false,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '已向对方发出共同查看邀请，对方同意后将解锁各自视角曲线。' };
+  }, []);
+
+  const acceptReviewShare = useCallback((id: string) => {
+    setPendingShareInviteId((cur) => (cur === id ? null : cur));
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              visibility: 'shared',
+              share: {
+                ...item.share,
+                status: 'accepted',
+                canViewDualSeries: item.sufficientEvidence,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '双方已同意共享，现可切换查看各自视角温差。' };
+  }, []);
+
+  const declineReviewShare = useCallback((id: string) => {
+    setPendingShareInviteId((cur) => (cur === id ? null : cur));
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              visibility: 'private',
+              share: {
+                ...item.share,
+                status: 'declined',
+                canViewDualSeries: false,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '已暂不查看本次共享邀请。' };
+  }, []);
+
+  const revokeReviewShare = useCallback((id: string) => {
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              visibility: 'private',
+              share: {
+                ...item.share,
+                status: 'revoked',
+                canViewDualSeries: false,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '已切回仅自己私密可见。' };
+  }, []);
+
+  const archiveReviewRecord = useCallback(
+    (id: string, target: 'capsule' | 'memory') => {
+      const found = reviewDetails.find((item) => item.id === id);
+      if (!found) return { ok: false, message: '未找到该条复盘记录。' };
+      if (target === 'memory' && found.visibility !== 'shared') {
+        return { ok: false, message: '需双方同意共同查看后，才能存入共同记忆。' };
+      }
+      const archivedId = found.archivedMemoryId ?? `${target}-${Date.now().toString(36)}`;
+      setReviewDetails((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, archivedMemoryId: archivedId } : item)),
+      );
+      return {
+        ok: true,
+        message: target === 'capsule' ? '已整理至情绪胶囊草稿。' : '已留入双方共同记忆。',
+      };
+    },
+    [reviewDetails],
+  );
+
+  const deleteReviewRecord = useCallback((id: string) => {
+    setReviewDetails((prev) => prev.filter((item) => item.id !== id));
+    setReviews((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const dismissConflictOverlay = useCallback(() => {
     dispatchOverlay({ type: 'DISMISS' });
@@ -381,6 +602,16 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       clearAllPreferences,
       evaluations,
       reviews,
+      reviewDetails,
+      pendingShareInviteId,
+      getReviewDetail,
+      voteReviewFeedback,
+      inviteReviewShare,
+      acceptReviewShare,
+      declineReviewShare,
+      revokeReviewShare,
+      archiveReviewRecord,
+      deleteReviewRecord,
       generateReview,
       overlayState,
       dismissConflictOverlay,
@@ -401,6 +632,16 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       clearAllPreferences,
       evaluations,
       reviews,
+      reviewDetails,
+      pendingShareInviteId,
+      getReviewDetail,
+      voteReviewFeedback,
+      inviteReviewShare,
+      acceptReviewShare,
+      declineReviewShare,
+      revokeReviewShare,
+      archiveReviewRecord,
+      deleteReviewRecord,
       generateReview,
       overlayState,
       dismissConflictOverlay,

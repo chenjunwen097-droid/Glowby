@@ -16,5 +16,6 @@ def validate_request(data: dict) -> None:
             raise HTTPException(422,"Invalid text field")
         if field in ("code","email","password","idempotency_key","refresh_token",
                      "content","client_request_id","message_type","source","photo_object_key",
-                     "nickname","atmosphere","note","reply_to_id","message_id","invitation_id"):
+                     "nickname","atmosphere","note","reply_to_id","message_id","invitation_id",
+                     "trigger_source","action","rating","target"):
             check(isinstance(value,str),422)

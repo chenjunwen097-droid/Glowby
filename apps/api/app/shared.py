@@ -4,6 +4,7 @@ import time
 from .accounts import HTTPException, check, json, limit, now, uid
 from .db import one, rows, run, url
 from .guard import evidence, normalize, on_multimodal_metadata_persisted
+from .reviews import handle_reviews
 
 
 def visible(m):
@@ -140,6 +141,8 @@ def shared(path,u,c,d,key,emit,params):
         if e['sufficient_evidence']:
             e['prompts']=['我需要对方理解什么？','对方表达了什么需要？']
         return e
+    if path=='reviews' or path.startswith('reviews/'):
+        return handle_reviews(path,u,c,d,key,emit,params)
     if path=='bilateral/invitations':
         return rows('select * from invitations where couple_id=? order by created_at desc limit 30',c)
     if path=='bilateral/invite':

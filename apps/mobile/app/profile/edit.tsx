@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import {
+  authErrorMessage,
+  BACKEND_NOT_CONFIGURED_MESSAGE,
+  getConfiguredAuthClient,
+} from '../../src/auth/authClient';
 import { isValidNickname } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
@@ -13,16 +18,30 @@ export default function ProfileEditScreen() {
   const { user, updateProfile } = useAuth();
   const [nickname, setNickname] = useState(user?.nickname ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmed = nickname.trim();
     if (!isValidNickname(trimmed)) {
       setError('昵称需为 1–24 个字符');
       return;
     }
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
     setError(null);
-    updateProfile({ nickname: trimmed });
-    router.back();
+    setSaving(true);
+    try {
+      const updated = await client.updateProfile({ nickname: trimmed });
+      updateProfile({ nickname: updated.user.nickname });
+      router.back();
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -45,14 +64,14 @@ export default function ProfileEditScreen() {
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <Pressable onPress={handleSave} style={styles.ctaWrap}>
+          <Pressable onPress={() => void handleSave()} disabled={saving} style={styles.ctaWrap}>
             <LinearGradient
               colors={tokens.ctaGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtn}
             >
-              <Text style={styles.ctaText}>保存修改</Text>
+              <Text style={styles.ctaText}>{saving ? '保存中...' : '保存修改'}</Text>
             </LinearGradient>
           </Pressable>
         </GlassSurface>
