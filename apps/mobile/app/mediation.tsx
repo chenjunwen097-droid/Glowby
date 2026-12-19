@@ -122,7 +122,11 @@ export default function MediationScreen() {
         content: transition.sendEffect.content,
         mediationSessionId: transition.sendEffect.mediationSessionId,
       });
-      setNotice('本机演示：已确认并写入本机演示流，不会同步给对方。');
+      setNotice(
+        process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
+          ? '已确认发送给对方，回到聊天流继续慢慢聊。'
+          : '本机演示：已确认并写入本机演示流，不会同步给对方。',
+      );
     }
   };
 

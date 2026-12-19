@@ -740,7 +740,9 @@ export default function HomeScreen() {
               确认取消当前状态？
             </Text>
             <Text style={[styles.modalNote, { color: tokens.textSecondary }]}>
-              这只会撤下首页的当前状态展示（本机演示），不会同步给 TA。
+              {isLivePaired
+                ? '这只会撤下当前状态卡，48 小时内的历史记录仍会保留在共同回忆中。'
+                : '这只会撤下首页的当前状态展示（本机演示），不会同步给 TA。'}
             </Text>
             <View style={styles.modalActions}>
               <SecondaryButton
