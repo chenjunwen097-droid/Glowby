@@ -34,7 +34,7 @@ export default function ExploreScreen() {
             <View style={styles.roomCoverWrap}>
               <Image
                 source={ROOM_OVERVIEW_COVER}
-                style={StyleSheet.absoluteFill}
+                style={styles.roomCover}
                 resizeMode="cover"
               />
               <LinearGradient
@@ -123,6 +123,9 @@ const styles = StyleSheet.create({
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -8 },
   roomCard: { overflow: 'hidden' },
+  // Explicit 100% sizing: absoluteFill Image renders at intrinsic
+  // asset size on Web, showing only a dark corner slice.
+  roomCover: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   roomCoverWrap: {
     height: 184,
     overflow: 'hidden',

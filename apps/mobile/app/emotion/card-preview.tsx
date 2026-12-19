@@ -155,10 +155,11 @@ export default function StatusCardPreviewScreen() {
           />
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: primaryInk }]}>预览状态</Text>
-            <LocalDemoBanner subject="状态卡" />
           </View>
           <View style={styles.headerSpacer} />
         </View>
+
+        <LocalDemoBanner subject="状态卡" />
 
         {/* Animated Taped Polaroid Card */}
         <View style={styles.polaroidStage}>

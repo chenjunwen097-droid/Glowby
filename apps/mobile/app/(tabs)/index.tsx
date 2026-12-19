@@ -251,8 +251,6 @@ export default function HomeScreen() {
               </Text>
               <Text
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
                 style={[styles.heroSub, { color: tokens.textSecondary }]}
               >
                 选一张照片和心情，分享你的状态
@@ -669,7 +667,7 @@ const styles = StyleSheet.create({
   },
   heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
   heroHalo: { position: 'absolute', width: 190, height: 190 },
-  heroArt: { width: 128, height: 96 },
+  heroArt: { width: 112, height: 84 },
   artifactWrap: { alignItems: 'center', justifyContent: 'center' },
   artifactHalo: { position: 'absolute' },
   artifactBackdrop: {

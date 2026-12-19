@@ -188,7 +188,7 @@ export default function ImmersiveRoomScreen() {
       {/* Immediate atmosphere backdrop to avoid black flash while WebGL2/GLB loads */}
       <Image
         source={ROOM_BACKDROP_SOURCES[snapshot.atmosphere]}
-        style={StyleSheet.absoluteFill}
+        style={styles.backdrop}
         resizeMode="cover"
       />
 
@@ -360,6 +360,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0C0907',
   },
+  // Explicit 100% sizing: absoluteFill Image renders at intrinsic
+  // asset size on Web instead of filling the screen.
+  backdrop: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   loadingOverlay: {
     position: 'absolute',
     left: 0,

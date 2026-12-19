@@ -56,64 +56,62 @@ function AppButton(variant: ButtonVariant, props: AppButtonProps) {
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
-        getButtonStyleContract(variant, mode, { pressed, disabled, compact, height }).outerStyle,
-        flex && styles.flex,
-        style,
-      ]}
+      style={[flex && styles.flex, style]}
     >
       {({ pressed }) => {
         const contract = getButtonStyleContract(variant, mode, { pressed, disabled, compact, height });
         return (
-          <View style={contract.faceStyle}>
-            {contract.gradient ? (
-              <LinearGradient
-                colors={contract.gradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
-            ) : null}
-            {contract.highlightGradient ? (
-              <LinearGradient
-                colors={contract.highlightGradient}
-                locations={[0, 0.5, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.topHighlight}
-                pointerEvents="none"
-              />
-            ) : null}
-            {Icon ? (
-              <Icon
-                size={iconSize}
-                color={contract.iconColor}
-                strokeWidth={2}
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-            ) : null}
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.label,
-                { color: contract.labelColor, fontSize: contract.labelFontSize },
-              ]}
-            >
-              {label}
-            </Text>
-            {TrailingIcon ? (
-              <TrailingIcon
-                size={compact ? 14 : 16}
-                color={contract.iconColor}
-                strokeWidth={2}
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              />
-            ) : null}
+          <View style={contract.outerStyle}>
+            <View style={contract.faceStyle}>
+              {contract.gradient ? (
+                <LinearGradient
+                  colors={contract.gradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
+              ) : null}
+              {contract.highlightGradient ? (
+                <LinearGradient
+                  colors={contract.highlightGradient}
+                  locations={[0, 0.5, 1]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.topHighlight}
+                  pointerEvents="none"
+                />
+              ) : null}
+              {Icon ? (
+                <Icon
+                  size={iconSize}
+                  color={contract.iconColor}
+                  strokeWidth={2}
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              ) : null}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.label,
+                  { color: contract.labelColor, fontSize: contract.labelFontSize },
+                ]}
+              >
+                {label}
+              </Text>
+              {TrailingIcon ? (
+                <TrailingIcon
+                  size={compact ? 14 : 16}
+                  color={contract.iconColor}
+                  strokeWidth={2}
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+              ) : null}
+            </View>
           </View>
         );
       }}
