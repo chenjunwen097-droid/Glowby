@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { CapsuleAudioPlayer, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
+import { CapsuleArt, CapsuleAudioPlayer, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useCapsules } from '../../src/providers';
 import { formatCapsuleScheduleLabel } from '../../src/state/capsule';
-import { EMOTION_LABELS } from '../../src/state/statusCard';
 import { useThemeTokens } from '../../src/theme';
 
 export default function CapsuleResultScreen() {
@@ -76,28 +74,13 @@ export default function CapsuleResultScreen() {
 
         <Animated.View style={{ transform: [{ scaleX: flipScale }] }}>
           <GlassSurface level="L2" contentStyle={styles.previewCard}>
-            <View style={styles.moodRow}>
-              {draft.emotion ? (
-                <Image source={EMOTION_ASSETS[draft.emotion]} style={styles.emotionIcon} />
-              ) : null}
-              <Text style={[styles.moodLabel, { color: tokens.textAccent }]}>
-                {draft.emotion ? EMOTION_LABELS[draft.emotion] : '情感胶囊'}
-              </Text>
-            </View>
-
             {!isUnsealedPreview ? (
               <Pressable onPress={() => toggleFlip(true)} style={styles.sealedWrap}>
-                <View
-                  style={[
-                    styles.waxSeal,
-                    { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg },
-                  ]}
-                >
-                  <Text style={[styles.waxText, { color: tokens.textAccent }]}>封</Text>
-                </View>
+                {/* 中央 160dp 发光胶囊 + 呼吸（旧版预览形态），轻点试拆封保留 */}
+                <CapsuleArt size={160} glowing />
                 <Text style={[styles.sealedTitle, { color: tokens.textPrimary }]}>轻点试拆封</Text>
                 <Text style={[styles.sealedSub, { color: tokens.textSecondary }]}>
-                  确认封蜡后的展示效果，发送前收件人不会看到任何内容
+                  确认封存后的展示效果，发送前收件人不会看到任何内容
                 </Text>
               </Pressable>
             ) : (
@@ -125,7 +108,7 @@ export default function CapsuleResultScreen() {
                   onPress={() => toggleFlip(false)}
                   style={[styles.resealBtn, { borderColor: tokens.l1Border }]}
                 >
-                  <Text style={[styles.resealText, { color: tokens.textAccent }]}>重新合上封蜡</Text>
+                  <Text style={[styles.resealText, { color: tokens.textAccent }]}>重新合上</Text>
                 </Pressable>
               </View>
             )}
@@ -170,19 +153,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13 },
   previewCard: { padding: 22, gap: 16 },
-  moodRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  emotionIcon: { width: 32, height: 32 },
-  moodLabel: { fontSize: 15, fontWeight: '700' },
-  sealedWrap: { alignItems: 'center', paddingVertical: 28, gap: 12 },
-  waxSeal: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  waxText: { fontSize: 28, fontWeight: '800' },
+  sealedWrap: { alignItems: 'center', paddingVertical: 16, gap: 12 },
   sealedTitle: { fontSize: 17, fontWeight: '700' },
   sealedSub: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
   openWrap: { gap: 14 },

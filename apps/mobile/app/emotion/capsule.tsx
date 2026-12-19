@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import {
+  CapsuleArt,
   CapsuleSealSheet,
   CapsuleUnsealSheet,
   GlassSurface,
@@ -19,7 +19,6 @@ import {
   partitionCapsules,
   type CapsuleRecord,
 } from '../../src/state/capsule';
-import { EMOTION_LABELS } from '../../src/state/statusCard';
 import { useThemeTokens } from '../../src/theme';
 
 export default function EmotionCapsuleScreen() {
@@ -79,16 +78,15 @@ export default function EmotionCapsuleScreen() {
         <GlassSurface level="L1" contentStyle={styles.card}>
           <View style={styles.cardTop}>
             <View style={styles.cardLeft}>
-              {masked.emotion ? (
-                <Image source={EMOTION_ASSETS[masked.emotion]} style={styles.emotionIcon} />
-              ) : null}
+              {/* 68dp 发光胶囊本体：未拆呼吸/已拆余烬，统一尺寸不外露时长 */}
+              <CapsuleArt size={68} glowing={masked.isSealed} />
               <View style={styles.cardTitleWrap}>
                 <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
                   {isReceived ? masked.senderLabel : '我寄出的情感胶囊'}
                   {masked.isWelcomeDemo ? ' · 演示' : ''}
                 </Text>
                 <Text style={[styles.cardMeta, { color: tokens.textSecondary }]}>
-                  {masked.emotion ? EMOTION_LABELS[masked.emotion] : '封存信件'}
+                  {'封存信件'}
                   {masked.isLocalSimulated ? ' · 本机模拟' : ''}
                 </Text>
               </View>
@@ -317,7 +315,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  emotionIcon: { width: 32, height: 32 },
   cardTitleWrap: { flex: 1, gap: 2 },
   cardTitle: { fontSize: 14, fontWeight: '700' },
   cardMeta: { fontSize: 11 },

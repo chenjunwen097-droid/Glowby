@@ -1,9 +1,8 @@
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EMOTION_ASSETS } from '../assets/emotionAssets';
 import type { MaskedCapsuleView } from '../state/capsule';
-import { EMOTION_LABELS } from '../state/statusCard';
 import { useThemeTokens } from '../theme';
+import { CapsuleArt } from './CapsuleArt';
 import { CapsuleAudioPlayer } from './CapsuleAudioPlayer';
 import { GlassSurface } from './GlassSurface';
 
@@ -50,15 +49,13 @@ export function CapsuleUnsealSheet({
         >
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              {capsule.emotion ? (
-                <Image source={EMOTION_ASSETS[capsule.emotion]} style={styles.emotionIcon} />
-              ) : null}
+              <CapsuleArt size={44} glowing={capsule.isSealed} />
               <View>
                 <Text style={[styles.title, { color: tokens.textPrimary }]}>
                   {capsule.senderLabel}
                 </Text>
                 <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-                  {capsule.emotion ? EMOTION_LABELS[capsule.emotion] : '封存信件'}
+                  {'封存信件'}
                   {capsule.isWelcomeDemo ? ' · 内置演示' : ''}
                 </Text>
               </View>
@@ -70,9 +67,7 @@ export function CapsuleUnsealSheet({
 
           {showSealedCover ? (
             <View style={styles.sealedBox}>
-              <View style={[styles.waxSeal, { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg }]}>
-                <Text style={[styles.waxText, { color: tokens.textAccent }]}>封</Text>
-              </View>
+              <CapsuleArt size={120} glowing />
               <Text style={[styles.sealedHint, { color: tokens.textSecondary }]}>
                 {capsule.isDelivered
                   ? '这枚情感胶囊已封存（本机演示），轻点拆封后才能看到里面写了什么。'
@@ -178,7 +173,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  emotionIcon: { width: 34, height: 34 },
   title: { fontSize: 16, fontWeight: '700' },
   subtitle: { fontSize: 12 },
   closeText: { fontSize: 18, paddingHorizontal: 4 },
@@ -187,15 +181,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 12,
   },
-  waxSeal: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  waxText: { fontSize: 24, fontWeight: '800' },
   sealedHint: {
     fontSize: 13,
     lineHeight: 20,
