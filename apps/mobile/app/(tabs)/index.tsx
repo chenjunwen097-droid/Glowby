@@ -48,14 +48,12 @@ export default function HomeScreen() {
     card: StatusCardDto;
     isOwn: boolean;
   } | null>(null);
-  const [inlineHint, setInlineHint] = useState<string | null>(null);
-
   const layout = getHomeStatusLayout(myCard, partnerCard);
 
   const handleMaMaiShortcut = () => {
     const decision = requestAccess('mamai_chat', '/mamai');
     if (decision.outcome === 'allow') {
-      setInlineHint('麦麦私密对话将在 FE-08 接入');
+      router.push('/mamai' as never);
     }
   };
 
@@ -82,6 +80,8 @@ export default function HomeScreen() {
           <View style={styles.headerRight}>
             <View style={styles.dollStack}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="查看 TA 的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
@@ -89,6 +89,8 @@ export default function HomeScreen() {
                 <Text style={[styles.pillText, { color: tokens.textSecondary }]}>TA 状态</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="查看我的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
@@ -98,6 +100,8 @@ export default function HomeScreen() {
             </View>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开麦麦私密对话"
               onPress={handleMaMaiShortcut}
               style={[styles.mamaiBtn, { borderColor: tokens.l1Border, backgroundColor: tokens.mamaiBtnBg }]}
             >
@@ -121,6 +125,8 @@ export default function HomeScreen() {
               </Text>
             </View>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="写下此刻心情"
               onPress={() => router.push('/emotion/card' as never)}
               style={[
                 styles.heroCtaWrap,
@@ -161,7 +167,11 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
-            <Pressable onPress={() => router.push('/emotion/card' as never)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="写状态卡，双方可见，48 小时后下线"
+              onPress={() => router.push('/emotion/card' as never)}
+            >
               <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
                 双方可见 · 48 小时后下线 ›
               </Text>
@@ -169,7 +179,11 @@ export default function HomeScreen() {
           </View>
 
           {layout === 'empty' ? (
-            <Pressable onPress={() => router.push('/emotion/card' as never)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="还没有状态卡，点这里写下此刻心情"
+              onPress={() => router.push('/emotion/card' as never)}
+            >
               <GlassSurface level="L1" contentStyle={styles.emptyStatusCard}>
                 <AppIcon name="cloudUpload" mode={mode} size={30} />
                 <View style={styles.emptyTextWrap}>
@@ -188,7 +202,11 @@ export default function HomeScreen() {
               if (!activeCard) return null;
               const isOwn = activeCard.id === myCard?.id;
               return (
-                <Pressable onPress={() => setSelectedCard({ card: activeCard, isOwn })}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`查看${isOwn ? '我' : 'TA'}的状态卡：${EMOTION_LABELS[activeCard.emotion]}`}
+                  onPress={() => setSelectedCard({ card: activeCard, isOwn })}
+                >
                   <GlassSurface level="L2" contentStyle={styles.singleStatusCard}>
                     <Image
                       source={EMOTION_ASSETS[activeCard.emotion]}
@@ -228,6 +246,8 @@ export default function HomeScreen() {
                 return (
                   <Pressable
                     key={currentCard.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`查看${item.label}的状态卡：${EMOTION_LABELS[currentCard.emotion]}`}
                     onPress={() => setSelectedCard({ card: currentCard, isOwn: item.isOwn })}
                     style={styles.halfCardWrap}
                   >
@@ -269,6 +289,8 @@ export default function HomeScreen() {
 
           <View style={styles.pairRow}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开玩偶灯语"
               onPress={() => router.push('/doll/light' as never)}
               style={styles.halfCardWrap}
             >
@@ -298,6 +320,8 @@ export default function HomeScreen() {
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="打开情感胶囊"
               onPress={() => router.push('/emotion/capsule' as never)}
               style={styles.halfCardWrap}
             >
@@ -325,9 +349,6 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
       </ScrollView>
 
       {/* Opaque Polaroid Detail Modal */}
@@ -374,6 +395,8 @@ export default function HomeScreen() {
                 {selectedCard.isOwn ? (
                   <>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="撤下状态卡"
                       onPress={() => {
                         removeMyCard();
                         setSelectedCard(null);
@@ -383,6 +406,8 @@ export default function HomeScreen() {
                       <Text style={{ color: '#F28B82', fontWeight: '600' }}>撤下状态卡</Text>
                     </Pressable>
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="发新卡覆盖"
                       onPress={() => {
                         setSelectedCard(null);
                         router.push('/emotion/card' as never);
@@ -394,6 +419,8 @@ export default function HomeScreen() {
                   </>
                 ) : null}
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="关闭状态卡详情"
                   onPress={() => setSelectedCard(null)}
                   style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
                 >
@@ -557,7 +584,6 @@ const styles = StyleSheet.create({
   artifactIcon: { width: 72, height: 72 },
   quickTitle: { fontSize: 15, fontWeight: '700' },
   quickSub: { fontSize: 11 },
-  inlineHint: { fontSize: 12, textAlign: 'center' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(10,6,3,0.65)',

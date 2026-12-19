@@ -8,6 +8,7 @@ import {
   getConfiguredAuthClient,
 } from '../../src/auth/authClient';
 import { isValidNickname } from '../../src/auth/authValidation';
+import { evaluateRouteAccess } from '../../src/auth/permissions';
 import { GlassSurface, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
@@ -15,10 +16,34 @@ import { useThemeTokens } from '../../src/theme';
 export default function ProfileEditScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
-  const { user, updateProfile } = useAuth();
+  const { user, tier, requestAccess, updateProfile } = useAuth();
   const [nickname, setNickname] = useState(user?.nickname ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Route guard (#64): guest deep-link must not reach profile editing.
+  const guard = evaluateRouteAccess(tier, '/profile/edit');
+  if (guard && guard.outcome !== 'allow' && guard.outcome !== 'sandbox') {
+    return (
+      <Screen safeAreaBottom>
+        <View style={styles.container}>
+          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
+            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
+          </Pressable>
+          <Text style={[styles.heading, { color: tokens.textPrimary }]}>编辑个人资料</Text>
+          <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>{guard.message}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="去登录"
+            onPress={() => requestAccess('profile_edit', '/profile/edit')}
+            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
+          >
+            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
 
   const handleSave = async () => {
     const trimmed = nickname.trim();
@@ -47,7 +72,7 @@ export default function ProfileEditScreen() {
   return (
     <Screen safeAreaBottom>
       <View style={styles.container}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
           <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
         </Pressable>
 
@@ -56,6 +81,7 @@ export default function ProfileEditScreen() {
         <GlassSurface level="L2" contentStyle={styles.card}>
           <Text style={[styles.label, { color: tokens.textSecondary }]}>昵称</Text>
           <TextInput
+            accessibilityLabel="昵称输入框"
             value={nickname}
             onChangeText={setNickname}
             placeholder="输入 1–24 字昵称"
@@ -64,7 +90,7 @@ export default function ProfileEditScreen() {
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <Pressable onPress={() => void handleSave()} disabled={saving} style={styles.ctaWrap}>
+          <Pressable accessibilityRole="button" accessibilityLabel="保存修改" accessibilityState={{ disabled: saving }} onPress={() => void handleSave()} disabled={saving} style={styles.ctaWrap}>
             <LinearGradient
               colors={tokens.ctaGradient}
               start={{ x: 0, y: 0 }}
@@ -98,4 +124,7 @@ const styles = StyleSheet.create({
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
+  gateSub: { fontSize: 14, lineHeight: 21 },
+  gateBtn: { height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  gateBtnText: { fontSize: 15, fontWeight: '700' },
 });
