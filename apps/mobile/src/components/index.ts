@@ -7,6 +7,14 @@ export { CapsuleAudioPlayer, type CapsuleAudioPlayerProps } from './CapsuleAudio
 export { CapsuleSealSheet, type CapsuleSealSheetProps } from './CapsuleSealSheet';
 export { CapsuleUnsealSheet, type CapsuleUnsealSheetProps } from './CapsuleUnsealSheet';
 export {
+  AgentComposer,
+  MessageComposer,
+  type AgentComposerProps,
+  type ComposerToolAction,
+  type ComposerVoiceResult,
+  type MessageComposerProps,
+} from './composer';
+export {
   getSurfaceStyleContract,
   type SurfaceLevel,
   type SurfaceStyleContract,
