@@ -1,31 +1,45 @@
+import type { DollLightState } from '../theme/tokens';
+
 export type ReviewTriggerSource = 'doll_tap_pause' | 'guard_prompt' | 'manual';
 export type ReviewBand = 'calm' | 'fluctuating' | 'heated';
 export type ReviewPinType = 'peak' | 'ai_intervention' | 'turning_point';
 export type ReviewShareStatus = 'none' | 'pending' | 'accepted' | 'declined' | 'revoked';
 export type ReviewFeedbackRating = 'helpful' | 'neutral' | 'intrusive';
-export type ReviewTensionMode = 'band' | 'degree';
 export type ReviewArchiveTarget = 'capsule' | 'memory';
 export type ReviewShareAction = 'invite' | 'accept' | 'decline' | 'revoke';
+
+const VALID_DOLL_LIGHT_STATES = new Set<DollLightState>([
+  'home',
+  'out',
+  'presleep',
+  'sleep',
+  'miss',
+  'lost',
+  'idle',
+  'dnd',
+]);
+
+function parseDollLightState(raw: unknown): DollLightState | null {
+  if (typeof raw !== 'string') return null;
+  return VALID_DOLL_LIGHT_STATES.has(raw as DollLightState) ? (raw as DollLightState) : null;
+}
 
 export interface ReviewCurvePoint {
   id: string;
   seq: number;
   offsetSec: number;
   band: ReviewBand;
-  /** Always null under strict ADR-0005 band mode (`tensionMode === 'band'`). */
-  tensionDeg: number | null;
   pinType: ReviewPinType | null;
   pinLabel: string | null;
   emotionTags: string[];
   summaryText: string | null;
   aiActionText: string | null;
-  dollLightState: string | null;
+  dollLightState: DollLightState | null;
   durationHintSec: number | null;
 }
 
 export interface ReviewEffectivenessReport {
   cooldownLabel: string;
-  cooldownDeltaDeg: number | null;
   recoveryMinutes: number | null;
   guidanceOfferedCount: number;
   guidanceAcceptedCount: number;
@@ -58,7 +72,8 @@ export interface ConflictReviewDetailDto {
     substantial: number;
   };
   evidenceGapReasons: string[];
-  tensionMode: ReviewTensionMode;
+  /** Strict ADR-0005 discrete communication-tension band mode (zero numeric scores/percentages). */
+  tensionMode: 'band';
   peakBand: ReviewBand | null;
   summaryText: string;
   series: {
@@ -89,13 +104,12 @@ function mapPoint(raw: Record<string, unknown>): ReviewCurvePoint {
     seq: Number(raw.seq ?? 0),
     offsetSec: Number(raw.offset_sec ?? 0),
     band: (raw.band as ReviewBand) ?? 'calm',
-    tensionDeg: raw.tension_deg === null || raw.tension_deg === undefined ? null : Number(raw.tension_deg),
     pinType: (raw.pin_type as ReviewPinType | null) ?? null,
     pinLabel: raw.pin_label ? String(raw.pin_label) : null,
     emotionTags: Array.isArray(raw.emotion_tags) ? raw.emotion_tags.map(String) : [],
     summaryText: raw.summary_text ? String(raw.summary_text) : null,
     aiActionText: raw.ai_action_text ? String(raw.ai_action_text) : null,
-    dollLightState: raw.doll_light_state ? String(raw.doll_light_state) : null,
+    dollLightState: parseDollLightState(raw.doll_light_state),
     durationHintSec:
       raw.duration_hint_sec === null || raw.duration_hint_sec === undefined
         ? null
@@ -146,7 +160,7 @@ export function mapApiConflictReview(raw: Record<string, unknown>): ConflictRevi
     evidenceGapReasons: Array.isArray(raw.evidence_gap_reasons)
       ? raw.evidence_gap_reasons.map(String)
       : [],
-    tensionMode: raw.tension_mode === 'degree' ? 'degree' : 'band',
+    tensionMode: 'band',
     peakBand: (raw.peak_band as ReviewBand | null) ?? null,
     summaryText: String(raw.summary_text ?? ''),
     series: seriesRaw
@@ -162,10 +176,6 @@ export function mapApiConflictReview(raw: Record<string, unknown>): ConflictRevi
     effectiveness: effRaw
       ? {
           cooldownLabel: String(effRaw.cooldown_label ?? '逐步缓和'),
-          cooldownDeltaDeg:
-            effRaw.cooldown_delta_deg === null || effRaw.cooldown_delta_deg === undefined
-              ? null
-              : Number(effRaw.cooldown_delta_deg),
           recoveryMinutes:
             effRaw.recovery_minutes === null || effRaw.recovery_minutes === undefined
               ? null

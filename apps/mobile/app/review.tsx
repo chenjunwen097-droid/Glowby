@@ -29,8 +29,16 @@ export default function ConflictReviewScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
-  const { guardStatus, guardNotice, evaluations, reviews, generateReview } =
-    useGuardReview();
+  const {
+    guardStatus,
+    guardNotice,
+    evaluations,
+    reviews,
+    pendingShareInviteId,
+    acceptReviewShare,
+    declineReviewShare,
+    generateReview,
+  } = useGuardReview();
 
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
   const [icebreakerDrafts, setIcebreakerDrafts] = useState<Record<string, string>>({});
@@ -106,6 +114,47 @@ export default function ConflictReviewScreen() {
               <Text style={[styles.noticeText, { color: tokens.textAccent }]}>
                 {guardNotice}
               </Text>
+            </GlassSurface>
+          ) : null}
+
+          {pendingShareInviteId ? (
+            <GlassSurface level="L2" contentStyle={styles.inviteCard}>
+              <Text style={[styles.inviteTitle, { color: tokens.textPrimary }]}>
+                TA 邀请你共同查看一次沟通复盘
+              </Text>
+              <Text style={[styles.inviteSub, { color: tokens.textSecondary }]}>
+                双方都同意后，才会解锁并展示各自视角的温差曲线。
+              </Text>
+              <View style={styles.inviteActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const res = declineReviewShare(pendingShareInviteId);
+                    setInlineNotice(res.message);
+                  }}
+                  style={[styles.inviteBtn, { borderColor: tokens.l1Border }]}
+                >
+                  <Text style={[styles.inviteBtnText, { color: tokens.textSecondary }]}>
+                    暂不查看
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const res = acceptReviewShare(pendingShareInviteId);
+                    setInlineNotice(res.message);
+                    router.push(`/review/${encodeURIComponent(pendingShareInviteId)}` as never);
+                  }}
+                  style={[
+                    styles.inviteBtn,
+                    { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg },
+                  ]}
+                >
+                  <Text style={[styles.inviteBtnText, { color: tokens.textAccent }]}>
+                    同意并解锁
+                  </Text>
+                </Pressable>
+              </View>
             </GlassSurface>
           ) : null}
 
@@ -350,6 +399,19 @@ const styles = StyleSheet.create({
   subheading: { fontSize: 13, marginTop: -4 },
   noticeCard: { paddingHorizontal: 14, paddingVertical: 10 },
   noticeText: { fontSize: 12, lineHeight: 18 },
+  inviteCard: { padding: 14, gap: 8 },
+  inviteTitle: { fontSize: 14, fontWeight: '700' },
+  inviteSub: { fontSize: 12, lineHeight: 18 },
+  inviteActions: { flexDirection: 'row', gap: 8, marginTop: 2 },
+  inviteBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inviteBtnText: { fontSize: 12, fontWeight: '700' },
   generateBtn: {
     height: 42,
     borderRadius: 21,

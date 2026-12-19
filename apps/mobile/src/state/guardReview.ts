@@ -10,10 +10,12 @@
 import type {
   ConflictReviewDetailDto,
   ReviewBand,
+  ReviewCurvePoint,
   ReviewFeedbackRating,
   ReviewPinType,
   ReviewTriggerSource,
 } from '../contracts/conflictReview';
+import { DOLL_LIGHT_COLORS } from '../theme/tokens';
 
 export type GuardStatus = 'unpaired' | 'off' | 'waiting_partner' | 'active';
 
@@ -368,6 +370,25 @@ export const REVIEW_FEEDBACK_LABELS: Record<ReviewFeedbackRating, string> = {
   intrusive: '反而被打扰',
 };
 
+/** Single source of truth for review pin accent color across chart & timeline cards. */
+export function getReviewPinAccent(point: Pick<ReviewCurvePoint, 'pinType' | 'dollLightState'>): string {
+  if (point.pinType === 'peak') return '#FF7B6B';
+  if (point.pinType === 'ai_intervention') {
+    return (point.dollLightState && DOLL_LIGHT_COLORS[point.dollLightState]) || DOLL_LIGHT_COLORS.home;
+  }
+  return DOLL_LIGHT_COLORS.out;
+}
+
+export function getReviewShareBadgeLabel(
+  review: Pick<ConflictReviewDetailDto, 'visibility' | 'share'>,
+): string {
+  if (review.visibility === 'shared') return '双方共同查看';
+  if (review.share.status === 'pending') {
+    return review.share.role === 'owner' ? '待对方确认' : '对方邀请你查看';
+  }
+  return '仅自己可见';
+}
+
 /** Maps discrete ADR-0005 tension band to vertical ratio inside the chart (0 = top, 1 = bottom). */
 export function getBandYRatio(band: ReviewBand): number {
   switch (band) {
@@ -442,7 +463,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 0,
             offsetSec: 0,
             band: 'calm',
-            tensionDeg: null,
             pinType: null,
             pinLabel: null,
             emotionTags: ['平静'],
@@ -456,7 +476,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 1,
             offsetSec: 240,
             band: 'fluctuating',
-            tensionDeg: null,
             pinType: null,
             pinLabel: null,
             emotionTags: ['起伏'],
@@ -470,7 +489,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 2,
             offsetSec: 420,
             band: 'heated',
-            tensionDeg: null,
             pinType: 'peak',
             pinLabel: '情绪顶峰',
             emotionTags: ['委屈', '焦急'],
@@ -484,7 +502,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 3,
             offsetSec: 600,
             band: 'fluctuating',
-            tensionDeg: null,
             pinType: 'ai_intervention',
             pinLabel: '玩偶暂停提示',
             emotionTags: ['缓冲', '暂停'],
@@ -498,7 +515,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 4,
             offsetSec: 900,
             band: 'calm',
-            tensionDeg: null,
             pinType: 'turning_point',
             pinLabel: '表达方式转换',
             emotionTags: ['缓和', '被听见'],
@@ -512,7 +528,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
             seq: 5,
             offsetSec: 1080,
             band: 'calm',
-            tensionDeg: null,
             pinType: null,
             pinLabel: null,
             emotionTags: ['安心'],
@@ -527,7 +542,6 @@ export function createInitialConflictReviewDetails(nowMs: number = Date.now()): 
       },
       effectiveness: {
         cooldownLabel: '明显降温',
-        cooldownDeltaDeg: null,
         recoveryMinutes: 12,
         guidanceOfferedCount: 3,
         guidanceAcceptedCount: 2,

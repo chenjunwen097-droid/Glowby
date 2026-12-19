@@ -15,6 +15,7 @@ import {
   REVIEW_BAND_LABELS,
   formatOffsetLabel,
   getBandYRatio,
+  getReviewPinAccent,
 } from '../../state/guardReview';
 import { DOLL_LIGHT_COLORS, useThemeMode, useThemeTokens } from '../../theme';
 
@@ -46,15 +47,6 @@ function pinSymbol(pinType: ReviewCurvePoint['pinType']): string {
   if (pinType === 'peak') return '▲';
   if (pinType === 'ai_intervention') return '✦';
   return '●';
-}
-
-function pinTint(point: ReviewCurvePoint): string {
-  if (point.pinType === 'peak') return '#FF7B6B';
-  if (point.pinType === 'ai_intervention') {
-    const key = point.dollLightState as keyof typeof DOLL_LIGHT_COLORS | null;
-    return (key && DOLL_LIGHT_COLORS[key]) || DOLL_LIGHT_COLORS.home;
-  }
-  return DOLL_LIGHT_COLORS.out;
 }
 
 interface Segment {
@@ -315,7 +307,7 @@ export function TensionCurveChart({
                 );
               }
 
-              const tint = pinTint(point);
+              const tint = getReviewPinAccent(point);
               return (
                 <Pressable
                   key={point.id}

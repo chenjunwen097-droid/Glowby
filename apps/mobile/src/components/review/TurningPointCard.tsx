@@ -4,6 +4,7 @@ import {
   REVIEW_BAND_LABELS,
   REVIEW_PIN_LABELS,
   formatOffsetLabel,
+  getReviewPinAccent,
 } from '../../state/guardReview';
 import { DOLL_LIGHT_COLORS, useThemeTokens } from '../../theme';
 import { GlassSurface } from '../GlassSurface';
@@ -12,12 +13,6 @@ export interface TurningPointCardProps {
   point: ReviewCurvePoint;
   highlighted: boolean;
   onPress: () => void;
-}
-
-function accentForPin(point: ReviewCurvePoint): string {
-  if (point.pinType === 'peak') return '#FF7B6B';
-  if (point.pinType === 'ai_intervention') return DOLL_LIGHT_COLORS.home;
-  return DOLL_LIGHT_COLORS.out;
 }
 
 /**
@@ -29,7 +24,7 @@ export function TurningPointCard({
   onPress,
 }: TurningPointCardProps) {
   const tokens = useThemeTokens();
-  const accent = accentForPin(point);
+  const accent = getReviewPinAccent(point);
   const typeLabel = point.pinType ? REVIEW_PIN_LABELS[point.pinType] : '情绪节点';
 
   return (

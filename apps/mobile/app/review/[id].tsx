@@ -1,4 +1,4 @@
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -28,6 +28,7 @@ import {
   REVIEW_TRIGGER_LABELS,
   canUnlockDualPerspective,
   formatDurationLabel,
+  getReviewShareBadgeLabel,
 } from '../../src/state/guardReview';
 import { useThemeTokens } from '../../src/theme';
 
@@ -67,7 +68,27 @@ export default function ConflictReviewDetailScreen() {
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const timelineYRef = useRef(0);
+  const timelineListYRef = useRef(0);
   const cardOffsetsRef = useRef<Record<string, number>>({});
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashSelectPoint = (pointId: string) => {
+    setSelectedPointId(pointId);
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setSelectedPointId((cur) => (cur === pointId ? null : cur));
+    }, 1800);
+  };
 
   const pinPoints = useMemo(() => {
     const combined = review?.series?.combined ?? [];
@@ -111,11 +132,11 @@ export default function ConflictReviewDetailScreen() {
     : `${createdDate.getMonth() + 1}月${createdDate.getDate()}日`;
 
   const handleSelectPoint = (pointId: string) => {
-    setSelectedPointId(pointId);
+    flashSelectPoint(pointId);
     const localY = cardOffsetsRef.current[pointId];
     if (localY !== undefined && scrollRef.current) {
       scrollRef.current.scrollTo({
-        y: Math.max(0, timelineYRef.current + localY - 18),
+        y: Math.max(0, timelineYRef.current + timelineListYRef.current + localY - 18),
         animated: true,
       });
     }
@@ -190,11 +211,26 @@ export default function ConflictReviewDetailScreen() {
                 </Text>
               </View>
             </View>
-            <Text style={[styles.summaryTitle, { color: tokens.textPrimary }]}>矛盾复盘</Text>
+            <View style={styles.summaryTitleRow}>
+              <Text style={[styles.summaryTitle, { color: tokens.textPrimary }]}>矛盾复盘</Text>
+              <View style={[styles.shareBadge, { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg }]}>
+                <Text style={[styles.shareBadgeText, { color: tokens.textAccent }]}>
+                  {getReviewShareBadgeLabel(review)}
+                </Text>
+              </View>
+            </View>
             <Text style={[styles.summaryText, { color: tokens.textSecondary }]}>
               {review.summaryText}
             </Text>
           </GlassSurface>
+
+          {guardStatus !== 'active' ? (
+            <GlassSurface level="L1" contentStyle={styles.noticeBar}>
+              <Text style={[styles.noticeText, { color: tokens.textSecondary }]}>
+                沟通守护已暂停，需双方同时开启后才会继续评估新的复盘记录。
+              </Text>
+            </GlassSurface>
+          ) : null}
 
           {inlineNotice ? (
             <GlassSurface level="L1" contentStyle={styles.noticeBar}>
@@ -209,6 +245,9 @@ export default function ConflictReviewDetailScreen() {
               </Text>
               <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
                 为避免凭单方内容猜测结论，7 天内需同时满足 ≥ 5 个有效双向回合、双方各 ≥ 2 条表达且 ≥ 3 条实质内容。
+              </Text>
+              <Text style={[styles.gapProgress, { color: tokens.textSecondary }]}>
+                当前进度：回合 {review.evidenceCounts.rounds}/5 · 我方 {review.evidenceCounts.myCount}/2 · 对方 {review.evidenceCounts.partnerCount}/2 · 实质 {review.evidenceCounts.substantial}/3
               </Text>
               {review.evidenceGapReasons.map((reason) => (
                 <Text key={reason} style={[styles.gapItem, { color: tokens.textAccent }]}>
@@ -249,7 +288,12 @@ export default function ConflictReviewDetailScreen() {
                   <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
                     关键节点时间轴（轻点与图表联动 · 不展示争吵原话）
                   </Text>
-                  <View style={styles.timelineList}>
+                  <View
+                    onLayout={(e: LayoutChangeEvent) => {
+                      timelineListYRef.current = e.nativeEvent.layout.y;
+                    }}
+                    style={styles.timelineList}
+                  >
                     {pinPoints.map((pt) => (
                       <View
                         key={pt.id}
@@ -260,7 +304,7 @@ export default function ConflictReviewDetailScreen() {
                         <TurningPointCard
                           point={pt}
                           highlighted={selectedPointId === pt.id}
-                          onPress={() => setSelectedPointId(pt.id)}
+                          onPress={() => flashSelectPoint(pt.id)}
                         />
                       </View>
                     ))}
@@ -426,7 +470,20 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   triggerText: { fontSize: 10, fontWeight: '600' },
+  summaryTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   summaryTitle: { fontSize: 22, fontWeight: '700' },
+  shareBadge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  shareBadgeText: { fontSize: 10, fontWeight: '600' },
   summaryText: { fontSize: 13, lineHeight: 20 },
   noticeBar: { paddingHorizontal: 14, paddingVertical: 10 },
   noticeText: { fontSize: 12, lineHeight: 18 },
@@ -438,6 +495,7 @@ const styles = StyleSheet.create({
   gapCard: { padding: 16, gap: 8 },
   gapTitle: { fontSize: 15, fontWeight: '700' },
   gapIntro: { fontSize: 13, lineHeight: 19 },
+  gapProgress: { fontSize: 12, fontWeight: '600' },
   gapItem: { fontSize: 12, lineHeight: 18 },
   emptyWrap: {
     flex: 1,

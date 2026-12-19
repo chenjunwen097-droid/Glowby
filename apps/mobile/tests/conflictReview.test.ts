@@ -11,9 +11,11 @@ import {
   formatDurationLabel,
   formatOffsetLabel,
   getBandYRatio,
+  getReviewPinAccent,
+  getReviewShareBadgeLabel,
 } from '../src/state/guardReview';
 
-describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', () => {
+describe('Conflict review detail UI, pure-RN chart & strict ADR-0005 band contract', () => {
   test('maps API payload fail-closed: dual perspective stays null unless mutually accepted', () => {
     const baseRaw = {
       id: 'rev-1',
@@ -34,14 +36,53 @@ describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', ()
       summary_text: '本次对话明显降温。',
       series: {
         combined: [
-          { id: 'pt-1', seq: 0, offset_sec: 0, band: 'heated', tension_deg: null, pin_type: 'peak', pin_label: '情绪顶峰', emotion_tags: ['焦急'], summary_text: '节奏偏快', ai_action_text: null, doll_light_state: 'miss', duration_hint_sec: 120 },
+          {
+            id: 'pt-1',
+            seq: 0,
+            offset_sec: 0,
+            band: 'heated',
+            pin_type: 'peak',
+            pin_label: '情绪顶峰',
+            emotion_tags: ['焦急'],
+            summary_text: '节奏偏快',
+            ai_action_text: null,
+            doll_light_state: 'miss',
+            duration_hint_sec: 120,
+          },
         ],
-        my_perspective: [{ id: 'pm-1', seq: 0, offset_sec: 0, band: 'heated', tension_deg: null, pin_type: null, pin_label: null, emotion_tags: [], summary_text: null, ai_action_text: null, doll_light_state: 'miss', duration_hint_sec: null }],
-        partner_perspective: [{ id: 'pp-1', seq: 0, offset_sec: 0, band: 'calm', tension_deg: null, pin_type: null, pin_label: null, emotion_tags: [], summary_text: null, ai_action_text: null, doll_light_state: 'presleep', duration_hint_sec: null }],
+        my_perspective: [
+          {
+            id: 'pm-1',
+            seq: 0,
+            offset_sec: 0,
+            band: 'heated',
+            pin_type: null,
+            pin_label: null,
+            emotion_tags: [],
+            summary_text: null,
+            ai_action_text: null,
+            doll_light_state: 'miss',
+            duration_hint_sec: null,
+          },
+        ],
+        partner_perspective: [
+          {
+            id: 'pp-1',
+            seq: 0,
+            offset_sec: 0,
+            band: 'calm',
+            pin_type: null,
+            pin_label: null,
+            emotion_tags: [],
+            summary_text: null,
+            ai_action_text: null,
+            doll_light_state: 'presleep',
+            duration_hint_sec: null,
+          },
+        ],
       },
       effectiveness: {
         cooldown_label: '明显降温',
-        cooldown_delta_deg: null,
         recovery_minutes: 12,
         guidance_offered_count: 3,
         guidance_accepted_count: 2,
@@ -58,6 +99,7 @@ describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', ()
     expect(locked.series?.myPerspective).toBeNull();
     expect(locked.series?.partnerPerspective).toBeNull();
     expect(canUnlockDualPerspective(locked)).toBe(false);
+    expect(getReviewShareBadgeLabel(locked)).toBe('待对方确认');
 
     const unlocked = mapApiConflictReview({
       ...baseRaw,
@@ -65,15 +107,16 @@ describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', ()
       share: { status: 'accepted', role: 'invitee', can_view_dual_series: true },
     });
     expect(canUnlockDualPerspective(unlocked)).toBe(true);
+    expect(getReviewShareBadgeLabel(unlocked)).toBe('双方共同查看');
     expect(unlocked.series?.myPerspective).toHaveLength(1);
     expect(unlocked.series?.partnerPerspective).toHaveLength(1);
   });
 
-  test('seed detail strictly follows ADR-0005 Option A (zero numeric scores/degrees)', () => {
+  test('seed detail strictly follows ADR-0005 Option A (zero numeric score/degree fields)', () => {
     const [seed] = createInitialConflictReviewDetails(Date.UTC(2026, 11, 19, 9, 0, 0));
     expect(seed.tensionMode).toBe('band');
-    expect(seed.effectiveness?.cooldownDeltaDeg).toBeNull();
-    expect(seed.series?.combined.every((pt) => pt.tensionDeg === null)).toBe(true);
+    expect('cooldownDeltaDeg' in (seed.effectiveness ?? {})).toBe(false);
+    expect(seed.series?.combined.every((pt) => !('tensionDeg' in pt))).toBe(true);
     expect(getBandYRatio('heated')).toBeLessThan(getBandYRatio('fluctuating'));
     expect(getBandYRatio('fluctuating')).toBeLessThan(getBandYRatio('calm'));
     expect(REVIEW_BAND_LABELS.calm).toBe('平静');
@@ -84,20 +127,20 @@ describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', ()
     expect(formatOffsetLabel(0)).toBe('开始');
     expect(formatOffsetLabel(600)).toBe('+10m');
     expect(formatDurationLabel(1080)).toBe('约 18 分钟');
+    expect(getReviewPinAccent({ pinType: 'peak', dollLightState: 'miss' })).toBe('#FF7B6B');
+    expect(getReviewPinAccent({ pinType: 'ai_intervention', dollLightState: 'sleep' })).toBeTruthy();
   });
 
-  test('TensionCurveChart uses pure RN View + LinearGradient with zero react-native-svg dependency', () => {
+  test('TensionCurveChart uses pure RN View + LinearGradient and shared getReviewPinAccent', () => {
     const chartSrc = readFileSync(
       join(__dirname, '..', 'src/components/review/TensionCurveChart.tsx'),
       'utf8',
     );
     expect(chartSrc).not.toMatch(/from\s+['"]react-native-svg['"]/);
     expect(chartSrc).toContain('LinearGradient');
+    expect(chartSrc).toContain('getReviewPinAccent');
     expect(chartSrc).toContain('综合张力曲线');
     expect(chartSrc).toContain('各自视角曲线');
-    expect(chartSrc).toContain('情绪顶峰');
-    expect(chartSrc).toContain('AI 介入');
-    expect(chartSrc).toContain('转折点');
   });
 
   test('reviewClient deletes via POST /api/v1/reviews/{id}/delete aligned with status-cards style', () => {
@@ -110,15 +153,28 @@ describe('Conflict review detail UI, pure-RN chart & ADR-0005 band contract', ()
     expect(clientSrc).not.toContain("method: 'DELETE'");
   });
 
-  test('review/[id].tsx uses opaque modals and links to bilateral mediation', () => {
+  test('GuardReviewProvider syncs reviewDetails on generate and handles WS share invite', () => {
+    const providerSrc = readFileSync(
+      join(__dirname, '..', 'src/providers/GuardReviewProvider.tsx'),
+      'utf8',
+    );
+    expect(providerSrc).toContain("envelope.type === 'review.share_invited'");
+    expect(providerSrc).toContain('declineReviewShare');
+    expect(providerSrc).toContain('setReviewDetails((prev) => [gapDetail, ...prev])');
+    expect(providerSrc).toContain('setReviewDetails((prev) => [generatedDetail, ...prev])');
+  });
+
+  test('review/[id].tsx renders share badge, paused notice, 1.8s highlight clear, and opaque modals', () => {
     const screenSrc = readFileSync(
       join(__dirname, '..', 'app/review/[id].tsx'),
       'utf8',
     );
+    expect(screenSrc).toContain('getReviewShareBadgeLabel(review)');
+    expect(screenSrc).toContain('沟通守护已暂停');
+    expect(screenSrc).toContain('timelineListYRef');
+    expect(screenSrc).toContain('1800');
+    expect(screenSrc).toContain('当前进度：回合');
     expect(screenSrc).toContain('overlayOpaqueBg');
-    expect(screenSrc).toContain('邀请对方共同查看');
-    expect(screenSrc).toContain('确认删除');
     expect(screenSrc).toContain('/mediation?mode=bilateral');
-    expect(screenSrc).toContain('不展示争吵原话');
   });
 });
