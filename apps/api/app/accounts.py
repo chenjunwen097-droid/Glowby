@@ -114,7 +114,13 @@ def auth(action,data,ip,after_commit):
     return issue(user)
 
 def membership(u):
-    return one('select * from couples join couple_members on id=couple_id where user_id=?',u)
+    # partner_monitoring_consent_at lets each side see whether mutual guard
+    # consent is actually in effect; without it the client can never show
+    # the guard as active.
+    return one('''select *, (select monitoring_consent_at from couple_members p
+                   where p.couple_id=couples.id and p.user_id<>?)
+                   as partner_monitoring_consent_at
+                  from couples join couple_members on id=couple_id where user_id=?''',u,u)
 
 def pair(action,u,d):
     m=membership(u)

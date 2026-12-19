@@ -117,6 +117,7 @@ test('couples invite/join/unlink/restore/consent map relationship times to ISO',
     unlinkedAt: '2025-12-19T00:00:00.000Z',
     purgeAfterAt: '2026-01-18T00:00:00.000Z',
     monitoringConsentAt: null,
+    partnerMonitoringConsentAt: null,
     undo: true,
   });
   await client.unlinkCouple();

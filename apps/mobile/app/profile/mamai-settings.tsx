@@ -30,6 +30,7 @@ export default function MaMaiSettingsScreen() {
     toggleMyGuard,
     toggleVocalEmotion,
     preferences,
+    preferenceError,
     deletePreference,
     clearAllPreferences,
   } = useGuardReview();
@@ -226,6 +227,12 @@ export default function MaMaiSettingsScreen() {
           <Text style={[styles.metaHint, { color: tokens.textSecondary }]}>
             仅归属你本人，伴侣永远无法查看。
           </Text>
+
+          {preferenceError ? (
+            <Text style={[styles.emptyText, { color: tokens.textAccent }]}>
+              {preferenceError}
+            </Text>
+          ) : null}
 
           {preferences.length === 0 ? (
             <Text style={[styles.emptyText, { color: tokens.textSecondary }]}>

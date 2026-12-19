@@ -11,8 +11,9 @@
 | GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、两个开关 0/1。relationship 为关系对象或 null |
 | GET me/export | 可选 limit（1–500，默认 100）、offset，应用于 messages、private_chat、media | user、messages（本人发送，未拆胶囊仍隐藏）、private_chat、preferences、status、media（对象键列表）。不包含原始文件 |
 | POST me/delete | password、confirm 固定 DELETE | deleted 为 true。配对或冷静期内返回 409。注销删除私聊、偏好、认证记录并匿名化账号，媒体异步清理 |
+| GET me/preferences；POST me/preferences、me/preferences/{id}、me/preferences/{id}/delete、me/preferences/clear | 个人沟通偏好（仅本人、未配对可用）：category 三选一 communication_preference/emotional_trigger/soothing_style，summary 1–240 字；上限 15 条、60 天过期，重复 summary 返回 409 | 列表/单条含 id、category、summary、expires_at；delete 返回 deleted，clear 返回 cleared 条数 |
 | POST couples/invite | 空对象 | code 六位字符串 |
-| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1） |
+| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at（本人守护同意）、partner_monitoring_consent_at（伴侣守护同意）、undo（0/1） |
 
 ## 消息与媒体
 

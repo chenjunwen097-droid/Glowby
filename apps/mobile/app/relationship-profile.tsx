@@ -77,14 +77,21 @@ export default function RelationshipProfileScreen() {
     setEditorOpen(true);
   };
 
-  const handleSave = () => {
-    const ok = editingId
-      ? updatePreference(editingId, draftCategory, draftSummary)
-      : addPreference(draftCategory, draftSummary);
-    if (ok) {
-      setEditorOpen(false);
-      setEditingId(null);
-      setDraftSummary('');
+  const [saving, setSaving] = useState(false);
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const ok = editingId
+        ? await updatePreference(editingId, draftCategory, draftSummary)
+        : await addPreference(draftCategory, draftSummary);
+      if (ok) {
+        setEditorOpen(false);
+        setEditingId(null);
+        setDraftSummary('');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -168,7 +175,9 @@ export default function RelationshipProfileScreen() {
           <Text style={[styles.evalBody, { color: tokens.textSecondary }]}>
             {guardStatus === 'active' && latestEval
               ? latestEval.summary
-              : '双方同时开启「沟通守护」后，这里会定期更新中性、克制的 30 天关系氛围小结。'}
+              : guardStatus === 'active'
+                ? '沟通守护已生效，阶段评估尚未生成；授权对话积累到足够证据后，这里会出现中性、克制的 30 天关系氛围小结。'
+                : '双方同时开启「沟通守护」后，这里会定期更新中性、克制的 30 天关系氛围小结。'}
           </Text>
           <Text style={[styles.evalFoot, { color: tokens.textSecondary }]}>
             仅展示离散状态参考（平稳 / 留意 / 紧绷），绝不输出亲密度分数或百分比。
@@ -188,6 +197,12 @@ export default function RelationshipProfileScreen() {
             <Text style={[styles.addPillText, { color: tokens.textAccent }]}>+ 新增</Text>
           </Pressable>
         </View>
+
+        {preferenceError && !editorOpen ? (
+          <Text style={[styles.errorText, { color: tokens.textAccent }]}>
+            {preferenceError}
+          </Text>
+        ) : null}
 
         {/* Category Filter chips */}
         <View style={styles.filterRow}>
@@ -322,7 +337,7 @@ export default function RelationshipProfileScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.saveBtn}
                 >
-                  <Text style={styles.saveBtnText}>保存</Text>
+                  <Text style={styles.saveBtnText}>{saving ? '保存中…' : '保存'}</Text>
                 </LinearGradient>
               </Pressable>
             </View>

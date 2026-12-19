@@ -153,15 +153,18 @@ describe('Conflict review detail UI, pure-RN chart & strict ADR-0005 band contra
     expect(clientSrc).not.toContain("method: 'DELETE'");
   });
 
-  test('GuardReviewProvider syncs reviewDetails on generate and handles WS share invite', () => {
+  test('GuardReviewProvider generates via reviewClient and handles WS share invite', () => {
     const providerSrc = readFileSync(
       join(__dirname, '..', 'src/providers/GuardReviewProvider.tsx'),
       'utf8',
     );
     expect(providerSrc).toContain("envelope.type === 'review.share_invited'");
     expect(providerSrc).toContain('declineReviewShare');
-    expect(providerSrc).toContain('setReviewDetails((prev) => [gapDetail, ...prev])');
-    expect(providerSrc).toContain('setReviewDetails((prev) => [generatedDetail, ...prev])');
+    // Generation is a real backend call (AUDIT-02), not a local template.
+    expect(providerSrc).toContain('bundle.reviews.generateReview');
+    expect(providerSrc).toContain(
+      'setRealReviewDetails((prev) => [detail, ...prev.filter((i) => i.id !== detail.id)])',
+    );
   });
 
   test('review/[id].tsx renders share badge, paused notice, 1.8s highlight clear, and opaque modals', () => {

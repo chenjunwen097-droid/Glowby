@@ -27,6 +27,7 @@ export interface RelationshipState {
   unlinkedAt: string | null;
   purgeAfterAt: string | null;
   monitoringConsentAt: string | null;
+  partnerMonitoringConsentAt: string | null;
   undo: boolean;
 }
 
@@ -50,7 +51,10 @@ export interface AuthClient {
   /** Persist session tokens so authenticated calls (me/couples) can run. */
   persistSession: (session: AuthSession) => Promise<void>;
   me: () => Promise<MeResult>;
-  updateProfile: (patch: { nickname?: string }) => Promise<MeResult>;
+  updateProfile: (patch: {
+    nickname?: string;
+    vocalEmotionEnabled?: boolean;
+  }) => Promise<MeResult>;
   createInvite: () => Promise<{ code: string }>;
   joinCouple: (code: string, confirmReleaseCoupleId?: string) => Promise<RelationshipState>;
   unlinkCouple: () => Promise<RelationshipState>;
@@ -95,6 +99,7 @@ function toRelationship(data: unknown): RelationshipState {
     unlinkedAt: number | null;
     purgeAfterAt: number | null;
     monitoringConsentAt: number | null;
+    partnerMonitoringConsentAt?: number | null;
     undo: number | boolean;
   }>(data);
   return {
@@ -102,6 +107,7 @@ function toRelationship(data: unknown): RelationshipState {
     unlinkedAt: unixSecondsToIso(rel.unlinkedAt),
     purgeAfterAt: unixSecondsToIso(rel.purgeAfterAt),
     monitoringConsentAt: unixSecondsToIso(rel.monitoringConsentAt),
+    partnerMonitoringConsentAt: unixSecondsToIso(rel.partnerMonitoringConsentAt ?? null),
     undo: rel.undo === true || rel.undo === 1,
   };
 }
@@ -123,7 +129,7 @@ export function relationshipToCoupleInfo(
     partnerNickname: previous?.partnerNickname ?? 'TA',
     partnerAvatarUrl: previous?.partnerAvatarUrl ?? null,
     myMonitoringConsentAt: relationship.monitoringConsentAt,
-    partnerMonitoringConsentAt: previous?.partnerMonitoringConsentAt ?? null,
+    partnerMonitoringConsentAt: relationship.partnerMonitoringConsentAt,
     cooldown: {
       status: cooling ? 'cooling_down' : 'active',
       unlinkedAt: relationship.unlinkedAt,
@@ -265,7 +271,15 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
       await config.tokenStorage.setTokens(session.tokens);
     },
     me: async () => toMeResult(await apiClient.request({ method: 'GET', path: '/api/v1/me' })),
-    updateProfile: async (patch) => toMeResult(await postAuthed('/me', patch)),
+    updateProfile: async (patch) =>
+      toMeResult(
+        await postAuthed('/me', {
+          ...(patch.nickname !== undefined ? { nickname: patch.nickname } : {}),
+          ...(patch.vocalEmotionEnabled !== undefined
+            ? { vocal_emotion_enabled: patch.vocalEmotionEnabled }
+            : {}),
+        }),
+      ),
     createInvite: async () =>
       snakeToCamelKeys<{ code: string }>(await postAuthed('/couples/invite', {})),
     joinCouple: async (code, confirmReleaseCoupleId) =>

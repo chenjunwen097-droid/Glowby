@@ -424,6 +424,26 @@ export function formatDurationLabel(durationSec: number): string {
   return rem === 0 ? `约 ${hours} 小时` : `约 ${hours} 小时 ${rem} 分钟`;
 }
 
+/** Derives the list card shown on `/review` from a backend review detail DTO. */
+export function detailToReviewCard(detail: ConflictReviewDetailDto): ConflictReviewCard {
+  return {
+    id: detail.id,
+    evaluationId: detail.evaluationId ?? '',
+    createdAt: detail.createdAt,
+    sufficientEvidence: detail.sufficientEvidence,
+    evidenceGapReasons: detail.evidenceGapReasons,
+    myPerspective: detail.reviewCard?.myPerspective ?? undefined,
+    partnerPerspective: detail.reviewCard?.partnerPerspective ?? undefined,
+    misunderstandingPoint: detail.reviewCard?.misunderstandingPoint ?? undefined,
+    icebreakers: detail.reviewCard?.icebreakers,
+  };
+}
+
+/**
+ * Guest-sandbox example data ONLY (AUDIT-02): signed-in users must see their
+ * real backend data or an honest empty state, never these seeds. Surfaces
+ * that can render them for guests label them as 示例.
+ */
 export function createInitialConflictReviewDetails(nowMs: number = Date.now()): ConflictReviewDetailDto[] {
   const iso = (offsetMs: number) => new Date(nowMs + offsetMs).toISOString();
   const day = 24 * 60 * 60 * 1000;

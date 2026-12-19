@@ -42,6 +42,9 @@ export function createReviewClient(api: ApiClient) {
       const raw = await api.request<Record<string, unknown>>({
         method: 'POST',
         path: '/api/v1/reviews/generate',
+        // Backend rejects generate/archive without the Idempotency-Key header;
+        // apiClient only writes it when `idempotent` is set.
+        idempotent: true,
         idempotencyKey,
         body: {
           trigger_source: input.triggerSource,
@@ -95,6 +98,7 @@ export function createReviewClient(api: ApiClient) {
       const raw = await api.request<{ review_id: string; archived_memory_id: string }>({
         method: 'POST',
         path: `/api/v1/reviews/${encodeURIComponent(reviewId)}/archive`,
+        idempotent: true,
         idempotencyKey,
         body: { target },
       });
@@ -117,3 +121,5 @@ export function createReviewClient(api: ApiClient) {
     },
   };
 }
+
+export type ReviewClient = ReturnType<typeof createReviewClient>;

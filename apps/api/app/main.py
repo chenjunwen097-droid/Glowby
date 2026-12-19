@@ -62,6 +62,8 @@ def dispatch(req,path,d,pending,callbacks):
         return dict(user=profile.profile(u,d),relationship=relationship(m))
     if path=='me/export' and d is None: return profile.export(u,req.query_params)
     if path=='me/delete' and d is not None: return profile.close_account(u,m,d)
+    if path=='me/preferences' or path.startswith('me/preferences/'):
+        return profile.preferences(u,path,d)
     if path=='media/presign' and d and d.get('download_avatar') is True:
         return media.avatar_download(u,m,d)
     if path=='media/presign' and d and d.get('avatar') is True:

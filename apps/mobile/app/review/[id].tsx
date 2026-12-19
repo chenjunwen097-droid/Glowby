@@ -51,6 +51,7 @@ export default function ConflictReviewDetailScreen() {
   const {
     guardStatus,
     getReviewDetail,
+    refreshReviewDetail,
     voteReviewFeedback,
     inviteReviewShare,
     acceptReviewShare,
@@ -60,6 +61,14 @@ export default function ConflictReviewDetailScreen() {
   } = useGuardReview();
 
   const review = getReviewDetail(reviewId);
+
+  // List rows carry no curve series; pull the full detail on open.
+  useEffect(() => {
+    if (reviewId) {
+      refreshReviewDetail(reviewId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewId]);
   const [viewMode, setViewMode] = useState<CurveViewMode>('combined');
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
@@ -142,32 +151,38 @@ export default function ConflictReviewDetailScreen() {
     }
   };
 
-  const handleInviteShare = () => {
-    const res = inviteReviewShare(review.id);
+  const handleInviteShare = async () => {
+    const res = await inviteReviewShare(review.id);
     setInlineNotice(res.message);
     setShowShareSheet(false);
   };
 
-  const handleAcceptShare = () => {
-    const res = acceptReviewShare(review.id);
+  const handleAcceptShare = async () => {
+    const res = await acceptReviewShare(review.id);
     setInlineNotice(res.message);
   };
 
-  const handleRevokeShare = () => {
-    const res = revokeReviewShare(review.id);
-    setViewMode('combined');
+  const handleRevokeShare = async () => {
+    const res = await revokeReviewShare(review.id);
+    if (res.ok) {
+      setViewMode('combined');
+    }
     setInlineNotice(res.message);
   };
 
-  const handleArchive = (target: 'capsule' | 'memory') => {
-    const res = archiveReviewRecord(review.id, target);
+  const handleArchive = async (target: 'capsule' | 'memory') => {
+    const res = await archiveReviewRecord(review.id, target);
     setInlineNotice(res.message);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     setShowDeleteConfirm(false);
-    deleteReviewRecord(review.id);
-    router.replace('/review' as never);
+    const res = await deleteReviewRecord(review.id);
+    if (res.ok) {
+      router.replace('/review' as never);
+    } else {
+      setInlineNotice(res.message);
+    }
   };
 
   return (
