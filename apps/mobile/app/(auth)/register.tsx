@@ -9,9 +9,16 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  authErrorMessage,
+  BACKEND_NOT_CONFIGURED_MESSAGE,
+  getConfiguredAuthClient,
+  relationshipToCoupleInfo,
+} from '../../src/auth/authClient';
+import {
   isValidEmail,
   isValidNickname,
   isValidPassword,
+  isValidVerificationCode,
   sanitizeNextPath,
 } from '../../src/auth/authValidation';
 import { GlassSurface, Screen } from '../../src/components';
@@ -27,6 +34,8 @@ export default function RegisterScreen() {
   const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -48,24 +57,34 @@ export default function RegisterScreen() {
       return;
     }
 
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
+      if (!codeSent) {
+        await client.register(trimmedEmail, password, trimmedName);
+        setCodeSent(true);
+        return;
+      }
+      if (!isValidVerificationCode(code)) {
+        setError('请输入邮箱收到的 6 位验证码');
+        return;
+      }
+      const session = await client.verify(trimmedEmail, code.trim());
+      await client.persistSession(session);
+      const me = await client.me();
       await signIn(
-        {
-          id: `user-${Date.now().toString(36)}`,
-          email: trimmedEmail,
-          nickname: trimmedName,
-          avatarUrl: null,
-          vocalEmotionEnabled: true,
-          roomCopresenceEnabled: true,
-        },
-        {
-          accessToken: 'mock-access-token',
-          refreshToken: 'mock-refresh-token',
-        },
+        me.user,
+        session.tokens,
+        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
+    } catch (err) {
+      setError(authErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -113,6 +132,23 @@ export default function RegisterScreen() {
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
           />
 
+          {codeSent ? (
+            <>
+              <Text style={[styles.label, { color: tokens.textSecondary }]}>
+                邮箱验证码（15 分钟内有效）
+              </Text>
+              <TextInput
+                value={code}
+                onChangeText={setCode}
+                placeholder="6 位数字验证码"
+                placeholderTextColor={tokens.textSecondary}
+                keyboardType="number-pad"
+                maxLength={6}
+                style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
+              />
+            </>
+          ) : null}
+
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable onPress={handleRegister} disabled={submitting} style={styles.ctaWrap}>
@@ -122,7 +158,9 @@ export default function RegisterScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtn}
             >
-              <Text style={styles.ctaText}>{submitting ? '创建中...' : '注册并登录'}</Text>
+              <Text style={styles.ctaText}>
+                {submitting ? '处理中...' : codeSent ? '验证并登录' : '发送验证码'}
+              </Text>
             </LinearGradient>
           </Pressable>
         </GlassSurface>

@@ -14,6 +14,7 @@ import {
   type AccessTier,
   type ProtectedAction,
 } from '../auth/permissions';
+import { getConfiguredAuthClient } from '../auth/authClient';
 import type { AuthTokens, CoupleInfo, UserProfile } from '../contracts/api';
 import { createGuestSandboxStore, type GuestSandboxStore } from '../state/guestSandbox';
 import { createSecureTokenStorage } from '../transport/secureTokenStorage';
@@ -104,6 +105,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signOut = useCallback(async () => {
     guestSandbox.reset();
+    // Best-effort server-side refresh-family revocation; local sign-out
+    // proceeds even when the backend is unreachable.
+    const client = getConfiguredAuthClient();
+    const tokens = await tokenStorageRef.current.getTokens().catch(() => null);
+    if (client && tokens?.refreshToken) {
+      await client.logout(tokens.refreshToken).catch(() => {});
+    }
     await tokenStorageRef.current.clearTokens().catch(() => {});
     setUser(null);
     setCouple(null);

@@ -12,6 +12,8 @@ export interface UserProfile {
   email: string;
   nickname: string;
   avatarUrl: string | null;
+  /** Backend object key (avatar_key); a downloadable URL needs media presign. */
+  avatarKey?: string | null;
   vocalEmotionEnabled: boolean;
   roomCopresenceEnabled: boolean;
 }
@@ -85,9 +87,14 @@ export interface MessageDto {
 }
 
 export type MaMaiSseEvent =
-  | { type: 'meta'; conversationId: string; messageId: string; clientRequestId: string }
-  | { type: 'delta'; text: string }
-  | { type: 'done'; structuredBlocks?: unknown[]; safetyCard?: boolean }
+  | {
+      type: 'meta';
+      conversationId: string | null;
+      messageId: string | null;
+      clientRequestId: string | null;
+    }
+  | { type: 'delta'; text: string; safetyCard?: boolean }
+  | { type: 'done'; text?: string; structuredBlocks?: unknown[]; safetyCard?: boolean }
   | { type: 'error'; code: string; message: string };
 
 export type RealtimeEventType =

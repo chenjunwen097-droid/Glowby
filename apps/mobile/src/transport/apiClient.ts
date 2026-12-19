@@ -119,8 +119,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         await config.tokenStorage.setTokens(nextTokens);
         return nextTokens;
       } catch (err) {
-        await config.tokenStorage.clearTokens();
-        config.onAuthExpired?.();
+        // Backend refresh concurrency: a second refresh inside the grace
+        // window gets 409 while the winner rotates tokens. That is not an
+        // auth failure — keep stored tokens and do not force logout.
+        if (!(err instanceof ApiError && err.status === 409)) {
+          await config.tokenStorage.clearTokens();
+          config.onAuthExpired?.();
+        }
         throw err;
       } finally {
         inflightRefresh = null;
@@ -168,7 +173,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     }
 
     if (res.status < 200 || res.status >= 300) {
-      throw new ApiError(res.status, `API request failed with status ${res.status}`, res.data);
+      const detail =
+        typeof res.data === 'object' &&
+        res.data !== null &&
+        typeof (res.data as { detail?: unknown }).detail === 'string'
+          ? (res.data as { detail: string }).detail
+          : `API request failed with status ${res.status}`;
+      throw new ApiError(res.status, detail, res.data);
     }
 
     return res.data as T;
