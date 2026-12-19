@@ -357,6 +357,7 @@ export function MaMaiChatContent({
         onChangeText={setDraft}
         onSendText={(text) => void sendText(text)}
         onTranscribeVoice={(voice) => void handleTranscribeVoice(voice)}
+        respectSafeAreaBottom={variant === 'page'}
         placeholder="和麦麦说点心里话…"
         disabled={sending}
       />
