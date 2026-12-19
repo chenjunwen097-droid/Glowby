@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { getConfiguredAuthClient } from '../auth/authClient';
 import {
   canCancelScheduledCapsule,
   createCapsuleFromDraft,
@@ -35,14 +36,16 @@ export interface CapsuleProviderProps {
 
 export function CapsuleProvider({ children }: CapsuleProviderProps) {
   const { user, couple, tier, guestSandbox } = useAuth();
-  const [capsules, setCapsules] = useState<CapsuleRecord[]>(() => [createWelcomeDemoCapsule()]);
+  const [capsules, setCapsules] = useState<CapsuleRecord[]>(() =>
+    tier === 'guest' ? [createWelcomeDemoCapsule()] : [],
+  );
   const [draft, setDraft] = useState<CapsuleDraft | null>(null);
 
-  // Reset capsule list & draft on auth change so guest/prior-user capsules never leak.
+  // Welcome demo capsule is strictly guest-only (`#69`); never seed for paired accounts.
   useEffect(() => {
-    setCapsules([createWelcomeDemoCapsule()]);
+    setCapsules(tier === 'guest' ? [createWelcomeDemoCapsule()] : []);
     setDraft(null);
-  }, [user?.id]);
+  }, [user?.id, tier]);
 
   const sendDraft = useCallback(
     (input?: CapsuleDraft): CapsuleRecord | null => {
@@ -106,9 +109,21 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
         return false;
       }
       setCapsules((prev) => prev.filter((c) => c.id !== capsuleId));
+      const authClient = getConfiguredAuthClient();
+      if (tier === 'paired' && authClient && !target.isLocalSimulated) {
+        void authClient.apiClient
+          .request({
+            method: 'POST',
+            path: `/api/v1/messages/${encodeURIComponent(capsuleId)}/recall`,
+            body: {},
+          })
+          .catch(() => {
+            // Non-fatal optimistic removal; next refresh reconciles server state.
+          });
+      }
       return true;
     },
-    [capsules],
+    [capsules, tier],
   );
 
   const value = useMemo<CapsuleContextValue>(
