@@ -268,7 +268,7 @@ export default function HomeScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => setInlineHint('情感胶囊将在 FE-05 接入')}
+              onPress={() => router.push('/emotion/capsule' as never)}
               style={styles.halfCardWrap}
             >
               <GlassSurface level="L2" contentStyle={styles.quickCard}>
