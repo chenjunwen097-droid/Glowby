@@ -13,6 +13,7 @@ import { CoupleProvider } from './CoupleProvider';
 import { DollProvider } from './DollProvider';
 import { GlobalRealtimeProvider } from './GlobalRealtimeProvider';
 import { PushProvider } from './PushProvider';
+import { RoomProvider } from './RoomProvider';
 import { StatusCardProvider } from './StatusCardProvider';
 import { ThemeProvider } from './ThemeProvider';
 
@@ -60,10 +61,12 @@ export function AppProviders({ children }: AppProvidersProps) {
                       <StatusCardProvider>
                         <CapsuleProvider>
                           <CommonMemoriesProvider>
-                            <ConflictOverlaySlot />
-                            {children}
-                            <AccessGateModal />
-                            <LaunchSplashOverlay visible={splashVisible} />
+                            <RoomProvider>
+                              <ConflictOverlaySlot />
+                              {children}
+                              <AccessGateModal />
+                              <LaunchSplashOverlay visible={splashVisible} />
+                            </RoomProvider>
                           </CommonMemoriesProvider>
                         </CapsuleProvider>
                       </StatusCardProvider>

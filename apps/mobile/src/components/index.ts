@@ -7,6 +7,18 @@ export { CapsuleAudioPlayer, type CapsuleAudioPlayerProps } from './CapsuleAudio
 export { CapsuleSealSheet, type CapsuleSealSheetProps } from './CapsuleSealSheet';
 export { CapsuleUnsealSheet, type CapsuleUnsealSheetProps } from './CapsuleUnsealSheet';
 export {
+  RoomAtmosphereSheet,
+  type RoomAtmosphereSheetProps,
+} from './RoomAtmosphereSheet';
+export {
+  DarkroomPrintSheet,
+  type DarkroomPrintSheetProps,
+} from './DarkroomPrintSheet';
+export {
+  PolaroidDetailSheet,
+  type PolaroidDetailSheetProps,
+} from './PolaroidDetailSheet';
+export {
   AgentComposer,
   MessageComposer,
   type AgentComposerProps,

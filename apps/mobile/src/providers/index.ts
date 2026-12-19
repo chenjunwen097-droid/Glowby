@@ -28,3 +28,9 @@ export {
   useCommonMemories,
   type CommonMemoriesContextValue,
 } from './CommonMemoriesProvider';
+export {
+  RoomProvider,
+  useRoom,
+  type RoomContextValue,
+  type RoomProviderProps,
+} from './RoomProvider';

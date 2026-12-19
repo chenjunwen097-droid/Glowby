@@ -1,0 +1,312 @@
+import { describe, expect, test } from '@jest/globals';
+import {
+  ChunkedGlbAssembler,
+  GLB_BRIDGE_BASE64_CHUNK_CHARS,
+  GLB_BRIDGE_RAW_BYTE_CHUNK,
+  encodeBytesToGlbChunks,
+  estimateRoomVramBudget,
+  readFileInBase64Chunks,
+  resolveRoomNodeAction,
+  type BridgeGlbMessage,
+} from '../src/room/bridgeProtocol';
+
+const encodeBase64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
+const decodeBase64 = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));
+
+describe('room bridgeProtocol', () => {
+  test('chunks multi-megabyte GLB into 589,824-byte / 786,432-char frames with zero mid-stream padding', () => {
+    const size = GLB_BRIDGE_RAW_BYTE_CHUNK * 3 + 12345;
+    const input = new Uint8Array(size);
+    for (let i = 0; i < size; i += 1) {
+      input[i] = (i * 37 + 11) & 0xff;
+    }
+
+    const messages: BridgeGlbMessage[] = [];
+    encodeBytesToGlbChunks(input, 't-1', encodeBase64, (m) => messages.push(m));
+
+    const chunkMsgs = messages.filter(
+      (m): m is Extract<BridgeGlbMessage, { type: 'ROOM_GLB_CHUNK' }> => m.type === 'ROOM_GLB_CHUNK',
+    );
+    expect(chunkMsgs).toHaveLength(4);
+    expect(chunkMsgs[0].base64.length).toBe(GLB_BRIDGE_BASE64_CHUNK_CHARS);
+    expect(chunkMsgs[0].base64.includes('=')).toBe(false);
+    expect(chunkMsgs[1].base64.includes('=')).toBe(false);
+    expect(chunkMsgs[2].base64.includes('=')).toBe(false);
+
+    const assembler = new ChunkedGlbAssembler();
+    let result = null;
+    for (const msg of messages) {
+      result = assembler.accept(msg, decodeBase64) ?? result;
+    }
+    expect(result).not.toBeNull();
+    expect(result!.checksumOk).toBe(true);
+    expect(result!.totalBytes).toBe(size);
+    expect(result!.totalChunks).toBe(4);
+    expect(result!.maxChunkChars).toBe(GLB_BRIDGE_BASE64_CHUNK_CHARS);
+    expect(Buffer.compare(Buffer.from(result!.buffer), Buffer.from(input))).toBe(0);
+  });
+
+  test('rejects out-of-order chunk messages', () => {
+    const assembler = new ChunkedGlbAssembler();
+    assembler.accept(
+      {
+        type: 'ROOM_GLB_INIT',
+        transferId: 'bad-order',
+        totalBytes: 6,
+        totalChunks: 2,
+        chunkRawBytes: 3,
+        chunkBase64MaxChars: 4,
+        fnv1a32Hex: '00000000',
+      },
+      decodeBase64,
+    );
+    expect(() =>
+      assembler.accept(
+        {
+          type: 'ROOM_GLB_CHUNK',
+          transferId: 'bad-order',
+          index: 1,
+          byteLength: 3,
+          base64: 'AAAA',
+        },
+        decodeBase64,
+      ),
+    ).toThrow(/Out-of-order/i);
+  });
+
+  test('readFileInBase64Chunks always closes the SDK 58 FileHandle even on read failure', async () => {
+    let closed = false;
+    const handle = {
+      size: 100,
+      async readBytes() {
+        throw new Error('disk boom');
+      },
+      close() {
+        closed = true;
+      },
+    };
+    await expect(
+      readFileInBase64Chunks(handle, 't-err', encodeBase64, () => {}),
+    ).rejects.toThrow('disk boom');
+    expect(closed).toBe(true);
+  });
+
+  test('maps every spec §1.1 node prefix and polaroid slot 01..30 to room actions', () => {
+    expect(resolveRoomNodeAction(['Hero_GooseneckLamp_Shade'])?.action).toBe('warm_lamp');
+    expect(resolveRoomNodeAction(['Lamp_GlowingBulbCore'])?.action).toBe('warm_lamp');
+    expect(resolveRoomNodeAction(['Hero_FilmCanister_Body'])?.action).toBe('open_darkroom');
+    expect(resolveRoomNodeAction(['PolaroidPhoto_05_Front', 'PolaroidPhoto_05'])).toMatchObject({
+      action: 'flip_polaroid',
+      slotIndex: 5,
+    });
+    expect(resolveRoomNodeAction(['Socket_Wall_Clip_30'])).toMatchObject({
+      action: 'flip_polaroid',
+      slotIndex: 30,
+    });
+    expect(resolveRoomNodeAction(['PolaroidPhoto_31'])).toBeNull();
+    expect(resolveRoomNodeAction(['Hero_MaMai_Head'])?.action).toBe('open_mamai');
+    expect(resolveRoomNodeAction(['Hero_VinylPlayer_Platter'])?.action).toBe('cycle_atmosphere');
+    expect(resolveRoomNodeAction(['WinGlass_Main'])?.action).toBe('cycle_atmosphere');
+    expect(resolveRoomNodeAction(['Door_Entry'])?.action).toBe('exit_room');
+    expect(resolveRoomNodeAction(['Struct_Floor'])).toBeNull();
+  });
+
+  test('VRAM estimator flags 512x512 mipmapped photo wall over 30 MiB and passes 512x384 no-mip', () => {
+    const over = estimateRoomVramBudget(
+      [{ label: 'polaroid_fronts', width: 512, height: 512, count: 30, mipmapped: true }],
+      29.8,
+    );
+    expect(over.photoWallDeltaMib).toBe(40);
+    expect(over.withinPhotoWallBudget).toBe(false);
+
+    const validated = estimateRoomVramBudget(
+      [
+        { label: 'window_layers', width: 1024, height: 1024, count: 2, mipmapped: true },
+        { label: 'hero_glb_textures', width: 1024, height: 1024, count: 12, mipmapped: true },
+        { label: 'polaroid_fronts_4x3', width: 512, height: 384, count: 30, mipmapped: false },
+        { label: 'polaroid_active_back', width: 512, height: 384, count: 1, mipmapped: false },
+      ],
+      19.1,
+    );
+    expect(validated.photoWallDeltaMib).toBe(23.25);
+    expect(validated.withinPhotoWallBudget).toBe(true);
+    expect(validated.withinTotalBudget).toBe(true);
+  });
+});
+
+import {
+  POLAROID_TARGET_HEIGHT,
+  POLAROID_TARGET_WIDTH,
+  ROOM_PHOTO_WALL_LIMIT,
+  applyRoomRealtimeEvent,
+  clampPolaroidDimensions,
+  createInitialRoomSnapshot,
+  createRoomLifecycleController,
+  planPhotoWallAdd,
+  removePhotoWallPrint,
+  type RoomPrintDto,
+} from '../src/state/room';
+
+describe('room state & 30-slot photo wall', () => {
+  const makePrint = (slotIndex: number): RoomPrintDto => ({
+    id: `print-${slotIndex}`,
+    slotIndex,
+    sourceType: 'memory',
+    sourceId: `mem-${slotIndex}`,
+    photoUrl: `https://media.example/${slotIndex}.webp`,
+    thumbnailWidth: 512,
+    thumbnailHeight: 384,
+    note: `第 ${slotIndex} 张`,
+    authorId: 'u1',
+    createdAt: '2026-12-19T02:00:00.000Z',
+  });
+
+  test('blocks silent overwrite when wall hits 30/30 and supports explicit replacement', () => {
+    const fullWall = Array.from({ length: ROOM_PHOTO_WALL_LIMIT }, (_, i) => makePrint(i + 1));
+    const blocked = planPhotoWallAdd(fullWall, {
+      id: 'print-new',
+      sourceType: 'upload',
+      sourceId: null,
+      photoUrl: 'https://media.example/new.webp',
+      width: 2048,
+      height: 1536,
+      note: '想挂上去的新拍立得',
+      authorId: 'u1',
+    });
+    expect(blocked.status).toBe('full_requires_choice');
+    if (blocked.status === 'full_requires_choice') {
+      expect(blocked.existingPrints).toHaveLength(30);
+    }
+
+    const replaced = planPhotoWallAdd(fullWall, {
+      id: 'print-new',
+      sourceType: 'status_card',
+      sourceId: 'sc-99',
+      photoUrl: 'https://media.example/new.webp',
+      width: 2048,
+      height: 1536,
+      note: '替换第 7 号位',
+      authorId: 'u1',
+      replaceSlotIndex: 7,
+    });
+    expect(replaced.status).toBe('replaced');
+    if (replaced.status === 'replaced') {
+      expect(replaced.replacedPrint.sourceId).toBe('mem-7');
+      expect(replaced.print.slotIndex).toBe(7);
+      expect(replaced.print.thumbnailWidth).toBe(POLAROID_TARGET_WIDTH);
+      expect(replaced.print.thumbnailHeight).toBe(POLAROID_TARGET_HEIGHT);
+      expect(replaced.nextPrints).toHaveLength(30);
+    }
+  });
+
+  test('removes only the wall print and reuses the freed lowest slot index', () => {
+    const prints = [makePrint(1), makePrint(2), makePrint(3)];
+    const removed = removePhotoWallPrint(prints, 2);
+    expect(removed.removed?.slotIndex).toBe(2);
+    expect(removed.nextPrints.map((p) => p.slotIndex)).toEqual([1, 3]);
+
+    const added = planPhotoWallAdd(removed.nextPrints, {
+      id: 'print-reused',
+      sourceType: 'memory',
+      sourceId: 'mem-100',
+      photoUrl: null,
+      width: 800,
+      height: 800,
+      note: '重新挂上 2 号夹子',
+      authorId: 'u2',
+    });
+    expect(added.status).toBe('added');
+    if (added.status === 'added') {
+      expect(added.print.slotIndex).toBe(2);
+    }
+  });
+
+  test('clamps polaroid texture dimensions to fit inside 512x384 preserving aspect ratio', () => {
+    expect(clampPolaroidDimensions(4000, 3000)).toEqual({ width: 512, height: 384 });
+    expect(clampPolaroidDimensions(1000, 2000)).toEqual({ width: 192, height: 384 });
+    expect(clampPolaroidDimensions(320, 240)).toEqual({ width: 320, height: 240 });
+  });
+
+  test('applies room.* realtime events cleanly', () => {
+    const snap = createInitialRoomSnapshot({ atmosphere: 'warm_lamp', prints: [] });
+    const withPartner = applyRoomRealtimeEvent(snap, {
+      seq: 1,
+      type: 'room.copresence',
+      coupleId: 'c1',
+      timestamp: '2026-12-19T02:01:00.000Z',
+      payload: { partnerInRoom: true },
+    });
+    expect(withPartner.partnerInRoom).toBe(true);
+
+    const withAtmo = applyRoomRealtimeEvent(withPartner, {
+      seq: 2,
+      type: 'room.atmosphere_updated',
+      coupleId: 'c1',
+      timestamp: '2026-12-19T02:02:00.000Z',
+      payload: { atmosphere: 'rainy_night' },
+    });
+    expect(withAtmo.atmosphere).toBe('rainy_night');
+
+    const withLamp = applyRoomRealtimeEvent(withAtmo, {
+      seq: 3,
+      type: 'room.lamp_resonance',
+      coupleId: 'c1',
+      timestamp: '2026-12-19T02:03:00.000Z',
+      payload: { byUserId: 'partner-1', at: '2026-12-19T02:03:00.000Z' },
+    });
+    expect(withLamp.lastLampLitByUserId).toBe('partner-1');
+
+    const p1 = makePrint(1);
+    const withAdded = applyRoomRealtimeEvent(withLamp, {
+      seq: 4,
+      type: 'room.print_added',
+      coupleId: 'c1',
+      timestamp: '2026-12-19T02:04:00.000Z',
+      payload: { print: p1 },
+    });
+    expect(withAdded.prints).toHaveLength(1);
+
+    const withRemoved = applyRoomRealtimeEvent(withAdded, {
+      seq: 5,
+      type: 'room.print_removed',
+      coupleId: 'c1',
+      timestamp: '2026-12-19T02:05:00.000Z',
+      payload: { slotIndex: 1 },
+    });
+    expect(withRemoved.prints).toHaveLength(0);
+  });
+
+  test('lifecycle controller pauses immediately, notifies leaveRoom once per session, and disposes idempotently', () => {
+    const calls: string[] = [];
+    const ctrl = createRoomLifecycleController({
+      onPause: () => calls.push('pause'),
+      onResume: () => calls.push('resume'),
+      onLeaveRoom: () => calls.push('leave'),
+      onDispose: () => calls.push('dispose'),
+    });
+
+    ctrl.onFocus();
+    ctrl.onBlur();
+    ctrl.onBlur();
+    ctrl.onFocus();
+    ctrl.onAppStateChange('background');
+    ctrl.onAppStateChange('active');
+    ctrl.dispose();
+    ctrl.dispose();
+
+    expect(calls).toEqual([
+      'resume',
+      'pause',
+      'leave',
+      'resume',
+      'pause',
+      'leave',
+      'resume',
+      'pause',
+      'leave',
+      'dispose',
+    ]);
+  });
+});
+
+export {};
