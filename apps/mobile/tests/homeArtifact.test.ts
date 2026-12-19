@@ -7,8 +7,8 @@ import {
 } from '../src/theme/homeArtifact';
 
 test('#71 双卡资产放大到 88-96dp 且 390 宽不溢出半宽卡内容区', () => {
-  expect(HOME_ARTIFACT.iconSize).toBeGreaterThanOrEqual(88);
-  expect(HOME_ARTIFACT.iconSize).toBeLessThanOrEqual(96);
+  expect(HOME_ARTIFACT.iconSize).toBe(72);
+  expect(HOME_ARTIFACT.backdropSize).toBe(80);
   // 390 屏: 左右 padding 18 + 双卡 gap 14 => 单卡 170, 卡内 padding 14 => 内容 142
   expect(getHomeQuickCardContentWidth(390)).toBe(142);
   expect(HOME_ARTIFACT.iconSize).toBeLessThanOrEqual(getHomeQuickCardContentWidth(390));

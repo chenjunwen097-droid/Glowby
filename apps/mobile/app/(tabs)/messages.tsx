@@ -17,9 +17,11 @@ export default function MessagesScreen() {
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
-  const { guardStatus, preferences, evaluations, isGuestExample } = useGuardReview();
+  const { guardStatus, myGuardEnabled, preferences, evaluations, isGuestExample } =
+    useGuardReview();
   const { messages: partnerMessages } = usePartnerChat();
   const latestEval = guardStatus === 'active' ? (evaluations[0] ?? null) : null;
+  const firstPref = preferences[0] ?? null;
 
   const showPartner = shouldShowPartnerConversation(tier);
   const lastPartnerMsg =
@@ -136,6 +138,19 @@ export default function MessagesScreen() {
                   </Text>
                 </View>
               </View>
+              <View style={styles.tagRow}>
+                {['每 5 轮轻度感知', '不读私密吐槽', '不回溯历史'].map((tag) => (
+                  <View
+                    key={tag}
+                    style={[
+                      styles.tagChip,
+                      { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                    ]}
+                  >
+                    <Text style={[styles.tagText, { color: tokens.textSecondary }]}>{tag}</Text>
+                  </View>
+                ))}
+              </View>
               <Text style={[styles.insightSub, { color: tokens.textSecondary }]}>
                 {tier === 'paired'
                   ? latestEval
@@ -143,6 +158,14 @@ export default function MessagesScreen() {
                     : '基于双授权沟通守护周期，查看双视角需要与破冰起手句'
                   : '登录并配对、双方开启沟通守护后解锁阶段评估与复盘'}
               </Text>
+              <View style={[styles.insightFooterRow, { borderTopColor: tokens.l1Border }]}>
+                <Text style={[styles.insightMetaText, { color: tokens.textSecondary }]}>
+                  我的守护：{myGuardEnabled ? '已开启' : '暂未开启'}
+                </Text>
+                <Text style={[styles.insightActionText, { color: tokens.textAccent }]}>
+                  查看复盘
+                </Text>
+              </View>
             </GlassSurface>
           </Pressable>
 
@@ -180,8 +203,25 @@ export default function MessagesScreen() {
                 ))}
               </View>
               <Text style={[styles.insightSub, { color: tokens.textSecondary }]}>
-                集中管理仅归属你本人的沟通习惯，并查看关系阶段评估小结
+                {firstPref
+                  ? `最近记录：${firstPref.summary}`
+                  : '集中管理仅归属你本人的沟通习惯，并查看关系阶段评估小结'}
               </Text>
+              <View style={[styles.insightFooterRow, { borderTopColor: tokens.l1Border }]}>
+                <Text style={[styles.insightMetaText, { color: tokens.textSecondary }]}>
+                  仅归属你本人 · 随时可改
+                </Text>
+                <View
+                  style={[
+                    styles.inlineActionPill,
+                    { borderColor: tokens.l1Border, backgroundColor: tokens.surfaceL1Bg },
+                  ]}
+                >
+                  <Text style={[styles.insightActionText, { color: tokens.textAccent }]}>
+                    补充偏好
+                  </Text>
+                </View>
+              </View>
             </GlassSurface>
           </Pressable>
         </View>
@@ -268,4 +308,20 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 11, fontWeight: '500' },
   insightSub: { fontSize: 12, lineHeight: 18 },
+  insightFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    marginTop: 2,
+  },
+  insightMetaText: { fontSize: 11, fontWeight: '500' },
+  insightActionText: { fontSize: 12, fontWeight: '600' },
+  inlineActionPill: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
 });
