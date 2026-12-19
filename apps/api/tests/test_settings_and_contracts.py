@@ -30,6 +30,26 @@ class SettingsAndContractsTest(unittest.TestCase):
         )
         validate(env)  # 不抛错即通过
 
+    def test_health_dependencies_contract(self) -> None:
+        # spec §401: database / object_storage 均返回 ready（Redis 已移除，口径待定）
+        import os
+        from unittest.mock import patch
+
+        from starlette.testclient import TestClient
+
+        from app.main import app
+
+        with patch.dict(os.environ, {"S3_ENDPOINT": "http://127.0.0.1:9"}):
+            with TestClient(app, raise_server_exceptions=False) as client:
+                r = client.get("/api/v1/health/dependencies")
+        self.assertIn(r.status_code, (200, 503))
+        body = r.json()
+        self.assertEqual(set(body), {"database", "object_storage"})
+        for value in body.values():
+            self.assertIn(value, ("ready", "unavailable"))
+        if r.status_code == 200:
+            self.assertEqual(set(body.values()), {"ready"})
+
     def test_rag_knowledge_base_migrated(self) -> None:
         root = Path(__file__).resolve().parents[1] / "knowledge"
         self.assertTrue((root / "seeds" / "catalog.yaml").is_file())

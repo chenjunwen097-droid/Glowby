@@ -1,7 +1,10 @@
-import re,time
-from .accounts import check,uid,now,json,os,HTTPException,limit
-from .db import run,rows,one,url
-from .guard import normalize,on_multimodal_metadata_persisted,evidence
+import re
+import time
+
+from .accounts import HTTPException, check, json, limit, now, uid
+from .db import one, rows, run, url
+from .guard import evidence, normalize, on_multimodal_metadata_persisted
+
 
 def visible(m):
     if m['recalled_at'] or (m['message_type']=='capsule' and not m['capsule_opened_at']):

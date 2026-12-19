@@ -1,8 +1,14 @@
 """Import normalized JSON exported from the reviewed card catalog."""
-import os,json,sys,math
+import json
+import math
+import os
+import sys
 from collections import Counter
+
 import httpx
-from .db import rows,run,db,url,session
+
+from .db import db, rows, run, session, url
+
 
 def embedding(text):
     response=httpx.post('https://open.bigmodel.cn/api/paas/v4/embeddings',

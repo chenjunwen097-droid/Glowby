@@ -3,7 +3,6 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from . import config
 
 url = os.getenv('DATABASE_URL')
 local_lock = threading.RLock()
