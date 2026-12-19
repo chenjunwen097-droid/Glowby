@@ -26,6 +26,7 @@ import {
 import {
   appendAssistantDelta,
   appendUserMessage,
+  clearStreamingAssistant,
   finalizeAssistantMessage,
   initialMaMaiConversation,
   startNewTopic,
@@ -99,6 +100,8 @@ export function MaMaiChatContent({
   conversationRef.current = conversation;
   const [draft, setDraft] = useState(initialDraft);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const topicGenRef = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [icebreakerGroup, setIcebreakerGroup] = useState(0);
   const icebreakers = useMemo(() => pickIcebreakers(icebreakerGroup), [icebreakerGroup]);
@@ -121,12 +124,14 @@ export function MaMaiChatContent({
   const sendText = useCallback(
     async (rawText: string) => {
       const text = rawText.trim();
-      if (!text || sending) {
+      if (!text || sendingRef.current) {
         return;
       }
       if (gateIfGuest('send')) {
         return;
       }
+      const gen = topicGenRef.current;
+      sendingRef.current = true;
       setNotice(null);
       setDraft('');
       setSending(true);
@@ -136,11 +141,13 @@ export function MaMaiChatContent({
           text,
           conversationId: conversationRef.current.conversationId,
           onEvent: (event) => {
+            if (gen !== topicGenRef.current) return;
             if (event.type === 'delta') {
               setConversation((prev) => appendAssistantDelta(prev, event.text));
             }
           },
         });
+        if (gen !== topicGenRef.current) return;
         setConversation((prev) =>
           finalizeAssistantMessage(prev, {
             text: result.text,
@@ -150,12 +157,18 @@ export function MaMaiChatContent({
           }),
         );
       } catch {
+        if (gen !== topicGenRef.current) return;
+        setConversation((prev) => clearStreamingAssistant(prev));
+        setDraft(text);
         setNotice('麦麦暂时没接上，检查网络后再发一次吧。');
       } finally {
-        setSending(false);
+        if (gen === topicGenRef.current) {
+          sendingRef.current = false;
+          setSending(false);
+        }
       }
     },
-    [client, gateIfGuest, sending],
+    [client, gateIfGuest],
   );
 
   const handleTranscribeVoice = useCallback(
@@ -180,6 +193,10 @@ export function MaMaiChatContent({
   );
 
   const handleNewTopic = useCallback(() => {
+    topicGenRef.current += 1;
+    sendingRef.current = false;
+    setSending(false);
+    setNotice(null);
     setConversation((prev) => startNewTopic(prev));
     setIcebreakerGroup(0);
   }, []);
@@ -320,6 +337,7 @@ export function MaMaiChatContent({
               {icebreakers.prompts.map((prompt) => (
                 <Pressable
                   key={prompt}
+                  disabled={sending}
                   onPress={() => void sendText(prompt)}
                   style={[styles.icebreaker, { borderColor: tokens.l1Border }]}
                 >

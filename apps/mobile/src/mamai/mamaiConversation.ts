@@ -73,9 +73,10 @@ export function finalizeAssistantMessage(
   },
 ): MaMaiConversationState {
   const last = state.items[state.items.length - 1];
+  const isStreamingLast = last?.kind === 'assistant' && last.streaming;
   const finalized: MaMaiConversationItem = {
     kind: 'assistant',
-    id: last?.kind === 'assistant' ? last.id : `item-${state.nextId}`,
+    id: isStreamingLast ? last.id : `item-${state.nextId}`,
     // Authoritative final text replaces streamed partials (replay-safe).
     text: result.text,
     streaming: false,
@@ -85,12 +86,20 @@ export function finalizeAssistantMessage(
   return {
     ...state,
     conversationId: result.conversationId ?? state.conversationId,
-    nextId: last?.kind === 'assistant' ? state.nextId : state.nextId + 1,
-    items:
-      last?.kind === 'assistant' && last.streaming
-        ? [...state.items.slice(0, -1), finalized]
-        : [...state.items, finalized],
+    nextId: isStreamingLast ? state.nextId : state.nextId + 1,
+    items: isStreamingLast
+      ? [...state.items.slice(0, -1), finalized]
+      : [...state.items, finalized],
   };
+}
+
+/** Clears an incomplete trailing streaming assistant bubble after a failed turn. */
+export function clearStreamingAssistant(state: MaMaiConversationState): MaMaiConversationState {
+  const last = state.items[state.items.length - 1];
+  if (last?.kind === 'assistant' && last.streaming) {
+    return { ...state, items: state.items.slice(0, -1) };
+  }
+  return state;
 }
 
 /** New topic: divider + fresh conversation context + icebreakers (spec.md §2.3.9). */

@@ -3,6 +3,7 @@ import { parseStructuredBlocks } from '../src/mamai/structuredBlocks';
 import {
   appendAssistantDelta,
   appendUserMessage,
+  clearStreamingAssistant,
   finalizeAssistantMessage,
   initialMaMaiConversation,
   startNewTopic,
@@ -58,5 +59,19 @@ describe('conversation state', () => {
     if (done[0].kind === 'assistant') {
       expect(done[0].structuredBlocks).toHaveLength(1);
     }
+  });
+
+  test('consecutive finalized assistant messages get unique ids and failed streams clear cleanly', () => {
+    let state = initialMaMaiConversation();
+    state = finalizeAssistantMessage(state, { text: '一', structuredBlocks: [], safetyCard: false });
+    state = finalizeAssistantMessage(state, { text: '二', structuredBlocks: [], safetyCard: false });
+    const ids = state.items.map((i) => i.id);
+    expect(new Set(ids).size).toBe(2);
+
+    state = appendAssistantDelta(state, '半截…');
+    expect(state.items).toHaveLength(3);
+    state = clearStreamingAssistant(state);
+    expect(state.items).toHaveLength(2);
+    expect(state.items.every((i) => i.kind === 'assistant' && !i.streaming)).toBe(true);
   });
 });
