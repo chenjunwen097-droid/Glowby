@@ -23,3 +23,8 @@ export {
   useCapsules,
   type CapsuleContextValue,
 } from './CapsuleProvider';
+export {
+  CommonMemoriesProvider,
+  useCommonMemories,
+  type CommonMemoriesContextValue,
+} from './CommonMemoriesProvider';

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { GlassSurface, Screen } from '../../src/components';
-import { useCapsules, useStatusCards } from '../../src/providers';
-import { isCapsuleDelivered } from '../../src/state/capsule';
+import { useCommonMemories } from '../../src/providers';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
 
 const HERO_DARK = require('../../assets/home/hero-scene-dark.png');
@@ -12,20 +12,12 @@ const HERO_LIGHT = require('../../assets/home/hero-scene-light.png');
 export default function ExploreScreen() {
   const mode = useThemeMode();
   const tokens = useThemeTokens(mode);
-  const { myCard, partnerCard } = useStatusCards();
-  const { capsules } = useCapsules();
+  const router = useRouter();
+  const { stats } = useCommonMemories();
   const [inlineHint, setInlineHint] = useState<string | null>(null);
 
-  const statusCount = (myCard ? 1 : 0) + (partnerCard ? 1 : 0);
-  const openedCapsuleCount = capsules.filter(
-    (c) => isCapsuleDelivered(c) && c.capsuleOpenedAt !== null,
-  ).length;
-  const totalCount = statusCount + openedCapsuleCount;
-
   const latestPreview =
-    myCard?.note ??
-    partnerCard?.note ??
-    (openedCapsuleCount > 0 ? '已拆封的情感胶囊已收录进共同回忆' : '还没有珍藏条目，先去写张状态卡吧');
+    stats.latestItem?.body ?? '还没有珍藏条目，先去写张状态卡或拆封欢迎胶囊吧';
 
   return (
     <Screen>
@@ -72,13 +64,13 @@ export default function ExploreScreen() {
         </Pressable>
 
         {/* Card 2: Common Memories (Surface L2) */}
-        <Pressable onPress={() => setInlineHint('共同回忆时间流将在 M2 FE-12 接入')}>
+        <Pressable onPress={() => router.push('/memories' as never)}>
           <GlassSurface level="L2" contentStyle={styles.memoriesCard}>
             <View style={styles.memoriesTop}>
               <Text style={[styles.memoriesTitle, { color: tokens.textPrimary }]}>共同回忆</Text>
               <View style={[styles.countBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
                 <Text style={[styles.countText, { color: tokens.textAccent }]}>
-                  共 {totalCount} 条珍藏
+                  共 {stats.total} 条珍藏
                 </Text>
               </View>
             </View>
@@ -86,16 +78,18 @@ export default function ExploreScreen() {
             <View style={styles.chipRow}>
               <View style={[styles.chip, { borderColor: tokens.l1Border }]}>
                 <Text style={[styles.chipText, { color: tokens.textSecondary }]}>
-                  状态卡片 {statusCount}
+                  状态卡片 {stats.statusCardCount}
                 </Text>
               </View>
               <View style={[styles.chip, { borderColor: tokens.l1Border }]}>
                 <Text style={[styles.chipText, { color: tokens.textSecondary }]}>
-                  情感胶囊 {openedCapsuleCount}
+                  情感胶囊 {stats.capsuleCount}
                 </Text>
               </View>
               <View style={[styles.chip, { borderColor: tokens.l1Border }]}>
-                <Text style={[styles.chipText, { color: tokens.textSecondary }]}>收藏的话 0</Text>
+                <Text style={[styles.chipText, { color: tokens.textSecondary }]}>
+                  收藏的话 {stats.favoriteCount}
+                </Text>
               </View>
             </View>
 
