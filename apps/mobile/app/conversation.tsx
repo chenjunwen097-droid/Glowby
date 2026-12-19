@@ -1,0 +1,656 @@
+import { useMemo, useState } from 'react';
+import {
+  Clipboard,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { Screen } from '../src/components';
+import {
+  MessageComposer,
+  type ComposerToolAction,
+  type ComposerVoiceResult,
+} from '../src/components/composer';
+import {
+  MaMaiSheet,
+  MediaPreviewModal,
+  MessageActionSheet,
+  MessageBubble,
+} from '../src/components/conversation';
+import { useAuth, useCouple } from '../src/providers';
+import {
+  createDemoPartnerMessages,
+  deleteMessageForMe,
+  editMessage,
+  quotePreviewFor,
+  recallMessage,
+  sortMessagesForInvertedList,
+  toggleFavoriteMessage,
+  type ChatMessage,
+  type MessageAction,
+} from '../src/state/partnerChat';
+import { useThemeTokens } from '../src/theme';
+
+const MAMAI_AVATAR = require('../assets/images/mamai-avatar.png');
+
+let localIdCounter = 0;
+function nextLocalId(prefix: string): string {
+  localIdCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${localIdCounter.toString(36)}`;
+}
+
+/**
+ * Partner chat page `/conversation` (`spec.md` §2.3.7).
+ *
+ * Data source: no partner-chat backend is wired yet, so messages come from
+ * the replaceable local demo seed in `src/state/partnerChat.ts` and all
+ * mutations are local. Swapping in the real API replaces the seed/mutation
+ * layer only — MessageBubble/MaMaiSheet stay as-is for FE-09 reuse.
+ * Keyboard handling is delegated to MessageComposer (resize +
+ * keyboard-controller); this page adds no KeyboardAvoidingView/padding.
+ */
+export default function ConversationScreen() {
+  const tokens = useThemeTokens();
+  const router = useRouter();
+  const { user, tier, requestAccess } = useAuth();
+  const { couple } = useCouple();
+
+  const viewerId = user?.id ?? 'me';
+  const partnerId = couple?.partnerId ?? 'partner';
+  const partnerName = couple?.partnerNickname ?? '你的伴侣';
+
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    createDemoPartnerMessages(Date.now(), viewerId, partnerId),
+  );
+  const [draft, setDraft] = useState('');
+  const [quoteTarget, setQuoteTarget] = useState<ChatMessage | null>(null);
+  const [editingTarget, setEditingTarget] = useState<ChatMessage | null>(null);
+  const [actionTarget, setActionTarget] = useState<ChatMessage | null>(null);
+  const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
+  const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
+  const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
+  const [mediationSheetVisible, setMediationSheetVisible] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const visibleMessages = useMemo(
+    () =>
+      sortMessagesForInvertedList(
+        messages.filter(
+          (m) => !(m.deletedForViewerIds ?? []).includes(viewerId),
+        ),
+      ),
+    [messages, viewerId],
+  );
+  const messageById = useMemo(
+    () => new Map(messages.map((m) => [m.id, m])),
+    [messages],
+  );
+
+  const replaceMessage = (next: ChatMessage) => {
+    setMessages((prev) => prev.map((m) => (m.id === next.id ? next : m)));
+  };
+
+  const appendMessage = (message: ChatMessage) => {
+    setMessages((prev) => [...prev, message]);
+  };
+
+  const baseMessage = (): Omit<ChatMessage, 'id' | 'messageType' | 'content'> => ({
+    coupleId: couple?.id ?? 'demo-couple',
+    senderId: viewerId,
+    mediaUrl: null,
+    source: 'chat',
+    mediationSessionId: null,
+    replyToId: quoteTarget?.id ?? null,
+    createdAt: new Date().toISOString(),
+    editedAt: null,
+    recalledAt: null,
+    favoriteAt: null,
+    capsule: null,
+  });
+
+  const handleSendText = (text: string) => {
+    if (editingTarget) {
+      const edited = editMessage(editingTarget, viewerId, text, Date.now());
+      if (!edited) {
+        setNotice('已超过 15 分钟编辑时限，这条消息不能再编辑。');
+      } else {
+        replaceMessage(edited);
+        setNotice(null);
+      }
+      setEditingTarget(null);
+      return;
+    }
+    appendMessage({
+      ...baseMessage(),
+      id: nextLocalId('local-text'),
+      messageType: 'text',
+      content: text,
+    });
+    setQuoteTarget(null);
+    setNotice(null);
+  };
+
+  const handleSendVoice = (voice: ComposerVoiceResult) => {
+    appendMessage({
+      ...baseMessage(),
+      id: nextLocalId('local-voice'),
+      messageType: 'voice',
+      content: null,
+      mediaUrl: voice.uri,
+      voiceDurationSec: Math.max(1, Math.round(voice.durationMs / 1000)),
+      transcript: null,
+    });
+    setQuoteTarget(null);
+  };
+
+  const handleTranscribeVoice = (_voice: ComposerVoiceResult) => {
+    // No STT backend is wired yet; never fabricate a transcript.
+    setNotice('语音转文字服务尚未接入，这段原声没有被发送。');
+  };
+
+  const pickMedia = async (source: 'album' | 'camera') => {
+    try {
+      if (source === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setNotice('需要相机权限才能拍照。');
+          return;
+        }
+      }
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ['images', 'videos'],
+              quality: 0.85,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images', 'videos'],
+              quality: 0.85,
+            });
+      const asset = result.canceled ? undefined : result.assets[0];
+      if (!asset?.uri) {
+        return;
+      }
+      appendMessage({
+        ...baseMessage(),
+        id: nextLocalId('local-media'),
+        messageType: asset.type === 'video' ? 'video' : 'image',
+        content: null,
+        mediaUrl: asset.uri,
+      });
+      setQuoteTarget(null);
+    } catch {
+      setNotice('选择媒体失败，请稍后再试。');
+    }
+  };
+
+  const handleToolAction = (action: ComposerToolAction) => {
+    if (action === 'album' || action === 'camera') {
+      void pickMedia(action);
+    } else if (action === 'file') {
+      setNotice('文件选择尚未接入（缺少文档选择模块），没有发送任何文件。');
+    } else if (action === 'mediation') {
+      setMediationSheetVisible(true);
+    }
+  };
+
+  const sendBilateralInvite = () => {
+    setMediationSheetVisible(false);
+    appendMessage({
+      ...baseMessage(),
+      id: nextLocalId('local-invite'),
+      messageType: 'bilateral_invite',
+      content: '想和你一起进入双边沟通，慢慢把话说清楚。',
+      replyToId: null,
+    });
+    setNotice('已在本机演示流发出双边沟通邀请卡。');
+  };
+
+  const openMaMaiSheet = (context: string | null) => {
+    const decision = requestAccess('mamai_chat', '/conversation');
+    if (decision.outcome !== 'allow' && decision.outcome !== 'sandbox') {
+      return;
+    }
+    setMaMaiContext(context);
+    setMaMaiSheetVisible(true);
+  };
+
+  const handleAction = (action: MessageAction, message: ChatMessage) => {
+    setActionTarget(null);
+    const now = Date.now();
+    switch (action) {
+      case 'mamai_chat':
+        openMaMaiSheet(
+          `跟麦麦聊这句：${quotePreviewFor(message, viewerId, now)}`,
+        );
+        break;
+      case 'response_guidance':
+        openMaMaiSheet(
+          `回应引导：${quotePreviewFor(message, viewerId, now)}`,
+        );
+        break;
+      case 'reply':
+        setEditingTarget(null);
+        setQuoteTarget(message);
+        break;
+      case 'copy':
+        if (message.content) {
+          Clipboard.setString(message.content);
+          setNotice('已复制。');
+        }
+        break;
+      case 'edit':
+        setQuoteTarget(null);
+        setEditingTarget(message);
+        setDraft(message.content ?? '');
+        break;
+      case 'favorite':
+        replaceMessage(toggleFavoriteMessage(message, now));
+        setNotice(message.favoriteAt ? '已取消收藏。' : '已收藏到共同回忆。');
+        break;
+      case 'recall': {
+        const recalled = recallMessage(message, viewerId, now);
+        if (recalled) {
+          replaceMessage(recalled);
+          setNotice(null);
+        } else {
+          setNotice(
+            message.messageType === 'capsule'
+              ? '已投递的情感胶囊不能撤回。'
+              : '已超过 2 分钟撤回时限。',
+          );
+        }
+        break;
+      }
+      case 'delete':
+        replaceMessage(deleteMessageForMe(message, viewerId));
+        setNotice('已为你删除这条消息，对方不受影响。');
+        break;
+      case 'understanding_feedback':
+        break;
+    }
+  };
+
+  if (tier !== 'paired' || !couple) {
+    return (
+      <Screen safeAreaBottom>
+        <View style={styles.gateWrap}>
+          <Pressable
+            accessibilityLabel="返回"
+            onPress={() => router.back()}
+            style={styles.backRow}
+          >
+            <Text style={[styles.backText, { color: tokens.textAccent }]}>
+              ‹ 返回
+            </Text>
+          </Pressable>
+          <Text style={[styles.gateTitle, { color: tokens.textPrimary }]}>
+            伴侣聊天
+          </Text>
+          <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>
+            {tier === 'guest'
+              ? '登录并完成配对后，即可与伴侣开启实时聊天。'
+              : '完成 6 位邀请码配对后，即可与伴侣实时聊天。'}
+          </Text>
+          <Pressable
+            accessibilityLabel={tier === 'guest' ? '去登录' : '去配对'}
+            onPress={() =>
+              router.push(
+                (tier === 'guest'
+                  ? '/(auth)/login?next=%2Fconversation'
+                  : '/pairing') as never,
+              )
+            }
+            style={[styles.gateButton, { backgroundColor: tokens.tabBarActiveBg }]}
+          >
+            <Text style={[styles.gateButtonText, { color: tokens.textAccent }]}>
+              {tier === 'guest' ? '去登录' : '去配对'}
+            </Text>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <View style={styles.root}>
+        {/* Partner header: stays visible above the MaMaiSheet drawer. */}
+        <View
+          style={[styles.header, { borderBottomColor: tokens.l1Border }]}
+        >
+          <Pressable
+            accessibilityLabel="返回"
+            onPress={() => router.back()}
+            style={styles.headerBack}
+          >
+            <Text style={[styles.backText, { color: tokens.textAccent }]}>
+              ‹
+            </Text>
+          </Pressable>
+          <View style={[styles.avatarBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
+            {couple.partnerAvatarUrl ? (
+              <Image
+                source={{ uri: couple.partnerAvatarUrl }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <Text style={[styles.avatarLetter, { color: tokens.textAccent }]}>
+                {(partnerName.trim()[0] ?? 'T').toUpperCase()}
+              </Text>
+            )}
+            {/* Presence dot: realtime presence is not wired yet, so this is
+                a neutral marker, not a claim that the partner is online. */}
+            <View
+              style={[styles.presenceDot, { backgroundColor: tokens.textSecondary }]}
+            />
+          </View>
+          <View style={styles.headerMeta}>
+            <Text
+              numberOfLines={1}
+              style={[styles.headerName, { color: tokens.textPrimary }]}
+            >
+              {partnerName}
+            </Text>
+            <Text style={[styles.headerSub, { color: tokens.textSecondary }]}>
+              你的伴侣
+            </Text>
+          </View>
+          <Pressable
+            accessibilityLabel="打开麦麦"
+            onPress={() => openMaMaiSheet(null)}
+            style={[styles.mamaiButton, { backgroundColor: tokens.tabBarActiveBg }]}
+          >
+            <Image source={MAMAI_AVATAR} style={styles.mamaiAvatar} resizeMode="contain" />
+          </Pressable>
+        </View>
+
+        <Text style={[styles.demoBanner, { color: tokens.textSecondary }]}>
+          本机演示数据源 · 后端接入后替换，消息不会同步给对方
+        </Text>
+        {notice ? (
+          <Text style={[styles.notice, { color: tokens.textAccent }]}>
+            {notice}
+          </Text>
+        ) : null}
+
+        <FlatList
+          inverted
+          data={visibleMessages}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => (
+            <MessageBubble
+              message={item}
+              viewerId={viewerId}
+              partnerName={partnerName}
+              quotedMessage={
+                item.replyToId ? (messageById.get(item.replyToId) ?? null) : null
+              }
+              onLongPress={setActionTarget}
+              onQuoteReply={(message) => {
+                setEditingTarget(null);
+                setQuoteTarget(message);
+              }}
+              onPressMedia={setMediaTarget}
+              onPressCapsule={() =>
+                setNotice('情感胶囊拆封在胶囊页完成，拆封前内容保持封存。')
+              }
+              onPressInvite={() =>
+                setNotice('双边调解室将在 FE-09 接入。')
+              }
+              onRequestTranscript={() =>
+                setNotice('语音转文字服务尚未接入。')
+              }
+            />
+          )}
+        />
+
+        {quoteTarget || editingTarget ? (
+          <View
+            style={[
+              styles.quoteBar,
+              {
+                backgroundColor: tokens.overlayOpaqueBg,
+                borderTopColor: tokens.l1Border,
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[styles.quoteBarText, { color: tokens.textSecondary }]}
+            >
+              {editingTarget
+                ? `编辑消息：${quotePreviewFor(editingTarget, viewerId, Date.now())}`
+                : `引用：${quotePreviewFor(quoteTarget as ChatMessage, viewerId, Date.now())}`}
+            </Text>
+            <Pressable
+              accessibilityLabel="取消引用或编辑"
+              onPress={() => {
+                setQuoteTarget(null);
+                if (editingTarget) {
+                  setEditingTarget(null);
+                  setDraft('');
+                }
+              }}
+            >
+              <Text style={[styles.quoteBarClose, { color: tokens.textAccent }]}>
+                ✕
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <MessageComposer
+          value={draft}
+          onChangeText={setDraft}
+          onSendText={handleSendText}
+          onSendVoice={handleSendVoice}
+          onTranscribeVoice={handleTranscribeVoice}
+          onToolAction={handleToolAction}
+          placeholder={editingTarget ? '编辑这条消息…' : '说点什么…'}
+        />
+      </View>
+
+      <MaMaiSheet
+        visible={maMaiSheetVisible}
+        onClose={() => setMaMaiSheetVisible(false)}
+      >
+        {/* FE-08 (#14) content slot: SSE stream + AgentComposer land here. */}
+        <View style={styles.sheetSlot}>
+          {maMaiContext ? (
+            <Text style={[styles.sheetContext, { color: tokens.textSecondary }]}>
+              {maMaiContext}
+            </Text>
+          ) : null}
+          <Text style={[styles.sheetPlaceholder, { color: tokens.textSecondary }]}>
+            麦麦对话内容区由 FE-08 接入；此处仅保留抽屉宿主壳与上下文入口，
+            不会把这句话发给伴侣。
+          </Text>
+        </View>
+      </MaMaiSheet>
+
+      <MessageActionSheet
+        message={actionTarget}
+        viewerId={viewerId}
+        onClose={() => setActionTarget(null)}
+        onAction={handleAction}
+        onUnderstandingFeedback={(label, message) => {
+          replaceMessage({ ...message, understandingFeedback: label });
+          setActionTarget(null);
+          setNotice('已记录你的理解反馈。');
+        }}
+      />
+
+      <MediaPreviewModal
+        message={mediaTarget}
+        onClose={() => setMediaTarget(null)}
+      />
+
+      <Modal
+        visible={mediationSheetVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setMediationSheetVisible(false)}
+      >
+        <View style={styles.modalRoot}>
+          <Pressable
+            accessibilityLabel="关闭双边沟通选项"
+            onPress={() => setMediationSheetVisible(false)}
+            style={styles.modalBackdrop}
+          />
+          <View
+            style={[
+              styles.mediationSheet,
+              {
+                backgroundColor: tokens.overlayOpaqueBg,
+                borderColor: tokens.l1Border,
+              },
+            ]}
+          >
+            <Text style={[styles.mediationTitle, { color: tokens.textPrimary }]}>
+              双边沟通
+            </Text>
+            <Pressable
+              accessibilityLabel="自己先用"
+              onPress={() => {
+                setMediationSheetVisible(false);
+                setNotice('双边调解室将在 FE-09 接入，不会发出邀请卡。');
+              }}
+              style={styles.mediationRow}
+            >
+              <Text style={[styles.mediationText, { color: tokens.textPrimary }]}>
+                自己先用
+              </Text>
+              <Text style={[styles.mediationSub, { color: tokens.textSecondary }]}>
+                不发邀请卡，先在调解视角整理表达
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel={`邀请 ${partnerName} 一起进入`}
+              onPress={sendBilateralInvite}
+              style={styles.mediationRow}
+            >
+              <Text style={[styles.mediationText, { color: tokens.textPrimary }]}>
+                邀请 {partnerName} 一起进入
+              </Text>
+              <Text style={[styles.mediationSub, { color: tokens.textSecondary }]}>
+                向主聊天发送一张柔和的邀请卡
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="取消"
+              onPress={() => setMediationSheetVisible(false)}
+              style={styles.mediationRow}
+            >
+              <Text style={[styles.mediationText, { color: tokens.textSecondary }]}>
+                取消
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  headerBack: { width: 32, alignItems: 'center' },
+  backRow: { paddingVertical: 8 },
+  backText: { fontSize: 22, fontWeight: '700' },
+  avatarBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarImage: { width: 42, height: 42, borderRadius: 21 },
+  avatarLetter: { fontSize: 17, fontWeight: '700' },
+  presenceDot: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  headerMeta: { flex: 1, gap: 1 },
+  headerName: { fontSize: 16, fontWeight: '700' },
+  headerSub: { fontSize: 11 },
+  mamaiButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mamaiAvatar: { width: 36, height: 36 },
+  demoBanner: {
+    fontSize: 11,
+    textAlign: 'center',
+    paddingTop: 8,
+    paddingHorizontal: 16,
+  },
+  notice: {
+    fontSize: 12,
+    textAlign: 'center',
+    paddingTop: 6,
+    paddingHorizontal: 16,
+  },
+  listContent: { paddingVertical: 12 },
+  quoteBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderTopWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  quoteBarText: { flex: 1, fontSize: 12 },
+  quoteBarClose: { fontSize: 14, fontWeight: '700' },
+  sheetSlot: { gap: 12 },
+  sheetContext: { fontSize: 13, lineHeight: 19 },
+  sheetPlaceholder: { fontSize: 13, lineHeight: 20 },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  mediationSheet: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 4,
+  },
+  mediationTitle: { fontSize: 16, fontWeight: '700', paddingVertical: 8 },
+  mediationRow: { paddingVertical: 12, gap: 3 },
+  mediationText: { fontSize: 15, fontWeight: '600' },
+  mediationSub: { fontSize: 12 },
+  gateWrap: { paddingHorizontal: 22, paddingTop: 16, gap: 14 },
+  gateTitle: { fontSize: 24, fontWeight: '700' },
+  gateSub: { fontSize: 14, lineHeight: 21 },
+  gateButton: {
+    alignSelf: 'flex-start',
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+  },
+  gateButtonText: { fontSize: 14, fontWeight: '700' },
+});
