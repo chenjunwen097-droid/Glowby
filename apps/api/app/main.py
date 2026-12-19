@@ -62,6 +62,7 @@ def dispatch(req,path,d,pending,callbacks):
         return dict(user=profile.profile(u,d),relationship=relationship(m))
     if path=='me/export' and d is None: return profile.export(u,req.query_params)
     if path=='me/delete' and d is not None: return profile.close_account(u,m,d)
+    if path=='me/password' and d is not None: return profile.change_password(u,d)
     if path=='media/presign' and d and d.get('download_avatar') is True:
         return media.avatar_download(u,m,d)
     if path=='media/presign' and d and d.get('avatar') is True:
@@ -69,7 +70,7 @@ def dispatch(req,path,d,pending,callbacks):
         return media.presign('avatar-'+u,u,d)
     if path.startswith('couples/') and d is not None:
         result=pair(path[8:],u,d)
-        if path=='couples/invite': return result
+        if path in ('couples/invite','couples/invite/active'): return result
         current=membership(u)
         return relationship(current)
     key=req.headers.get('idempotency-key')
@@ -115,7 +116,7 @@ def transaction(req,path,d):
             db.commit()
         except HTTPException:
             # Persist failed challenge counters and refresh-family revocations.
-            if path.startswith('auth/') or path in ('couples/join','me/delete'): db.commit()
+            if path.startswith('auth/') or path in ('couples/join','me/delete','me/password'): db.commit()
             else: db.rollback()
             raise
         except Exception:

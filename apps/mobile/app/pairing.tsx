@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -20,6 +21,7 @@ export default function PairingScreen() {
   const { user, tier, couple, setCouple, refreshRelationship } = useAuth();
 
   const [myInviteCode, setMyInviteCode] = useState<string | null>(null);
+  const [myInviteExpiresAt, setMyInviteExpiresAt] = useState<string | null>(null);
   const [partnerCode, setPartnerCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -30,12 +32,60 @@ export default function PairingScreen() {
   const cooldown = couple?.cooldown ?? null;
   const bindCheck = canBindNewPartner(cooldown);
 
+  const inviteStorageKey = user ? `timemate.invite.${user.id}` : null;
+  const persistInvite = useCallback(
+    async (code: string | null, expiresAt: string | null) => {
+      if (!inviteStorageKey) return;
+      try {
+        if (code) {
+          await SecureStore.setItemAsync(inviteStorageKey, JSON.stringify({ code, expiresAt }));
+        } else {
+          await SecureStore.deleteItemAsync(inviteStorageKey);
+        }
+      } catch {}
+    },
+    [inviteStorageKey],
+  );
+  const clearInvite = useCallback(() => {
+    setMyInviteCode(null);
+    setMyInviteExpiresAt(null);
+    void persistInvite(null, null);
+  }, [persistInvite]);
+
+  // Restore a previously generated invite (leaving the page / restarting no
+  // longer loses it) and confirm with the backend it is still the active one;
+  // regenerating would invalidate the code already sent to the partner.
+  const restoreInvite = useCallback(async () => {
+    if (!inviteStorageKey || couple) return;
+    try {
+      const raw = await SecureStore.getItemAsync(inviteStorageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { code?: string; expiresAt?: string | null };
+      if (!saved.code || (saved.expiresAt && Date.parse(saved.expiresAt) <= Date.now())) {
+        clearInvite();
+        return;
+      }
+      const client = getConfiguredAuthClient();
+      if (client) {
+        const active = await client.getActiveInvite().catch(() => null);
+        if (active && !active.active) {
+          clearInvite();
+          return;
+        }
+        if (active?.expiresAt) saved.expiresAt = active.expiresAt;
+      }
+      setMyInviteCode(saved.code);
+      setMyInviteExpiresAt(saved.expiresAt ?? null);
+    } catch {}
+  }, [inviteStorageKey, couple, clearInvite]);
+
   // Sync latest relationship state whenever the screen gains focus.
   useFocusEffect(
     useCallback(() => {
       if (tier === 'guest') return;
       void refreshRelationship();
-    }, [tier, refreshRelationship]),
+      void restoreInvite();
+    }, [tier, refreshRelationship, restoreInvite]),
   );
 
   // Poll GET /api/v1/me while an invite code is waiting for the partner to join.
@@ -46,13 +96,13 @@ export default function PairingScreen() {
     const timer = setInterval(() => {
       void refreshRelationship().then((nextCouple) => {
         if (nextCouple && nextCouple.cooldown.status !== 'released') {
-          setMyInviteCode(null);
+          clearInvite();
           setNotice('已成功与伴侣配对！');
         }
       });
     }, 3000);
     return () => clearInterval(timer);
-  }, [tier, myInviteCode, couple, refreshRelationship]);
+  }, [tier, myInviteCode, couple, refreshRelationship, clearInvite]);
 
   if (tier === 'guest') {
     return (
@@ -107,8 +157,10 @@ export default function PairingScreen() {
 
   const handleGenerateInvite = () =>
     runPairingAction(async (client) => {
-      const { code } = await client.createInvite();
+      const { code, expiresAt } = await client.createInvite();
       setMyInviteCode(code);
+      setMyInviteExpiresAt(expiresAt);
+      await persistInvite(code, expiresAt);
     });
 
   const handleConfirmPair = (confirmReleaseCoupleId?: string) => {
@@ -124,7 +176,7 @@ export default function PairingScreen() {
       const relationship = await client.joinCouple(partnerCode.trim(), confirmReleaseCoupleId);
       setCouple(relationshipToCoupleInfo(relationship, null));
       setPartnerCode('');
-      setMyInviteCode(null);
+      clearInvite();
       setConfirmEarlyReleaseOpen(false);
       setNotice('已成功与伴侣配对！');
     });
@@ -187,7 +239,23 @@ export default function PairingScreen() {
                 </Text>
                 <Text style={[styles.hint, { color: tokens.textSecondary }]}>
                   24 小时内有效，单次使用
+                  {myInviteExpiresAt
+                    ? ` · 有效期至 ${new Date(myInviteExpiresAt).toLocaleString('zh-CN')}`
+                    : ''}
                 </Text>
+                <Pressable
+                  onPress={() =>
+                    void Share.share({
+                      title: 'TimeMate 邀请码',
+                      message: `来 TimeMate 和我配对吧，我的 6 位邀请码是 ${myInviteCode}（24 小时内有效，单次使用）`,
+                    }).catch(() => {})
+                  }
+                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border, paddingHorizontal: 20 }]}
+                >
+                  <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
+                    分享邀请码
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
 

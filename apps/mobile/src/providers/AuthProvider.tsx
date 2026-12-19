@@ -16,7 +16,12 @@ import {
   type AccessTier,
   type ProtectedAction,
 } from '../auth/permissions';
-import { getConfiguredAuthClient, relationshipToCoupleInfo } from '../auth/authClient';
+import {
+  getConfiguredAuthClient,
+  registerAuthExpiredHandler,
+  relationshipToCoupleInfo,
+} from '../auth/authClient';
+import { ApiError } from '../transport/apiClient';
 import { restoreSession } from '../auth/sessionRestore';
 import type { AuthTokens, CoupleInfo, UserProfile } from '../contracts/api';
 import { createGuestSandboxStore, type GuestSandboxStore } from '../state/guestSandbox';
@@ -46,7 +51,9 @@ export interface AuthContextValue {
   signOut: () => Promise<void>;
   refreshRelationship: () => Promise<CoupleInfo | null>;
   setCouple: (couple: CoupleInfo | null) => void;
-  updateProfile: (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => void;
+  updateProfile: (
+    patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl' | 'avatarKey' | 'gender'>>,
+  ) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -74,6 +81,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const guestSandbox = guestSandboxRef.current;
 
   const tokenStorageRef = useRef(createSecureTokenStorage());
+
+  // Session revoked/expired mid-use (refresh 401): drop the in-memory login
+  // state immediately instead of showing a fake logged-in UI (AUDIT-08 F-1).
+  useEffect(
+    () =>
+      registerAuthExpiredHandler(() => {
+        authGenerationRef.current += 1;
+        guestSandbox.reset();
+        setUser(null);
+        setCouple(null);
+        coupleRef.current = null;
+        setGatePrompt(null);
+        setSessionUnreachable(false);
+      }),
+    [guestSandbox],
+  );
 
   // Cold-start restore (BUG-014): stored tokens + GET /me decide the
   // initial tier. Children stay gated while restoring so a logged-in
@@ -232,14 +255,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setCouple(nextCouple);
       coupleRef.current = nextCouple;
       return nextCouple;
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        // Session is gone server-side; do not keep a fake login state.
+        setUser(null);
+        setCouple(null);
+        coupleRef.current = null;
+        return null;
+      }
       // Transient network errors never clear an active session.
       return null;
     }
   }, []);
 
   const updateProfile = useCallback(
-    (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl'>>) => {
+    (patch: Partial<Pick<UserProfile, 'nickname' | 'avatarUrl' | 'avatarKey' | 'gender'>>) => {
       setUser((prev) => (prev ? { ...prev, ...patch } : null));
     },
     [],

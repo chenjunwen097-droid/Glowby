@@ -1,6 +1,6 @@
 import hmac
 
-from .accounts import check, digest, limit, now, password
+from .accounts import check, digest, issue, limit, now, password
 from .db import one, rows, run
 from .shared import visible
 
@@ -15,6 +15,9 @@ def profile(u, data=None):
             name=data["nickname"].strip()
             check(1<=len(name)<=48)
             run("update users set nickname=? where id=?",name,u)
+        if "gender" in data:
+            check(data["gender"] in (None,"female","male","other"),422)
+            run("update users set gender=? where id=?",data["gender"],u)
         if "avatar_key" in data:
             key=data["avatar_key"]
             if key is not None:
@@ -22,7 +25,7 @@ def profile(u, data=None):
                 check(run("""update uploads set verified=1 where object_key=? and owner_id=?
                         and (verified=1 or expires_at>?)""",key,u,now()).rowcount,422)
             run("update users set avatar_key=? where id=?",key,u)
-    return one("""select id,email,nickname,avatar_key,vocal_emotion_enabled,
+    return one("""select id,email,nickname,avatar_key,gender,vocal_emotion_enabled,
                room_copresence_enabled from users where id=?""",u)
 
 
@@ -55,3 +58,15 @@ def close_account(u,m,data):
     run("""update users set email=?,password_hash='',nickname='',avatar_key=null,avatar_url=null,
         gender=null,email_verified_at=null,deleted_at=?,version=version+1 where id=?""","deleted-"+u,now(),u)
     return {"deleted":True}
+
+
+def change_password(u,data):
+    """Current-password change (AUDIT-08): revokes every refresh family and
+    bumps the token version, then issues a fresh session for this device."""
+    account=one("select * from users where id=?",u)
+    expected=account["password_hash"]
+    limit("change-password:"+u,5)
+    check(hmac.compare_digest(password(data["current_password"],expected.split(":")[0]),expected),403)
+    run("update users set password_hash=?,version=version+1 where id=?",password(data["new_password"]),u)
+    run("delete from refresh_tokens where user_id=?",u)
+    return issue(one("select * from users where id=?",u))

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -37,7 +37,15 @@ export default function RegisterScreen() {
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = setTimeout(() => setCooldownSec((v) => Math.max(0, v - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSec]);
 
   const safeNext = sanitizeNextPath(next);
 
@@ -68,6 +76,8 @@ export default function RegisterScreen() {
       if (!codeSent) {
         await client.register(trimmedEmail, password, trimmedName);
         setCodeSent(true);
+        setCooldownSec(60);
+        setNotice('验证码已发送到邮箱，15 分钟内有效。若该邮箱已注册，将不会收到验证码，请直接登录或使用忘记密码。');
         return;
       }
       if (!isValidVerificationCode(code)) {
@@ -90,6 +100,34 @@ export default function RegisterScreen() {
     }
   };
 
+  const handleResend = async () => {
+    if (cooldownSec > 0 || submitting) return;
+    const client = getConfiguredAuthClient();
+    if (!client) {
+      setError(BACKEND_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await client.register(email.trim(), password, nickname.trim());
+      setCooldownSec(60);
+      setNotice('验证码已重新发送。若一直收不到，该邮箱可能已注册，请直接登录或使用忘记密码。');
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRestart = () => {
+    setCodeSent(false);
+    setCode('');
+    setError(null);
+    setNotice(null);
+    setCooldownSec(0);
+  };
+
   return (
     <Screen safeAreaBottom>
       <KeyboardAwareScrollView
@@ -106,6 +144,7 @@ export default function RegisterScreen() {
           <TextInput
             value={nickname}
             onChangeText={setNickname}
+            editable={!codeSent}
             placeholder="怎么称呼你"
             placeholderTextColor={tokens.textSecondary}
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
@@ -115,6 +154,7 @@ export default function RegisterScreen() {
           <TextInput
             value={email}
             onChangeText={setEmail}
+            editable={!codeSent}
             placeholder="you@example.com"
             placeholderTextColor={tokens.textSecondary}
             autoCapitalize="none"
@@ -126,6 +166,7 @@ export default function RegisterScreen() {
           <TextInput
             value={password}
             onChangeText={setPassword}
+            editable={!codeSent}
             placeholder="至少 8 位密码"
             placeholderTextColor={tokens.textSecondary}
             secureTextEntry
@@ -149,6 +190,28 @@ export default function RegisterScreen() {
             </>
           ) : null}
 
+          {notice ? (
+            <Text style={[styles.notice, { color: tokens.textSecondary }]}>{notice}</Text>
+          ) : null}
+          {codeSent ? (
+            <>
+              <Pressable onPress={() => void handleResend()} disabled={cooldownSec > 0 || submitting}>
+                <Text style={[styles.linkText, { color: tokens.textAccent }]}>
+                  {cooldownSec > 0 ? `重新发送验证码（${cooldownSec}s）` : '重新发送验证码'}
+                </Text>
+              </Pressable>
+              <Pressable onPress={handleRestart}>
+                <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
+                  邮箱填错了？换邮箱重新填写
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => router.replace('/(auth)/forgot-password' as never)}>
+                <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
+                  已注册但忘了密码？去找回密码
+                </Text>
+              </Pressable>
+            </>
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Pressable onPress={handleRegister} disabled={submitting} style={styles.ctaWrap}>
@@ -193,6 +256,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   error: { color: '#F28B82', fontSize: 13 },
+  notice: { fontSize: 13, lineHeight: 19 },
+  linkText: { fontSize: 13, fontWeight: '500', paddingVertical: 2 },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },

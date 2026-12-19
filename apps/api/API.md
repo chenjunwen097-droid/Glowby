@@ -8,10 +8,12 @@
 |---|---|---|
 | POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code |
 | POST auth/verify、login、reset、refresh | verify 用 email 和 code；login 用 email 和 password；reset 用 email、code、password（未验证邮箱也可凭码重置并完成验证）；refresh 用 refresh_token | access_token、refresh_token、user_id 字符串。刷新并发时第二次请求 409 |
-| GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、两个开关 0/1。relationship 为关系对象或 null |
+| GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、gender（female/male/other 或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、gender、两个开关 0/1。relationship 为关系对象或 null |
 | GET me/export | 可选 limit（1–500，默认 100）、offset，应用于 messages、private_chat、media | user、messages（本人发送，未拆胶囊仍隐藏）、private_chat、preferences、status、media（对象键列表）。不包含原始文件 |
 | POST me/delete | password、confirm 固定 DELETE | deleted 为 true。配对或冷静期内返回 409。注销删除私聊、偏好、认证记录并匿名化账号，媒体异步清理 |
-| POST couples/invite | 空对象 | code 六位字符串 |
+| POST me/password | current_password、new_password（8–256 字符） | 新 access_token/refresh_token/user_id。当前密码错误 403；成功后旧会话全部失效 |
+| POST couples/invite | 空对象 | code 六位字符串、expires_at（Unix 整秒，24 小时） |
+| POST couples/invite/active | 空对象 | active 布尔、expires_at（无有效邀请码时为 null）。邀请码本身只存摘要、不可回查明文，客户端本地保存生成时的 code |
 | POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1） |
 
 ## 消息与媒体

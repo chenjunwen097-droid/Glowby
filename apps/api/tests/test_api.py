@@ -275,8 +275,10 @@ class Flow(unittest.TestCase):
         run('delete from limits')
         code=self.post('auth/register',data=dict(first,password='changed2'))['dev_code']
         self.post('auth/verify',data=dict(email=email,code=code))
-        self.post('auth/login',data=first)
-        self.post('auth/login',data=dict(first,password='changed2'),status=401)
+        # AUDIT-08 F-3: unverified re-registration replaces the abandoned first
+        # password (emailed code proves mailbox ownership); newest password logs in.
+        self.post('auth/login',data=first,status=401)
+        self.post('auth/login',data=dict(first,password='changed2'))
         a,b=self.signup(),self.signup()
         with patch('app.accounts.secrets.randbelow',side_effect=[123456,123456,654321]):
             self.assertEqual(self.post('couples/invite',a)['code'],'123456')

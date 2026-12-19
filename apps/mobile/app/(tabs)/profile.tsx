@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   getProfileAvatarLetter,
@@ -93,7 +93,9 @@ export default function ProfileScreen() {
         <Pressable onPress={handleProfileCardPress}>
           <GlassSurface level="L2" contentStyle={styles.profileCard}>
             <View style={[styles.avatarBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
-              {user ? (
+              {user?.avatarUrl ? (
+                <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
+              ) : user ? (
                 <Text style={[styles.avatarLetter, { color: tokens.textAccent }]}>
                   {avatarLetter}
                 </Text>
@@ -246,9 +248,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 999 },
   avatarLetter: { fontSize: 18, fontWeight: '700' },
   profileInfo: { flex: 1, gap: 3 },
   nickname: { fontSize: 17, fontWeight: '700' },
