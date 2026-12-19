@@ -1,6 +1,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
 import { GlassSurface, Screen } from '../../src/components';
 import { useCommonMemories } from '../../src/providers';
 import { ROOM_OVERVIEW_COVER } from '../../src/room/roomAssets';
@@ -52,7 +53,10 @@ export default function ExploreScreen() {
               <Text style={[styles.roomSub, { color: tokens.textSecondary }]}>
                 2400K 深夜暖灯书房、暗房冲印与 30 张双人共享照片墙
               </Text>
-              <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>推门进入 →</Text>
+              <View style={styles.ctaLinkRow}>
+                <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>推门进入</Text>
+                <ArrowRight size={15} color={tokens.textAccent} strokeWidth={2.2} />
+              </View>
             </View>
           </GlassSurface>
         </Pressable>
@@ -98,7 +102,10 @@ export default function ExploreScreen() {
               {latestPreview}
             </Text>
 
-            <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>翻开回忆 →</Text>
+            <View style={styles.ctaLinkRow}>
+                <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>翻开回忆</Text>
+                <ArrowRight size={15} color={tokens.textAccent} strokeWidth={2.2} />
+              </View>
           </GlassSurface>
         </Pressable>
       </ScrollView>
@@ -170,5 +177,6 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 11, fontWeight: '500' },
   previewText: { fontSize: 13, lineHeight: 19 },
-  ctaLink: { fontSize: 14, fontWeight: '700', marginTop: 2 },
+  ctaLinkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  ctaLink: { fontSize: 14, fontWeight: '700' },
 });

@@ -13,11 +13,20 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
-import { CircleX, PenLine, X } from 'lucide-react-native';
+import { ChevronRight, CircleX, Heart, PenLine, X } from 'lucide-react-native';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import {
+  DangerButton,
+  DollGlowDot,
+  GhostButton,
+  GlassSurface,
+  IconButton,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { AdaptiveStatusPhoto } from '../../src/components/AdaptiveStatusPhoto';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
@@ -249,28 +258,14 @@ export default function HomeScreen() {
                 选一张照片和心情，分享你的状态
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
+            <PrimaryButton
+              compact
+              label="写下此刻心情"
               accessibilityLabel="写下此刻心情"
+              trailingIcon={ChevronRight}
               onPress={() => router.push('/emotion/card' as never)}
-              style={[
-                styles.heroCtaWrap,
-                { shadowColor: tokens.ctaBloomColor },
-              ]}
-            >
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.heroCta}
-              >
-                <View
-                  pointerEvents="none"
-                  style={[styles.heroCtaHighlight, { backgroundColor: tokens.ctaHighlight }]}
-                />
-                <Text style={styles.heroCtaText}>写下此刻心情 ›</Text>
-              </LinearGradient>
-            </Pressable>
+              style={styles.heroCtaWrap}
+            />
           </View>
           <View style={styles.heroArtWrap}>
             <Image
@@ -292,15 +287,14 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
-            <Pressable
-              accessibilityRole="button"
+            <GhostButton
+              compact
+              label="本机演示 · 不会同步 · 48 小时后下线"
+              trailingIcon={ChevronRight}
+              color={tokens.textSecondary}
               accessibilityLabel="写状态卡，本机演示不会同步，48 小时后下线"
               onPress={() => router.push('/emotion/card' as never)}
-            >
-              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-                本机演示 · 不会同步 · 48 小时后下线 ›
-              </Text>
-            </Pressable>
+            />
           </View>
 
           {layout === 'empty' ? (
@@ -407,9 +401,12 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
-            <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-              轻轻开始就好 <Text style={{ color: tokens.textAccent }}>♡</Text>
-            </Text>
+            <View style={styles.sectionMetaRow}>
+              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
+                轻轻开始就好
+              </Text>
+              <Heart size={13} color={tokens.textAccent} strokeWidth={2} />
+            </View>
           </View>
 
           <View style={styles.pairRow}>
@@ -481,22 +478,13 @@ export default function HomeScreen() {
                 borderRadius={24}
                 contentStyle={styles.modalCard}
               >
-                <Pressable
-                  accessibilityLabel="收起状态卡片"
-                  accessibilityRole="button"
-                  hitSlop={8}
+                <IconButton
+                  icon={X}
+                  label="收起状态卡片"
+                  size={30}
                   onPress={closeSelectedCard}
-                  style={({ pressed }) => [
-                    styles.modalDismissIcon,
-                    {
-                      backgroundColor: tokens.overlayOpaqueBg,
-                      borderColor: tokens.l1Border,
-                    },
-                    pressed && styles.modalBtnPressed,
-                  ]}
-                >
-                  <X size={18} color={tokens.textSecondary} />
-                </Pressable>
+                  style={styles.modalDismissIcon}
+                />
                 <View style={styles.modalHeader}>
                   <Image
                     source={EMOTION_ASSETS[selectedCard.card.emotion]}
@@ -530,62 +518,37 @@ export default function HomeScreen() {
               <View style={styles.modalActions}>
                 {selectedCard.isOwn ? (
                   <>
-                    <Pressable
-                      accessibilityRole="button"
+                    <DangerButton
                       accessibilityLabel="取消状态"
+                      label="取消状态"
+                      icon={CircleX}
+                      flex
+                      height={48}
+                      style={styles.modalActionBtn}
                       onPress={() => setConfirmingRemove(true)}
-                      style={({ pressed }) => [
-                        styles.modalActionBtn,
-                        {
-                          backgroundColor: tokens.overlayOpaqueBg,
-                          borderColor: tokens.l1Border,
-                        },
-                        pressed && styles.modalBtnPressed,
-                      ]}
-                    >
-                      <CircleX size={18} color="#F28B82" />
-                      <Text style={styles.modalCancelText}>取消状态</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
+                    />
+                    <SecondaryButton
                       accessibilityLabel="更换状态"
+                      label="更换状态"
+                      icon={PenLine}
+                      flex
+                      height={48}
+                      style={styles.modalActionBtn}
                       onPress={() => {
                         closeSelectedCard();
                         router.push('/emotion/card' as never);
                       }}
-                      style={({ pressed }) => [
-                        styles.modalActionBtn,
-                        {
-                          backgroundColor: tokens.overlayOpaqueBg,
-                          borderColor: tokens.l1Border,
-                        },
-                        pressed && styles.modalBtnPressed,
-                      ]}
-                    >
-                      <PenLine size={18} color={tokens.textAccent} />
-                      <Text style={[styles.modalActionText, { color: tokens.textAccent }]}>
-                        更换状态
-                      </Text>
-                    </Pressable>
+                    />
                   </>
                 ) : (
-                  <Pressable
-                    accessibilityRole="button"
+                  <SecondaryButton
                     accessibilityLabel="关闭状态卡片"
+                    label="关闭"
+                    flex
+                    height={48}
+                    style={styles.modalActionBtn}
                     onPress={closeSelectedCard}
-                    style={({ pressed }) => [
-                      styles.modalActionBtn,
-                      {
-                        backgroundColor: tokens.overlayOpaqueBg,
-                        borderColor: tokens.l1Border,
-                      },
-                      pressed && styles.modalBtnPressed,
-                    ]}
-                  >
-                    <Text style={[styles.modalActionText, { color: tokens.textPrimary }]}>
-                      关闭
-                    </Text>
-                  </Pressable>
+                  />
                 )}
               </View>
             </View>
@@ -615,41 +578,25 @@ export default function HomeScreen() {
               这只会撤下首页的当前状态展示（本机演示），不会同步给 TA。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
-                accessibilityRole="button"
+              <SecondaryButton
                 accessibilityLabel="取消撤下"
+                label="取消"
+                flex
+                height={48}
+                style={styles.modalActionBtn}
                 onPress={() => setConfirmingRemove(false)}
-                style={({ pressed }) => [
-                  styles.modalActionBtn,
-                  {
-                    backgroundColor: tokens.overlayOpaqueBg,
-                    borderColor: tokens.l1Border,
-                  },
-                  pressed && styles.modalBtnPressed,
-                ]}
-              >
-                <Text style={[styles.modalActionText, { color: tokens.textSecondary }]}>
-                  取消
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              />
+              <DangerButton
                 accessibilityLabel="确认取消状态"
+                label="确认取消"
+                flex
+                height={48}
+                style={styles.modalActionBtn}
                 onPress={() => {
                   removeMyCard();
                   closeSelectedCard();
                 }}
-                style={({ pressed }) => [
-                  styles.modalActionBtn,
-                  {
-                    backgroundColor: tokens.overlayOpaqueBg,
-                    borderColor: tokens.l1Border,
-                  },
-                  pressed && styles.modalBtnPressed,
-                ]}
-              >
-                <Text style={styles.modalCancelText}>确认取消</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -720,23 +667,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  heroCta: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  heroCtaHighlight: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: StyleSheet.hairlineWidth,
-  },
-  heroCtaText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   heroArtWrap: { alignItems: 'center', justifyContent: 'center' },
   heroHalo: { position: 'absolute', width: 190, height: 190 },
   heroArt: { width: 128, height: 96 },
@@ -759,6 +689,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   sectionMeta: { fontSize: 12 },
+  sectionMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   emptyStatusCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -829,12 +760,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 12,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     zIndex: 3,
   },
   modalEmotionIcon: { width: 40, height: 40 },
@@ -842,19 +767,6 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: '700' },
   modalNote: { fontSize: 15, lineHeight: 22 },
   modalActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  modalActionBtn: {
-    flex: 1,
-    height: 48,
-    minHeight: 48,
-    borderRadius: 999,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  modalActionText: { fontSize: 14, fontWeight: '700' },
-  modalCancelText: { color: '#F28B82', fontSize: 14, fontWeight: '700' },
-  modalBtnPressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
+  // AUDIT-15: detail/confirm actions are 48dp solid shared buttons.
+  modalActionBtn: { height: 48 },
 });

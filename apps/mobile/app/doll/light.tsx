@@ -8,10 +8,20 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { DollBigHeart, DollGlowDot, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
+import { ChevronRight } from 'lucide-react-native';
+import {
+  BackButton,
+  DollBigHeart,
+  DollGlowDot,
+  GhostButton,
+  GlassSurface,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+} from '../../src/components';
 import { useAuth, useDoll } from '../../src/providers';
 import {
   DOLL_LIGHT_MATRIX_ORDER,
@@ -218,12 +228,14 @@ export default function DollLightScreen() {
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="连接玩偶" onPress={() => router.push('/doll/connect' as never)}>
-            <Text style={[styles.connectLink, { color: tokens.textSecondary }]}>连接玩偶 ›</Text>
-          </Pressable>
+          <BackButton accessibilityLabel="返回" onPress={() => router.back()} />
+          <GhostButton
+            label="连接玩偶"
+            accessibilityLabel="连接玩偶"
+            trailingIcon={ChevronRight}
+            color={tokens.textSecondary}
+            onPress={() => router.push('/doll/connect' as never)}
+          />
         </View>
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>玩偶灯语</Text>
@@ -413,16 +425,11 @@ export default function DollLightScreen() {
           <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text>
         ) : null}
 
-        <Pressable accessibilityRole="button" accessibilityLabel="本机演示状态，不会同步给 TA" onPress={handleSync} style={styles.ctaWrap}>
-          <LinearGradient
-            colors={tokens.ctaGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.ctaBtn}
-          >
-            <Text style={styles.ctaText}>本机演示状态</Text>
-          </LinearGradient>
-        </Pressable>
+        <PrimaryButton
+          label="本机演示状态"
+          accessibilityLabel="本机演示状态，不会同步给 TA"
+          onPress={handleSync}
+        />
       </ScrollView>
     </Screen>
   );
@@ -440,9 +447,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  connectLink: { fontSize: 13, fontWeight: '500' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   heroCard: {
@@ -558,7 +562,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   notice: { fontSize: 12, textAlign: 'center' },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { Pause, Play } from 'lucide-react-native';
 import { useThemeTokens } from '../theme';
 
 export interface CapsuleAudioPlayerProps {
@@ -60,9 +61,11 @@ export function CapsuleAudioPlayer({
       ]}
     >
       <View style={[styles.playDot, { backgroundColor: tokens.tabBarActiveBg }]}>
-        <Text style={[styles.playIcon, { color: tokens.textAccent }]}>
-          {status.playing ? '❚❚' : '▶'}
-        </Text>
+        {status.playing ? (
+          <Pause size={14} color={tokens.textAccent} strokeWidth={2.2} />
+        ) : (
+          <Play size={14} color={tokens.textAccent} strokeWidth={2.2} />
+        )}
       </View>
       <View style={styles.meta}>
         <Text style={[styles.label, { color: tokens.textPrimary }]}>{label}</Text>
@@ -94,10 +97,6 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  playIcon: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   meta: {
     flex: 1,

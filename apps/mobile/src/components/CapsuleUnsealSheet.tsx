@@ -1,9 +1,10 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MaskedCapsuleView } from '../state/capsule';
 import { useThemeTokens } from '../theme';
 import { CapsuleArt } from './CapsuleArt';
 import { CapsuleAudioPlayer } from './CapsuleAudioPlayer';
+import { X } from 'lucide-react-native';
+import { IconButton, PrimaryButton, SecondaryButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface CapsuleUnsealSheetProps {
@@ -60,9 +61,7 @@ export function CapsuleUnsealSheet({
                 </Text>
               </View>
             </View>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text style={[styles.closeText, { color: tokens.textSecondary }]}>✕</Text>
-            </Pressable>
+            <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
           </View>
 
           {showSealedCover ? (
@@ -79,16 +78,7 @@ export function CapsuleUnsealSheet({
                 </Text>
               ) : null}
               {canUnseal ? (
-                <Pressable onPress={() => onUnseal(capsule.id)} style={styles.ctaWrap}>
-                  <LinearGradient
-                    colors={tokens.ctaGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.ctaBtn}
-                  >
-                    <Text style={styles.ctaText}>轻点拆封</Text>
-                  </LinearGradient>
-                </Pressable>
+                <PrimaryButton label="轻点拆封" onPress={() => onUnseal(capsule.id)} />
               ) : null}
             </View>
           ) : (
@@ -120,24 +110,16 @@ export function CapsuleUnsealSheet({
 
               <View style={styles.footerActions}>
                 {canArchive ? (
-                  <Pressable
+                  <SecondaryButton
+                    flex
+                    label="收进年轮册"
                     onPress={() => {
                       onArchive(capsule.id);
                       onClose();
                     }}
-                    style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                  >
-                    <Text style={[styles.secondaryText, { color: tokens.textAccent }]}>
-                      收进年轮册
-                    </Text>
-                  </Pressable>
+                  />
                 ) : null}
-                <Pressable
-                  onPress={onClose}
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>合上</Text>
-                </Pressable>
+                <SecondaryButton flex label="合上" onPress={onClose} />
               </View>
             </ScrollView>
           )}
@@ -175,7 +157,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '700' },
   subtitle: { fontSize: 12 },
-  closeText: { fontSize: 18, paddingHorizontal: 4 },
   sealedBox: {
     alignItems: 'center',
     paddingVertical: 14,
@@ -187,19 +168,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   voiceTag: { fontSize: 12, fontWeight: '600' },
-  ctaWrap: {
-    width: '100%',
-    height: 46,
-    borderRadius: 23,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  ctaBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
   bodyScroll: { maxHeight: 360 },
   bodyContent: { gap: 14 },
   letterText: { fontSize: 15, lineHeight: 24 },
@@ -216,13 +184,4 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
-  secondaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { fontSize: 14, fontWeight: '600' },
 });

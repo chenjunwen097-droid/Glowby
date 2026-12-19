@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowLeft } from 'lucide-react-native';
 import {
   DarkroomPrintSheet,
   LocalDemoBanner,
   PolaroidDetailSheet,
+  PrimaryButton,
   RoomAtmosphereSheet,
 } from '../src/components';
 import RoomScene3DDom from '../src/components/RoomScene3DDom';
@@ -225,16 +227,20 @@ export default function ImmersiveRoomScreen() {
         <View style={styles.errorCard}>
           <Text style={styles.errorTitle}>3D 房间暂未加载完成</Text>
           <Text style={styles.errorDesc}>{sceneError}</Text>
-          <Pressable onPress={() => router.back()} style={styles.errorBtn}>
-            <Text style={styles.errorBtnText}>返回探索</Text>
-          </Pressable>
+          <PrimaryButton compact label="返回探索" onPress={() => router.back()} />
         </View>
       ) : null}
 
       {/* Top HUD */}
       <View style={[styles.topBar, { top: Math.max(insets.top, 12) + 4 }]}>
-        <Pressable onPress={() => router.back()} style={styles.glassPill}>
-          <Text style={styles.pillText}>← 退出</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="退出房间"
+          onPress={() => router.back()}
+          style={[styles.glassPill, styles.glassPillRow]}
+        >
+          <ArrowLeft size={13} color="#FFF9EE" strokeWidth={2.2} />
+          <Text style={styles.pillText}>退出</Text>
         </Pressable>
 
         <View style={styles.presencePill}>
@@ -382,14 +388,6 @@ const styles = StyleSheet.create({
   },
   errorTitle: { color: '#FFF9EE', fontSize: 16, fontWeight: '700' },
   errorDesc: { color: 'rgba(228,212,199,0.78)', fontSize: 12, textAlign: 'center' },
-  errorBtn: {
-    marginTop: 6,
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    backgroundColor: '#F3D39C',
-  },
-  errorBtnText: { color: '#260F00', fontSize: 13, fontWeight: '700' },
   topBar: {
     position: 'absolute',
     left: 14,
@@ -412,6 +410,7 @@ const styles = StyleSheet.create({
     left: 14,
     right: 14,
   },
+  glassPillRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   glassPill: {
     borderRadius: 999,
     paddingHorizontal: 12,

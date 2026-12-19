@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { CloudUpload, PenLine } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
+
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import {
@@ -9,7 +8,14 @@ import {
   getProfileDisplayName,
   shouldShowGuestDisclaimer,
 } from '../../src/auth/authValidation';
-import { LocalDemoBanner, Screen } from '../../src/components';
+import { ChevronLeft, CloudUpload, PenLine } from 'lucide-react-native';
+import {
+  IconButton,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { useAuth, useStatusCards, type StatusCardDraft } from '../../src/providers';
 import { EMOTION_LABELS, EMOTION_TINTS } from '../../src/state/statusCard';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
@@ -61,7 +67,6 @@ export default function StatusCardPreviewScreen() {
   const photoSlotBg = isDark ? '#382A1E' : '#F4ECE3';
   const tapeBg = isDark ? 'rgba(244,196,130,0.34)' : 'rgba(229,184,136,0.68)';
   const backBtnBg = isDark ? 'rgba(46,34,24,0.88)' : 'rgba(255,252,246,0.92)';
-  const secondaryBtnBg = isDark ? 'rgba(46,34,24,0.88)' : 'rgba(255,252,246,0.96)';
   const borderSubtle = isDark ? 'rgba(243,211,156,0.16)' : 'rgba(138,94,52,0.12)';
   const pillTagBg = isDark ? 'rgba(255,244,224,0.10)' : '#F2ECE4';
   const primaryInk = isDark ? '#FFF9EE' : '#2E1E12';
@@ -141,18 +146,13 @@ export default function StatusCardPreviewScreen() {
       <View style={styles.container}>
         {/* Header Bar */}
         <View style={styles.header}>
-          <Pressable
+          <IconButton
+            icon={ChevronLeft}
+            label="返回"
             onPress={() => router.back()}
             disabled={isArchiving}
-            accessibilityRole="button"
-            accessibilityLabel="返回"
-            style={[
-              styles.backBtn,
-              { backgroundColor: backBtnBg, borderColor: borderSubtle },
-            ]}
-          >
-            <Text style={[styles.backChevron, { color: primaryInk }]}>‹</Text>
-          </Pressable>
+            style={{ backgroundColor: backBtnBg, borderColor: borderSubtle, borderRadius: 12 }}
+          />
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: primaryInk }]}>预览状态</Text>
             <LocalDemoBanner subject="状态卡" />
@@ -297,41 +297,21 @@ export default function StatusCardPreviewScreen() {
 
         {/* Side-by-Side Action Buttons */}
         <View style={styles.actionsRow}>
-          <Pressable
+          <SecondaryButton
+            flex
+            label="返回修改"
+            icon={PenLine}
             onPress={() => router.back()}
             disabled={isArchiving}
-            accessibilityRole="button"
-            accessibilityLabel="返回修改"
-            style={({ pressed }) => [
-              styles.secondaryBtn,
-              { backgroundColor: secondaryBtnBg, borderColor: borderSubtle },
-              (pressed || isArchiving) && styles.btnDimmed,
-            ]}
-          >
-            <PenLine size={18} color={tokens.textAccent} />
-            <Text style={[styles.secondaryText, { color: primaryInk }]}>返回修改</Text>
-          </Pressable>
+          />
 
-          <Pressable
+          <PrimaryButton
+            label={publishLabel}
+            icon={CloudUpload}
             onPress={handlePublish}
             disabled={isArchiving}
-            accessibilityRole="button"
-            accessibilityLabel={publishLabel}
-            style={({ pressed }) => [
-              styles.primaryWrap,
-              (pressed || isArchiving) && styles.btnDimmed,
-            ]}
-          >
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0.9 }}
-              style={styles.primaryBtn}
-            >
-              <CloudUpload size={18} color="#260F00" />
-              <Text style={styles.primaryText}>{publishLabel}</Text>
-            </LinearGradient>
-          </Pressable>
+            style={styles.primaryFlex}
+          />
         </View>
 
         {/* Guest-only Footer Disclaimer (`spec.md` §2.3.5) */}
@@ -363,22 +343,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  backChevron: {
-    fontSize: 24,
-    lineHeight: 26,
-    fontWeight: '400',
-    marginTop: -2,
-    marginLeft: -1,
-  },
   headerCenter: {
     flex: 1,
     alignItems: 'center',
@@ -388,12 +352,6 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '700',
     letterSpacing: 0.3,
-  },
-  headerSub: {
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: 'center',
-    paddingHorizontal: 4,
   },
   headerSpacer: {
     width: 38,
@@ -531,47 +489,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  primaryFlex: { flex: 1.2 },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     marginTop: 4,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  secondaryText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  primaryWrap: {
-    flex: 1.2,
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  btnDimmed: {
-    opacity: 0.72,
   },
   footerDisclaimer: {
     fontSize: 12,

@@ -9,9 +9,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { LocalDemoBanner, Screen } from '../src/components';
+import {
+  BackButton,
+  GhostButton,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { AgentComposer, type ComposerVoiceResult } from '../src/components/composer';
 import { MediaPreviewModal, MessageBubble } from '../src/components/conversation';
 import { useAuth, useCouple, usePartnerChat } from '../src/providers';
@@ -116,20 +123,15 @@ export default function MediationScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.gateWrap}>
-          <Pressable
-            accessibilityLabel="返回"
-            onPress={() => router.back()}
-            style={styles.backRow}
-          >
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.gateTitle, { color: tokens.textPrimary }]}>麦麦温和表达</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>
             {tier === 'guest'
               ? '登录并完成配对后，即可进入双边调解室。'
               : '完成 6 位邀请码配对后，即可与伴侣一起使用温和表达。'}
           </Text>
-          <Pressable
+          <PrimaryButton
+            label={tier === 'guest' ? '去登录' : '去配对'}
             onPress={() =>
               router.push(
                 (tier === 'guest'
@@ -137,12 +139,7 @@ export default function MediationScreen() {
                   : '/pairing') as never,
               )
             }
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>
-              {tier === 'guest' ? '去登录' : '去配对'}
-            </Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -162,13 +159,11 @@ export default function MediationScreen() {
               {mediationSubtitle(mode)}
             </Text>
           </View>
-          <Pressable
-            accessibilityLabel="结束双边沟通"
+          <SecondaryButton
+            compact
+            label="结束双边沟通"
             onPress={() => router.back()}
-            style={[styles.exitPill, { borderColor: tokens.l1Border }]}
-          >
-            <Text style={[styles.exitPillText, { color: tokens.textAccent }]}>结束双边沟通</Text>
-          </Pressable>
+          />
         </View>
 
         {/* Fixed confirmation principle bar */}
@@ -228,9 +223,12 @@ export default function MediationScreen() {
               <Text style={[styles.choiceTitle, { color: tokens.textPrimary }]}>
                 私密选单 · 发送前仅你可见
               </Text>
-              <Pressable onPress={() => dispatch({ type: 'CANCEL_CHOICE' })} hitSlop={8}>
-                <Text style={[styles.cancelLink, { color: tokens.textSecondary }]}>取消返回</Text>
-              </Pressable>
+              <GhostButton
+                compact
+                label="取消返回"
+                color={tokens.textSecondary}
+                onPress={() => dispatch({ type: 'CANCEL_CHOICE' })}
+              />
             </View>
             <ScrollView style={styles.choiceScroll} contentContainerStyle={styles.choiceScrollInner}>
               {state.options.map((opt) => {
@@ -268,20 +266,10 @@ export default function MediationScreen() {
                 );
               })}
             </ScrollView>
-            <Pressable
-              accessibilityLabel={`确认发送给 ${partnerName}`}
+            <PrimaryButton
+              label={`确认发送给 ${partnerName}`}
               onPress={handleConfirmSend}
-              style={styles.confirmBtnWrap}
-            >
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.confirmBtn}
-              >
-                <Text style={styles.confirmBtnText}>确认发送给 {partnerName}</Text>
-              </LinearGradient>
-            </Pressable>
+            />
           </View>
         ) : (
           <AgentComposer
@@ -313,13 +301,6 @@ const styles = StyleSheet.create({
   headerMeta: { flex: 1, gap: 1 },
   headerTitle: { fontSize: 15, fontWeight: '700' },
   headerSub: { fontSize: 11 },
-  exitPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  exitPillText: { fontSize: 11, fontWeight: '700' },
   bannerBar: {
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -352,7 +333,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   choiceTitle: { fontSize: 13, fontWeight: '700' },
-  cancelLink: { fontSize: 12, fontWeight: '600' },
   choiceScroll: { maxHeight: 210 },
   choiceScrollInner: { gap: 8 },
   optionCard: {
@@ -369,37 +349,12 @@ const styles = StyleSheet.create({
     padding: 0,
     minHeight: 24,
   },
-  confirmBtnWrap: {
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  confirmBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  confirmBtnText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
-  },
   gateWrap: {
     flex: 1,
     padding: 24,
     justifyContent: 'center',
     gap: 12,
   },
-  backRow: { position: 'absolute', top: 16, left: 20 },
-  backText: { fontSize: 18, fontWeight: '700' },
   gateTitle: { fontSize: 22, fontWeight: '700' },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

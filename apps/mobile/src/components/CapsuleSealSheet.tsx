@@ -15,7 +15,6 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   CAPSULE_MAX_AUDIO_SECONDS,
   CAPSULE_MAX_SCHEDULE_MS,
@@ -31,6 +30,14 @@ import {
   type CapsuleDraft,
 } from '../state/capsule';
 import { useThemeTokens } from '../theme';
+import { Mic, Square, SquareCheck, X } from 'lucide-react-native';
+import {
+  DangerButton,
+  GhostButton,
+  IconButton,
+  PrimaryButton,
+  SecondaryButton,
+} from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface CapsuleSealSheetProps {
@@ -230,9 +237,7 @@ export function CapsuleSealSheet({
         >
           <View style={styles.header}>
             <Text style={[styles.title, { color: tokens.textPrimary }]}>封存一枚情感胶囊</Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text style={[styles.closeText, { color: tokens.textSecondary }]}>✕</Text>
-            </Pressable>
+            <IconButton icon={X} label="关闭" size={32} onPress={onClose} />
           </View>
 
           <KeyboardAwareScrollView
@@ -256,52 +261,48 @@ export function CapsuleSealSheet({
               封存原声（可选，最长 {CAPSULE_MAX_AUDIO_SECONDS} 秒）
             </Text>
             <View style={styles.voiceRow}>
-              <Pressable
-                onPress={() => void handleToggleRecording()}
-                style={[
-                  styles.voiceBtn,
-                  {
-                    borderColor: isRecording ? '#F28B82' : tokens.l1Border,
-                    backgroundColor: tokens.surfaceL1Bg,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.voiceBtnText,
-                    { color: isRecording ? '#F28B82' : tokens.textAccent },
-                  ]}
-                >
-                  {isRecording
-                    ? `结束录音（${recordElapsedSec}s）`
-                    : audioUrl
-                      ? `重新录制（已录 ${audioDurationSec ?? 0}s）`
-                      : '录制一段原声'}
-                </Text>
-              </Pressable>
+              {isRecording ? (
+                <DangerButton
+                  flex
+                  compact
+                  label={`结束录音（${recordElapsedSec}s）`}
+                  icon={Mic}
+                  onPress={() => void handleToggleRecording()}
+                />
+              ) : (
+                <SecondaryButton
+                  flex
+                  compact
+                  label={
+                    audioUrl ? `重新录制（已录 ${audioDurationSec ?? 0}s）` : '录制一段原声'
+                  }
+                  icon={Mic}
+                  onPress={() => void handleToggleRecording()}
+                />
+              )}
               {audioUrl && !isRecording ? (
-                <Pressable
+                <DangerButton
+                  compact
+                  label="移除"
                   onPress={() => {
                     setAudioUrl(null);
                     setAudioDurationSec(null);
                     setTranscript(null);
                   }}
-                  style={[styles.clearVoiceBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>移除</Text>
-                </Pressable>
+                />
               ) : null}
             </View>
             {audioUrl ? (
-              <Pressable
+              <GhostButton
+                compact
+                align="flex-start"
+                label={transcript ? '已附带转文字预览（拆封前全脱敏）' : '可选：封存时附带转文字预览'}
+                icon={transcript ? SquareCheck : Square}
+                color={tokens.textSecondary}
                 onPress={() =>
                   setTranscript((prev) => (prev ? null : '（封存转写预览将在拆封后对收件人可见）'))
                 }
-              >
-                <Text style={[styles.transcriptToggle, { color: tokens.textSecondary }]}>
-                  {transcript ? '☑ 已附带转文字预览（拆封前全脱敏）' : '☐ 可选：封存时附带转文字预览'}
-                </Text>
-              </Pressable>
+              />
             ) : null}
 
             {/* Schedule Picker: Immediate to +3 days (72h) minute precision */}
@@ -396,20 +397,16 @@ export function CapsuleSealSheet({
               </View>
             ) : null}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
           </KeyboardAwareScrollView>
           {/* CTA 在滚动区外：一屏内恒可见 */}
-          <Pressable onPress={handlePreview} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>预览并封存</Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label="预览并封存"
+            onPress={handlePreview}
+            height={48}
+            style={styles.ctaWrap}
+          />
         </GlassSurface>
       </View>
     </Modal>
@@ -439,7 +436,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { fontSize: 18, fontWeight: '700' },
-  closeText: { fontSize: 18, paddingHorizontal: 6 },
   scroll: { flexShrink: 1 },
   scrollContent: { gap: 10, paddingBottom: 12 },
   label: { fontSize: 12, fontWeight: '600', marginTop: 4 },
@@ -452,24 +448,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   voiceRow: { flexDirection: 'row', gap: 8 },
-  voiceBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  voiceBtnText: { fontSize: 13, fontWeight: '600' },
-  clearVoiceBtn: {
-    height: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  transcriptToggle: { fontSize: 12 },
   modeRow: { flexDirection: 'row', gap: 10 },
   modeChip: {
     flex: 1,
@@ -502,8 +480,6 @@ const styles = StyleSheet.create({
   },
   pickerValue: { fontSize: 15, fontWeight: '700' },
   scheduleHint: { fontSize: 11, textAlign: 'center' },
-  error: { color: '#F28B82', fontSize: 12 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
+  error: { fontSize: 12 },
+  ctaWrap: { height: 48, marginTop: 6 },
 });

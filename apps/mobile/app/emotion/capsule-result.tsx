@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
-import { CapsuleArt, CapsuleAudioPlayer, GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
+import {
+  BackButton,
+  CapsuleArt,
+  CapsuleAudioPlayer,
+  GlassSurface,
+  LocalDemoBanner,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { useAuth, useCapsules } from '../../src/providers';
 import { formatCapsuleScheduleLabel } from '../../src/state/capsule';
 import { useThemeTokens } from '../../src/theme';
@@ -60,9 +69,7 @@ export default function CapsuleResultScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回修改</Text>
-        </Pressable>
+        <BackButton label="返回修改" onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>预览与试拆封</Text>
         <LocalDemoBanner subject="情感胶囊" />
@@ -104,12 +111,11 @@ export default function CapsuleResultScreen() {
                     </Text>
                   </View>
                 ) : null}
-                <Pressable
+                <SecondaryButton
+                  compact
+                  label="重新合上"
                   onPress={() => toggleFlip(false)}
-                  style={[styles.resealBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.resealText, { color: tokens.textAccent }]}>重新合上</Text>
-                </Pressable>
+                />
               </View>
             )}
           </GlassSurface>
@@ -122,24 +128,13 @@ export default function CapsuleResultScreen() {
         </Text>
 
         <View style={styles.actionRow}>
-          <Pressable
-            onPress={() => router.back()}
-            style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-          >
-            <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>返回修改</Text>
-          </Pressable>
-          <Pressable onPress={handleSend} disabled={sending} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>
-                {sending ? '寄出中...' : '本机模拟寄出'}
-              </Text>
-            </LinearGradient>
-          </Pressable>
+          <SecondaryButton flex label="返回修改" onPress={() => router.back()} />
+          <PrimaryButton
+            flex
+            label={sending ? '寄出中...' : '本机模拟寄出'}
+            onPress={handleSend}
+            disabled={sending}
+          />
         </View>
       </ScrollView>
     </Screen>
@@ -148,8 +143,6 @@ export default function CapsuleResultScreen() {
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40, gap: 16 },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13 },
   previewCard: { padding: 22, gap: 16 },
@@ -164,27 +157,6 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   transcriptHint: { fontSize: 12, lineHeight: 18 },
-  resealBtn: {
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  resealText: { fontSize: 13, fontWeight: '600' },
   simNote: { fontSize: 12, textAlign: 'center' },
   actionRow: { flexDirection: 'row', gap: 12 },
-  secondaryBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { fontSize: 14, fontWeight: '600' },
-  ctaWrap: { flex: 1, height: 48, borderRadius: 24, overflow: 'hidden' },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });

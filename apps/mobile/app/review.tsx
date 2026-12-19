@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../src/components';
+import { ArrowRight, Sparkles } from 'lucide-react-native';
+import {
+  BackButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { useAuth, useGuardReview } from '../src/providers';
 import {
   GUARD_STATUS_LABELS,
@@ -47,23 +53,17 @@ export default function ConflictReviewScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.gateWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>矛盾复盘</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>
             {tier === 'guest'
               ? '登录并完成配对、双方开启沟通守护后，才能查看阶段评估与双视角复盘。'
               : '完成伴侣配对并共同开启沟通守护后，即可解锁双视角矛盾复盘。'}
           </Text>
-          <Pressable
+          <PrimaryButton
+            label={tier === 'guest' ? '去登录' : '去配对'}
             onPress={() => requestAccess('communication_guard', '/review')}
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>
-              {tier === 'guest' ? '去登录' : '去配对'}
-            </Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -86,29 +86,12 @@ export default function ConflictReviewScreen() {
       <View style={styles.root}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={styles.topRow}>
-            <Pressable
-              accessibilityLabel="返回"
-              onPress={() => router.back()}
-              style={styles.backRow}
-            >
-              <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-            </Pressable>
-            <Pressable
+            <BackButton onPress={() => router.back()} />
+            <SecondaryButton
+              compact
+              label={`沟通守护 · ${GUARD_STATUS_LABELS[guardStatus]}`}
               onPress={() => router.push('/profile/mamai-settings' as never)}
-              style={[
-                styles.guardPill,
-                {
-                  borderColor:
-                    guardStatus === 'active' ? tokens.textAccent : tokens.l1Border,
-                  backgroundColor:
-                    guardStatus === 'active' ? tokens.tabBarActiveBg : tokens.surfaceL1Bg,
-                },
-              ]}
-            >
-              <Text style={[styles.guardPillText, { color: tokens.textAccent }]}>
-                沟通守护 · {GUARD_STATUS_LABELS[guardStatus]}
-              </Text>
-            </Pressable>
+            />
           </View>
 
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>矛盾复盘</Text>
@@ -133,20 +116,19 @@ export default function ConflictReviewScreen() {
                 双方都同意后，才会解锁并展示各自视角的温差曲线。
               </Text>
               <View style={styles.inviteActions}>
-                <Pressable
-                  accessibilityRole="button"
+                <SecondaryButton
+                  flex
+                  compact
+                  label="暂不查看"
                   onPress={async () => {
                     const res = await declineReviewShare(pendingShareInviteId);
                     setInlineNotice(res.message);
                   }}
-                  style={[styles.inviteBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.inviteBtnText, { color: tokens.textSecondary }]}>
-                    暂不查看
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
+                />
+                <PrimaryButton
+                  flex
+                  compact
+                  label="同意并解锁"
                   onPress={async () => {
                     const res = await acceptReviewShare(pendingShareInviteId);
                     setInlineNotice(res.message);
@@ -154,34 +136,17 @@ export default function ConflictReviewScreen() {
                       router.push(`/review/${encodeURIComponent(pendingShareInviteId)}` as never);
                     }
                   }}
-                  style={[
-                    styles.inviteBtn,
-                    { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg },
-                  ]}
-                >
-                  <Text style={[styles.inviteBtnText, { color: tokens.textAccent }]}>
-                    同意并解锁
-                  </Text>
-                </Pressable>
+                />
               </View>
             </GlassSurface>
           ) : null}
 
-          <Pressable
-            accessibilityLabel="生成一次复盘"
+          <SecondaryButton
+            label={generating ? '正在生成…' : '生成一次复盘'}
+            icon={Sparkles}
             onPress={handleGenerate}
-            style={[
-              styles.generateBtn,
-              {
-                borderColor: tokens.textAccent,
-                backgroundColor: tokens.tabBarActiveBg,
-              },
-            ]}
-          >
-            <Text style={[styles.generateBtnText, { color: tokens.textAccent }]}>
-              {generating ? '正在生成…' : '生成一次复盘'}
-            </Text>
-          </Pressable>
+            disabled={generating}
+          />
 
           {inlineNotice ? (
             <Text style={[styles.inlineNotice, { color: tokens.textAccent }]}>
@@ -289,22 +254,12 @@ export default function ConflictReviewScreen() {
                         </Text>
                       </View>
 
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="查看情绪温度曲线与 AI 效能报告"
+                      <SecondaryButton
+                        compact
+                        label="查看情绪温度曲线与 AI 效能报告"
+                        trailingIcon={ArrowRight}
                         onPress={() => router.push(`/review/${encodeURIComponent(rev.id)}` as never)}
-                        style={[
-                          styles.detailLinkBtn,
-                          {
-                            borderColor: tokens.textAccent,
-                            backgroundColor: tokens.tabBarActiveBg,
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.detailLinkText, { color: tokens.textAccent }]}>
-                          查看情绪温度曲线与 AI 效能报告 →
-                        </Text>
-                      </Pressable>
+                      />
 
                       {rev.icebreakers && rev.icebreakers.length > 0 ? (
                         <View style={styles.block}>
@@ -331,19 +286,17 @@ export default function ConflictReviewScreen() {
                                     },
                                   ]}
                                 />
-                                <Pressable
+                                <SecondaryButton
+                                  compact
+                                  label="带入调解室"
+                                  trailingIcon={ArrowRight}
                                   accessibilityLabel="带入这句到双边调解室"
                                   onPress={() =>
                                     router.push(
                                       `/mediation?mode=bilateral&draft=${encodeURIComponent(draftLine)}` as never,
                                     )
                                   }
-                                  style={styles.icebreakerUseBtn}
-                                >
-                                  <Text style={[styles.icebreakerUseText, { color: tokens.textAccent }]}>
-                                    带入调解室 →
-                                  </Text>
-                                </Pressable>
+                                />
                               </View>
                             );
                           })}
@@ -381,20 +334,11 @@ export default function ConflictReviewScreen() {
             },
           ]}
         >
-          <Pressable
+          <PrimaryButton
+            label="带着这些想法，进入双边调解室"
             accessibilityLabel="进入双边调解室"
             onPress={() => router.push('/mediation?mode=bilateral' as never)}
-            style={styles.ctaWrap}
-          >
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>带着这些想法，进入双边调解室</Text>
-            </LinearGradient>
-          </Pressable>
+          />
         </View>
       </View>
     </Screen>
@@ -415,15 +359,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
-  guardPill: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  guardPillText: { fontSize: 11, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -4 },
   noticeCard: { paddingHorizontal: 14, paddingVertical: 10 },
@@ -432,23 +367,6 @@ const styles = StyleSheet.create({
   inviteTitle: { fontSize: 14, fontWeight: '700' },
   inviteSub: { fontSize: 12, lineHeight: 18 },
   inviteActions: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  inviteBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inviteBtnText: { fontSize: 12, fontWeight: '700' },
-  generateBtn: {
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  generateBtnText: { fontSize: 14, fontWeight: '700' },
   inlineNotice: { fontSize: 12, textAlign: 'center', lineHeight: 18 },
   sectionLabel: { fontSize: 12, fontWeight: '600', marginLeft: 4, marginTop: 6 },
   list: { gap: 10 },
@@ -483,17 +401,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
-  icebreakerUseBtn: { alignSelf: 'flex-end', paddingVertical: 2 },
-  icebreakerUseText: { fontSize: 12, fontWeight: '600' },
-  detailLinkBtn: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailLinkText: { fontSize: 13, fontWeight: '700' },
   gapCard: { padding: 16, gap: 8 },
   gapTitle: { fontSize: 15, fontWeight: '700' },
   gapIntro: { fontSize: 13, lineHeight: 19 },
@@ -504,9 +411,6 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 14,
   },
-  ctaWrap: { height: 46, borderRadius: 23, overflow: 'hidden' },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 14, fontWeight: '700' },
   gateWrap: {
     flex: 1,
     padding: 24,
@@ -514,12 +418,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

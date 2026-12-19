@@ -1,7 +1,15 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../../src/components';
+import { ChevronRight } from 'lucide-react-native';
+import {
+  BackButton,
+  GhostButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { useAuth, useGuardReview } from '../../src/providers';
 import {
   GUARD_STATUS_LABELS,
@@ -41,19 +49,15 @@ export default function MaMaiSettingsScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.gateWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>麦麦守护与偏好</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>
             登录后可管理仅归属你本人的沟通偏好，配对后可与伴侣共同开启沟通守护。
           </Text>
-          <Pressable
+          <PrimaryButton
+            label="去登录"
             onPress={() => requestAccess('mamai_preferences', '/profile/mamai-settings')}
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -65,13 +69,7 @@ export default function MaMaiSettingsScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Pressable
-          accessibilityLabel="返回"
-          onPress={() => router.back()}
-          style={styles.backRow}
-        >
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>麦麦守护与偏好</Text>
         <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
@@ -192,34 +190,30 @@ export default function MaMaiSettingsScreen() {
             {preferences.length > 0 ? (
               confirmingClear ? (
                 <View style={styles.confirmInline}>
-                  <Pressable onPress={() => setConfirmingClear(false)} hitSlop={6}>
-                    <Text style={[styles.inlineCancel, { color: tokens.textSecondary }]}>
-                      取消
-                    </Text>
-                  </Pressable>
-                  <Pressable
+                  <GhostButton
+                    compact
+                    label="取消"
+                    color={tokens.textSecondary}
+                    onPress={() => setConfirmingClear(false)}
+                  />
+                  <GhostButton
+                    compact
+                    label="确认清空"
+                    color={tokens.danger}
                     accessibilityLabel="确认清空全部偏好"
                     onPress={() => {
                       clearAllPreferences();
                       setConfirmingClear(false);
                     }}
-                    hitSlop={6}
-                  >
-                    <Text style={[styles.inlineDanger, { color: tokens.textAccent }]}>
-                      确认清空
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               ) : (
-                <Pressable
-                  accessibilityLabel="清空全部偏好"
+                <GhostButton
+                  compact
+                  label="清空全部偏好"
+                  color={tokens.textSecondary}
                   onPress={() => setConfirmingClear(true)}
-                  hitSlop={6}
-                >
-                  <Text style={[styles.inlineLink, { color: tokens.textSecondary }]}>
-                    清空全部偏好
-                  </Text>
-                </Pressable>
+                />
               )
             ) : null}
           </View>
@@ -253,29 +247,25 @@ export default function MaMaiSettingsScreen() {
                       {item.summary}
                     </Text>
                   </View>
-                  <Pressable
+                  <GhostButton
+                    compact
+                    label="删除"
+                    color={tokens.textSecondary}
                     accessibilityLabel={`删除偏好 ${item.summary}`}
                     onPress={() => deletePreference(item.id)}
-                    hitSlop={8}
-                  >
-                    <Text style={[styles.deleteText, { color: tokens.textSecondary }]}>
-                      删除
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               ))}
             </View>
           )}
 
-          <Pressable
+          <SecondaryButton
+            compact
+            label="打开「相处档案」完整编辑与新增"
+            trailingIcon={ChevronRight}
             accessibilityLabel="前往相处档案完整管理"
             onPress={() => router.push('/relationship-profile' as never)}
-            style={[styles.archiveLink, { borderColor: tokens.l1Border }]}
-          >
-            <Text style={[styles.archiveLinkText, { color: tokens.textAccent }]}>
-              打开「相处档案」完整编辑与新增 ›
-            </Text>
-          </Pressable>
+          />
         </GlassSurface>
       </ScrollView>
     </Screen>
@@ -289,8 +279,6 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 24, fontWeight: '700' },
   subheading: { fontSize: 13, marginTop: -6 },
   card: { padding: 18, gap: 10 },
@@ -327,9 +315,6 @@ const styles = StyleSheet.create({
   countMeta: { fontSize: 11 },
   metaHint: { fontSize: 12 },
   confirmInline: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  inlineLink: { fontSize: 12, fontWeight: '600' },
-  inlineCancel: { fontSize: 12 },
-  inlineDanger: { fontSize: 12, fontWeight: '700' },
   emptyText: { fontSize: 13, paddingVertical: 8 },
   prefList: { gap: 2 },
   prefRow: {
@@ -342,14 +327,6 @@ const styles = StyleSheet.create({
   prefContent: { flex: 1, gap: 3 },
   prefTag: { fontSize: 11, fontWeight: '600' },
   prefSummary: { fontSize: 13, lineHeight: 19 },
-  deleteText: { fontSize: 12, paddingTop: 2 },
-  archiveLink: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    marginTop: 2,
-    alignItems: 'center',
-  },
-  archiveLinkText: { fontSize: 13, fontWeight: '600' },
   gateWrap: {
     flex: 1,
     padding: 24,
@@ -357,12 +334,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   gateSub: { fontSize: 14, lineHeight: 20 },
-  gateBtn: {
-    alignSelf: 'flex-start',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    marginTop: 6,
-  },
-  gateBtnText: { fontSize: 14, fontWeight: '700' },
 });

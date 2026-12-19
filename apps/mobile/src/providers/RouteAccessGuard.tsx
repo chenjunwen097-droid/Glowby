@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePathname, useRouter } from 'expo-router';
 import { evaluateRouteAccess } from '../auth/permissions';
-import { GlassSurface } from '../components';
+import { GlassSurface, PrimaryButton, SecondaryButton } from '../components';
 import { useThemeTokens } from '../theme';
 import { useAuth } from './AuthProvider';
 
@@ -55,31 +55,16 @@ export function RouteAccessGuard() {
           {decision.message}
         </Text>
         <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="返回首页"
+          <SecondaryButton
+            flex
+            label="返回首页"
             onPress={() => router.replace('/(tabs)' as never)}
-            style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-          >
-            <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>
-              返回首页
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={primaryLabel}
+          />
+          <PrimaryButton
+            flex
+            label={primaryLabel}
             onPress={() => router.push(targetRoute as never)}
-            style={styles.primaryWrap}
-          >
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.primaryBtn}
-            >
-              <Text style={styles.primaryText}>{primaryLabel}</Text>
-            </LinearGradient>
-          </Pressable>
+          />
         </View>
       </GlassSurface>
     </View>
@@ -114,33 +99,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 6,
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  primaryWrap: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
   },
 });

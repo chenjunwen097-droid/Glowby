@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   authErrorMessage,
@@ -21,7 +20,7 @@ import {
   isValidVerificationCode,
   sanitizeNextPath,
 } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { GhostButton, GlassSurface, PrimaryButton, Screen } from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -195,49 +194,42 @@ export default function RegisterScreen() {
           ) : null}
           {codeSent ? (
             <>
-              <Pressable onPress={() => void handleResend()} disabled={cooldownSec > 0 || submitting}>
-                <Text style={[styles.linkText, { color: tokens.textAccent }]}>
-                  {cooldownSec > 0 ? `重新发送验证码（${cooldownSec}s）` : '重新发送验证码'}
-                </Text>
-              </Pressable>
-              <Pressable onPress={handleRestart}>
-                <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
-                  邮箱填错了？换邮箱重新填写
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => router.replace('/(auth)/forgot-password' as never)}>
-                <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
-                  已注册但忘了密码？去找回密码
-                </Text>
-              </Pressable>
+              <GhostButton
+                align="flex-start"
+                label={cooldownSec > 0 ? `重新发送验证码（${cooldownSec}s）` : '重新发送验证码'}
+                onPress={() => void handleResend()}
+                disabled={cooldownSec > 0 || submitting}
+              />
+              <GhostButton
+                align="flex-start"
+                label="邮箱填错了？换邮箱重新填写"
+                color={tokens.textSecondary}
+                onPress={handleRestart}
+              />
+              <GhostButton
+                align="flex-start"
+                label="已注册但忘了密码？去找回密码"
+                color={tokens.textSecondary}
+                onPress={() => router.replace('/(auth)/forgot-password' as never)}
+              />
             </>
           ) : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-          <Pressable onPress={handleRegister} disabled={submitting} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>
-                {submitting ? '处理中...' : codeSent ? '验证并登录' : '发送验证码'}
-              </Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label={submitting ? '处理中...' : codeSent ? '验证并登录' : '发送验证码'}
+            onPress={handleRegister}
+            disabled={submitting}
+          />
         </GlassSurface>
 
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>已有账号？返回登录</Text>
-        </Pressable>
+        <GhostButton label="已有账号？返回登录" onPress={() => router.back()} />
       </KeyboardAwareScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -255,12 +247,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
-  error: { color: '#F28B82', fontSize: 13 },
+  error: { fontSize: 13 },
   notice: { fontSize: 13, lineHeight: 19 },
-  linkText: { fontSize: 13, fontWeight: '500', paddingVertical: 2 },
-  ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
-  ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
-  backBtn: { alignItems: 'center', paddingVertical: 18 },
-  backText: { fontSize: 14, fontWeight: '500' },
 });

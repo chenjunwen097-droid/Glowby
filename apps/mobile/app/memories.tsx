@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../src/assets/emotionAssets';
-import { GlassSurface, LocalDemoBanner, Screen } from '../src/components';
+import {
+  BackButton,
+  DangerButton,
+  GhostButton,
+  GlassSurface,
+  LocalDemoBanner,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { useCommonMemories } from '../src/providers';
 import { formatCapsuleTimestamp } from '../src/state/capsule';
 import {
@@ -29,9 +37,7 @@ export default function CommonMemoriesScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
@@ -133,11 +139,12 @@ export default function CommonMemoriesScreen() {
                   <Text style={[styles.readonlyTag, { color: tokens.textSecondary }]}>
                     只读纪念
                   </Text>
-                  <Pressable onPress={() => setConfirmRemoveItem(item)} hitSlop={8}>
-                    <Text style={[styles.removeText, { color: tokens.textSecondary }]}>
-                      从回忆中移除
-                    </Text>
-                  </Pressable>
+                  <GhostButton
+                    compact
+                    label="从回忆中移除"
+                    color={tokens.textSecondary}
+                    onPress={() => setConfirmRemoveItem(item)}
+                  />
                 </View>
               </GlassSurface>
             ))}
@@ -167,13 +174,16 @@ export default function CommonMemoriesScreen() {
               仅从共同回忆聚合时间流中隐藏这条记录，不会删除原伴侣聊天消息、状态卡或情感胶囊。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setConfirmRemoveItem(null)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary }}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label="确认移除"
                 onPress={() => {
                   if (confirmRemoveItem) {
                     removeFromMemories(confirmRemoveItem);
@@ -181,10 +191,7 @@ export default function CommonMemoriesScreen() {
                   }
                   setConfirmRemoveItem(null);
                 }}
-                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={{ color: '#F28B82', fontWeight: '600' }}>确认移除</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -200,8 +207,6 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -249,7 +254,6 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   readonlyTag: { fontSize: 11 },
-  removeText: { fontSize: 12, fontWeight: '500' },
   emptyCard: { padding: 24, alignItems: 'center', gap: 8 },
   emptyTitle: { fontSize: 15, fontWeight: '600' },
   emptySub: { fontSize: 12, textAlign: 'center', lineHeight: 19 },
@@ -265,12 +269,4 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 17, fontWeight: '700' },
   modalHint: { fontSize: 13, lineHeight: 20 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  modalBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

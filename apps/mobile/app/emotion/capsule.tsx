@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import { useRouter } from 'expo-router';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import {
+  BackButton,
   CapsuleArt,
   CapsuleSealSheet,
   CapsuleUnsealSheet,
+  DangerButton,
   GlassSurface,
   LocalDemoBanner,
+  PrimaryButton,
   Screen,
+  SecondaryButton,
 } from '../../src/components';
 import { useAuth, useCapsules } from '../../src/providers';
 import {
@@ -120,7 +125,9 @@ export default function EmotionCapsuleScreen() {
               {formatCapsuleTimestamp(raw.createdAt)}
             </Text>
             {canCancel ? (
-              <Pressable
+              <DangerButton
+                compact
+                label="取消撤回"
                 onPress={(event) => {
                   event.stopPropagation();
                   const ok = cancelScheduledCapsule(raw.id);
@@ -128,21 +135,17 @@ export default function EmotionCapsuleScreen() {
                     setNotice('本机演示：已取消这枚定时胶囊，不会同步给对方');
                   }
                 }}
-                style={[styles.cancelBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={styles.cancelText}>取消撤回</Text>
-              </Pressable>
+              />
             ) : !masked.isSealed && raw.capsuleArchivedAt === null ? (
-              <Pressable
+              <SecondaryButton
+                compact
+                label="收进年轮册"
                 onPress={(event) => {
                   event.stopPropagation();
                   archiveCapsule(raw.id);
                   setNotice('本机演示：已收进本机年轮册，不会同步给对方');
                 }}
-                style={[styles.archiveBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.archiveText, { color: tokens.textAccent }]}>收进年轮册</Text>
-              </Pressable>
+              />
             ) : null}
           </View>
         </GlassSurface>
@@ -154,9 +157,7 @@ export default function EmotionCapsuleScreen() {
     <Screen safeAreaBottom>
       <View style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
 
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>情感胶囊</Text>
           <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
@@ -227,9 +228,16 @@ export default function EmotionCapsuleScreen() {
               <Text style={[styles.ringTitle, { color: tokens.textSecondary }]}>
                 年轮册（{ringList.length}）· 拆封满 7 天自动归档
               </Text>
-              <Text style={[styles.ringArrow, { color: tokens.textAccent }]}>
-                {ringExpanded ? '收起 ▲' : '展开 ▼'}
-              </Text>
+              <View style={styles.ringArrowRow}>
+                <Text style={[styles.ringArrow, { color: tokens.textAccent }]}>
+                  {ringExpanded ? '收起' : '展开'}
+                </Text>
+                {ringExpanded ? (
+                  <ChevronUp size={14} color={tokens.textAccent} strokeWidth={2} />
+                ) : (
+                  <ChevronDown size={14} color={tokens.textAccent} strokeWidth={2} />
+                )}
+              </View>
             </Pressable>
             {ringExpanded ? (
               ringList.length === 0 ? (
@@ -245,16 +253,7 @@ export default function EmotionCapsuleScreen() {
 
         {/* Floating Amber CTA */}
         <View style={styles.fabWrap}>
-          <Pressable onPress={handleOpenSealSheet} style={styles.fabPress}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.fabGradient}
-            >
-              <Text style={styles.fabText}>寄一枚情感胶囊</Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton label="寄一枚情感胶囊" onPress={handleOpenSealSheet} />
         </View>
       </View>
 
@@ -288,8 +287,6 @@ const styles = StyleSheet.create({
     paddingBottom: 112,
     gap: 14,
   },
-  backRow: { alignSelf: 'flex-start', paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   heading: { fontSize: 26, fontWeight: '700' },
   subheading: { fontSize: 13 },
   tabBar: {
@@ -334,20 +331,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   timeText: { fontSize: 11 },
-  cancelBtn: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  cancelText: { color: '#F28B82', fontSize: 11, fontWeight: '600' },
-  archiveBtn: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  archiveText: { fontSize: 11, fontWeight: '600' },
   emptyCard: { padding: 22, alignItems: 'center', gap: 6 },
   emptyTitle: { fontSize: 14, fontWeight: '600' },
   emptySub: { fontSize: 12, textAlign: 'center', lineHeight: 18 },
@@ -361,6 +344,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   ringTitle: { fontSize: 12, fontWeight: '600' },
+  ringArrowRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   ringArrow: { fontSize: 11, fontWeight: '600' },
   ringEmpty: { fontSize: 12, textAlign: 'center', paddingVertical: 8 },
   fabWrap: {
@@ -370,17 +354,4 @@ const styles = StyleSheet.create({
     bottom: 24,
     alignItems: 'center',
   },
-  fabPress: {
-    width: '100%',
-    maxWidth: 320,
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
-  },
-  fabGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabText: { color: '#260F00', fontSize: 15, fontWeight: '700' },
 });
