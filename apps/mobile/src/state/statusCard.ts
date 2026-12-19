@@ -19,6 +19,28 @@ export const EMOTION_LABELS: Record<EmotionKey, string> = {
   confused: '迷茫',
 };
 
+export interface EmotionVisualTint {
+  lightBg: string;
+  darkBg: string;
+  accent: string;
+}
+
+/** Soft pastel halo tints used behind emotion icons inside the Polaroid card & 6x2 grid. */
+export const EMOTION_TINTS: Record<EmotionKey, EmotionVisualTint> = {
+  joy: { lightBg: '#FDF0D5', darkBg: 'rgba(255,200,112,0.18)', accent: '#E4A84E' },
+  excited: { lightBg: '#FDE9D2', darkBg: 'rgba(255,168,96,0.18)', accent: '#E38E49' },
+  missing: { lightBg: '#F7E7E2', darkBg: 'rgba(255,154,176,0.18)', accent: '#DF9B84' },
+  calm: { lightBg: '#E3ECE5', darkBg: 'rgba(124,159,214,0.18)', accent: '#7CA895' },
+  expecting: { lightBg: '#FCF0D8', darkBg: 'rgba(243,211,156,0.18)', accent: '#DEB05E' },
+  cozy: { lightBg: '#F2E7D8', darkBg: 'rgba(223,164,92,0.18)', accent: '#C8A074' },
+  tired: { lightBg: '#E8E3DC', darkBg: 'rgba(158,146,138,0.20)', accent: '#9A8B7E' },
+  sad: { lightBg: '#E2E8EE', darkBg: 'rgba(118,144,178,0.20)', accent: '#7D92A8' },
+  heartbroken: { lightBg: '#DCE5EE', darkBg: 'rgba(184,104,118,0.18)', accent: '#6C849E' },
+  anxious: { lightBg: '#F5E4D6', darkBg: 'rgba(214,162,118,0.18)', accent: '#C98A5B' },
+  angry: { lightBg: '#F7E1DD', darkBg: 'rgba(216,108,92,0.18)', accent: '#D07462' },
+  confused: { lightBg: '#E4E5EC', darkBg: 'rgba(176,156,198,0.18)', accent: '#8388A0' },
+};
+
 export interface NoteValidationResult {
   valid: boolean;
   remaining: number;
