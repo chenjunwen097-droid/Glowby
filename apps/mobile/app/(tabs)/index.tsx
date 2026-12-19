@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   Image,
+  type ImageSourcePropType,
   Modal,
   Pressable,
   ScrollView,
@@ -23,7 +27,12 @@ import {
   isStatusCardActive,
 } from '../../src/state/statusCard';
 import { resolvePartnerLamp } from '../../src/state/dollLight';
-import { useThemeMode, useThemeTokens } from '../../src/theme';
+import { useThemeMode, useThemeTokens, type ThemeMode } from '../../src/theme';
+import {
+  HOME_ARTIFACT,
+  computeArtifactBreathRatio,
+  getHomeArtifactVisual,
+} from '../../src/theme/homeArtifact';
 
 const AMBIENT_GLOW = require('../../assets/home/amber-glow-soft.png');
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
@@ -33,6 +42,105 @@ const ARTIFACT_DOLL_DARK = require('../../assets/home/artifact-doll-dark.png');
 const ARTIFACT_DOLL_LIGHT = require('../../assets/home/artifact-doll-light.png');
 const ARTIFACT_CAPSULE_DARK = require('../../assets/home/artifact-capsule-dark.png');
 const ARTIFACT_CAPSULE_LIGHT = require('../../assets/home/artifact-capsule-light.png');
+
+/**
+ * 首页双卡入口资产 (#71): 92dp 本体静止保锐利, 底层 halo 按全局呼吸
+ * 口径 (4s / 下限 0.15) 呼吸并以 delayMs 错峰; 浅色加柔和底衬盘
+ * 拉开奶油色主体与奶油卡面的边缘对比。减动效时停在中位静态光晕。
+ */
+function QuickArtifact({
+  source,
+  mode,
+  glowColor,
+  delayMs,
+}: {
+  source: ImageSourcePropType;
+  mode: ThemeMode;
+  glowColor: string;
+  delayMs: number;
+}) {
+  const visual = getHomeArtifactVisual(mode);
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let cancelled = false;
+    let animation: Animated.CompositeAnimation | null = null;
+    const halfPeriod = HOME_ARTIFACT.breathPeriodMs / 2;
+    const step = (toValue: number) =>
+      Animated.timing(progress, {
+        toValue,
+        duration: halfPeriod,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      });
+    const startLoop = () => {
+      if (cancelled) return;
+      animation = Animated.sequence([
+        Animated.delay(delayMs),
+        Animated.loop(Animated.sequence([step(1), step(0)])),
+      ]);
+      animation.start();
+    };
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (cancelled) return;
+        if (reduced) {
+          progress.setValue(0.65);
+          return;
+        }
+        startLoop();
+      })
+      .catch(startLoop);
+    return () => {
+      cancelled = true;
+      animation?.stop();
+    };
+  }, [delayMs, progress]);
+
+  const haloOpacity = progress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 0.5, 1].map(
+      (p) => visual.haloPeakOpacity * computeArtifactBreathRatio(p),
+    ),
+  });
+  const haloScale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1.06],
+  });
+
+  return (
+    <View style={styles.artifactWrap}>
+      <Animated.Image
+        source={AMBIENT_GLOW}
+        tintColor={glowColor}
+        style={[
+          styles.artifactHalo,
+          {
+            width: visual.haloSize,
+            height: visual.haloSize,
+            opacity: haloOpacity,
+            transform: [{ scale: haloScale }],
+          },
+        ]}
+        resizeMode="contain"
+        pointerEvents="none"
+      />
+      {visual.backdropColor ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.artifactBackdrop,
+            {
+              backgroundColor: visual.backdropColor,
+              borderColor: visual.backdropBorderColor ?? 'transparent',
+            },
+          ]}
+        />
+      ) : null}
+      <Image source={source} style={styles.artifactIcon} resizeMode="contain" />
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const mode = useThemeMode();
@@ -307,20 +415,12 @@ export default function HomeScreen() {
                 <View style={[styles.linkBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
                   <Text style={[styles.linkBadgeText, { color: tokens.textAccent }]}>联动</Text>
                 </View>
-                <View style={styles.artifactWrap}>
-                  <Image
-                    source={AMBIENT_GLOW}
-                    tintColor={tokens.glowWarmColor}
-                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
-                    resizeMode="contain"
-                    pointerEvents="none"
-                  />
-                  <Image
-                    source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
-                    style={styles.artifactIcon}
-                    resizeMode="contain"
-                  />
-                </View>
+                <QuickArtifact
+                  source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
+                  mode={mode}
+                  glowColor={tokens.glowWarmColor}
+                  delayMs={0}
+                />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
                   轻拍传暖 · 本机演示
@@ -335,20 +435,12 @@ export default function HomeScreen() {
               style={styles.halfCardWrap}
             >
               <GlassSurface level="L2" contentStyle={styles.quickCard}>
-                <View style={styles.artifactWrap}>
-                  <Image
-                    source={AMBIENT_GLOW}
-                    tintColor={tokens.glowWarmColor}
-                    style={[styles.artifactHalo, { opacity: mode === 'dark' ? 0.58 : 0.46 }]}
-                    resizeMode="contain"
-                    pointerEvents="none"
-                  />
-                  <Image
-                    source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
-                    style={styles.artifactIcon}
-                    resizeMode="contain"
-                  />
-                </View>
+                <QuickArtifact
+                  source={mode === 'dark' ? ARTIFACT_CAPSULE_DARK : ARTIFACT_CAPSULE_LIGHT}
+                  mode={mode}
+                  glowColor={tokens.glowWarmColor}
+                  delayMs={HOME_ARTIFACT.staggerMs}
+                />
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
                   封存心意 · 本机演示
@@ -527,7 +619,14 @@ const styles = StyleSheet.create({
   heroHalo: { position: 'absolute', width: 190, height: 190 },
   heroArt: { width: 128, height: 96 },
   artifactWrap: { alignItems: 'center', justifyContent: 'center' },
-  artifactHalo: { position: 'absolute', width: 128, height: 128 },
+  artifactHalo: { position: 'absolute' },
+  artifactBackdrop: {
+    position: 'absolute',
+    width: HOME_ARTIFACT.backdropSize,
+    height: HOME_ARTIFACT.backdropSize,
+    borderRadius: HOME_ARTIFACT.backdropSize / 2,
+    borderWidth: 1,
+  },
   heroArtCompact: { width: 110, height: 82 },
   sectionBlock: { gap: 14 },
   sectionHeader: {
@@ -590,7 +689,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   linkBadgeText: { fontSize: 10, fontWeight: '700' },
-  artifactIcon: { width: 72, height: 72 },
+  artifactIcon: { width: HOME_ARTIFACT.iconSize, height: HOME_ARTIFACT.iconSize },
   quickTitle: { fontSize: 15, fontWeight: '700' },
   quickSub: { fontSize: 11 },
   modalBackdrop: {
