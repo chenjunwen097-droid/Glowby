@@ -50,11 +50,14 @@ describe('wave1.5 review/screenshot fixes', () => {
     expect(cover).not.toBeNull();
     expect(cover?.[0]).not.toContain('absoluteFill');
     expect(src).toMatch(/roomCover: \{[^}]*width: '100%'[^}]*height: '100%'/);
-    // Same pattern (same bug class) for the room atmosphere backdrop.
+    // Room loading layer shows the full panorama cover (contain, never
+    // cropped) over a blurred fill of the same image, instead of an
+    // atmosphere close-up cropped by the portrait screen.
     const room = readSrc('app/room.tsx');
-    const backdrop = room.match(/ROOM_BACKDROP_SOURCES[\s\S]*?\/>/);
-    expect(backdrop?.[0]).not.toContain('absoluteFill');
-    expect(room).toMatch(/backdrop: \{[^}]*width: '100%'[^}]*height: '100%'/);
+    expect(room).not.toContain('ROOM_BACKDROP_SOURCES');
+    expect(room).toMatch(/ROOM_OVERVIEW_COVER[\s\S]*?blurRadius/);
+    expect(room).toMatch(/panorama: \{[^}]*width: '100%'[^}]*aspectRatio: 16 \/ 9/);
+    expect(room).toContain('resizeMode="contain"');
   });
 
   test('card-preview demo banner spans full width like the edit page', () => {
