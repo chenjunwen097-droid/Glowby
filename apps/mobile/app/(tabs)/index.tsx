@@ -15,8 +15,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { CircleX, PenLine, X } from 'lucide-react-native';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { AdaptiveStatusPhoto } from '../../src/components/AdaptiveStatusPhoto';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
@@ -158,6 +160,12 @@ export default function HomeScreen() {
     card: StatusCardDto;
     isOwn: boolean;
   } | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+
+  const closeSelectedCard = () => {
+    setConfirmingRemove(false);
+    setSelectedCard(null);
+  };
   const layout = getHomeStatusLayout(myCard, partnerCard);
 
   const handleMaMaiShortcut = () => {
@@ -452,84 +460,198 @@ export default function HomeScreen() {
 
       </ScrollView>
 
-      {/* Opaque Polaroid Detail Modal */}
+      {/* Opaque Polaroid Detail Modal (AUDIT-15: old showcase layout) */}
       <Modal
         transparent
         animationType="fade"
-        visible={selectedCard !== null}
-        onRequestClose={() => setSelectedCard(null)}
+        visible={selectedCard !== null && !confirmingRemove}
+        onRequestClose={closeSelectedCard}
       >
         <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityLabel="关闭状态卡片背景"
+            onPress={closeSelectedCard}
+            style={StyleSheet.absoluteFill}
+          />
           {selectedCard ? (
-            <GlassSurface
-              level="L2"
-              opaque
-              borderRadius={24}
-              style={styles.modalOuter}
-              contentStyle={styles.modalCard}
-            >
-              <View style={styles.modalHeader}>
-                <Image
-                  source={EMOTION_ASSETS[selectedCard.card.emotion]}
-                  style={styles.modalEmotionIcon}
-                />
-                <View style={styles.modalHeaderText}>
-                  <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
-                    {selectedCard.isOwn ? '我的状态卡' : 'TA 的状态卡'} ·{' '}
-                    {EMOTION_LABELS[selectedCard.card.emotion]}
-                  </Text>
-                  <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
-                    {getRemainingHoursLabel(selectedCard.card)}
-                  </Text>
+            <View style={styles.modalWrap}>
+              <GlassSurface
+                level="L2"
+                opaque
+                borderRadius={24}
+                contentStyle={styles.modalCard}
+              >
+                <Pressable
+                  accessibilityLabel="收起状态卡片"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={closeSelectedCard}
+                  style={({ pressed }) => [
+                    styles.modalDismissIcon,
+                    {
+                      backgroundColor: tokens.overlayOpaqueBg,
+                      borderColor: tokens.l1Border,
+                    },
+                    pressed && styles.modalBtnPressed,
+                  ]}
+                >
+                  <X size={18} color={tokens.textSecondary} />
+                </Pressable>
+                <View style={styles.modalHeader}>
+                  <Image
+                    source={EMOTION_ASSETS[selectedCard.card.emotion]}
+                    style={styles.modalEmotionIcon}
+                  />
+                  <View style={styles.modalHeaderText}>
+                    <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+                      {selectedCard.isOwn ? '我的状态卡' : 'TA 的状态卡'} ·{' '}
+                      {EMOTION_LABELS[selectedCard.card.emotion]}
+                    </Text>
+                    <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
+                      {getRemainingHoursLabel(selectedCard.card)}
+                    </Text>
+                  </View>
                 </View>
-              </View>
 
-              {selectedCard.card.photoUrl ? (
-                <Image source={{ uri: selectedCard.card.photoUrl }} style={styles.modalPhoto} />
-              ) : null}
+                {selectedCard.card.photoUrl ? (
+                  <AdaptiveStatusPhoto
+                    accessibilityLabel="状态卡片大图"
+                    uri={selectedCard.card.photoUrl}
+                    maxHeight={340}
+                    borderRadius={18}
+                  />
+                ) : null}
 
-              <Text style={[styles.modalNote, { color: tokens.textPrimary }]}>
-                {selectedCard.card.note}
-              </Text>
+                <Text style={[styles.modalNote, { color: tokens.textPrimary }]}>
+                  {selectedCard.card.note}
+                </Text>
+              </GlassSurface>
 
               <View style={styles.modalActions}>
                 {selectedCard.isOwn ? (
                   <>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="撤下状态卡"
-                      onPress={() => {
-                        removeMyCard();
-                        setSelectedCard(null);
-                      }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+                      accessibilityLabel="取消状态"
+                      onPress={() => setConfirmingRemove(true)}
+                      style={({ pressed }) => [
+                        styles.modalActionBtn,
+                        {
+                          backgroundColor: tokens.overlayOpaqueBg,
+                          borderColor: tokens.l1Border,
+                        },
+                        pressed && styles.modalBtnPressed,
+                      ]}
                     >
-                      <Text style={{ color: '#F28B82', fontWeight: '600' }}>撤下状态卡</Text>
+                      <CircleX size={18} color="#F28B82" />
+                      <Text style={styles.modalCancelText}>取消状态</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="发新卡覆盖"
+                      accessibilityLabel="更换状态"
                       onPress={() => {
-                        setSelectedCard(null);
+                        closeSelectedCard();
                         router.push('/emotion/card' as never);
                       }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
+                      style={({ pressed }) => [
+                        styles.modalActionBtn,
+                        {
+                          backgroundColor: tokens.overlayOpaqueBg,
+                          borderColor: tokens.l1Border,
+                        },
+                        pressed && styles.modalBtnPressed,
+                      ]}
                     >
-                      <Text style={{ color: tokens.textAccent, fontWeight: '600' }}>发新卡覆盖</Text>
+                      <PenLine size={18} color={tokens.textAccent} />
+                      <Text style={[styles.modalActionText, { color: tokens.textAccent }]}>
+                        更换状态
+                      </Text>
                     </Pressable>
                   </>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="关闭状态卡详情"
-                  onPress={() => setSelectedCard(null)}
-                  style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={{ color: tokens.textSecondary }}>关闭</Text>
-                </Pressable>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="关闭状态卡片"
+                    onPress={closeSelectedCard}
+                    style={({ pressed }) => [
+                      styles.modalActionBtn,
+                      {
+                        backgroundColor: tokens.overlayOpaqueBg,
+                        borderColor: tokens.l1Border,
+                      },
+                      pressed && styles.modalBtnPressed,
+                    ]}
+                  >
+                    <Text style={[styles.modalActionText, { color: tokens.textPrimary }]}>
+                      关闭
+                    </Text>
+                  </Pressable>
+                )}
               </View>
-            </GlassSurface>
+            </View>
           ) : null}
+        </View>
+      </Modal>
+
+      {/* AUDIT-15: two-step confirmation before removing my status card */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={confirmingRemove}
+        onRequestClose={() => setConfirmingRemove(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <GlassSurface
+            level="L2"
+            opaque
+            borderRadius={24}
+            style={styles.modalOuter}
+            contentStyle={styles.modalCard}
+          >
+            <Text style={[styles.modalTitle, { color: tokens.textPrimary }]}>
+              确认取消当前状态？
+            </Text>
+            <Text style={[styles.modalNote, { color: tokens.textSecondary }]}>
+              这只会撤下首页的当前状态展示（本机演示），不会同步给 TA。
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="取消撤下"
+                onPress={() => setConfirmingRemove(false)}
+                style={({ pressed }) => [
+                  styles.modalActionBtn,
+                  {
+                    backgroundColor: tokens.overlayOpaqueBg,
+                    borderColor: tokens.l1Border,
+                  },
+                  pressed && styles.modalBtnPressed,
+                ]}
+              >
+                <Text style={[styles.modalActionText, { color: tokens.textSecondary }]}>
+                  取消
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="确认取消状态"
+                onPress={() => {
+                  removeMyCard();
+                  closeSelectedCard();
+                }}
+                style={({ pressed }) => [
+                  styles.modalActionBtn,
+                  {
+                    backgroundColor: tokens.overlayOpaqueBg,
+                    borderColor: tokens.l1Border,
+                  },
+                  pressed && styles.modalBtnPressed,
+                ]}
+              >
+                <Text style={styles.modalCancelText}>确认取消</Text>
+              </Pressable>
+            </View>
+          </GlassSurface>
         </View>
       </Modal>
     </Screen>
@@ -700,20 +822,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   modalOuter: { width: '100%', maxWidth: 340 },
+  modalWrap: { width: '100%', maxWidth: 360, gap: 16 },
   modalCard: { padding: 20, gap: 14 },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  modalEmotionIcon: { width: 40, height: 40 },
-  modalHeaderText: { flex: 1, gap: 2 },
-  modalTitle: { fontSize: 16, fontWeight: '700' },
-  modalPhoto: { width: '100%', height: 180, borderRadius: 14 },
-  modalNote: { fontSize: 15, lineHeight: 22 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  modalBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 20,
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 34 },
+  modalDismissIcon: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 3,
   },
+  modalEmotionIcon: { width: 40, height: 40 },
+  modalHeaderText: { flex: 1, gap: 2 },
+  modalTitle: { fontSize: 16, fontWeight: '700' },
+  modalNote: { fontSize: 15, lineHeight: 22 },
+  modalActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  modalActionBtn: {
+    flex: 1,
+    height: 48,
+    minHeight: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  modalActionText: { fontSize: 14, fontWeight: '700' },
+  modalCancelText: { color: '#F28B82', fontSize: 14, fontWeight: '700' },
+  modalBtnPressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
 });

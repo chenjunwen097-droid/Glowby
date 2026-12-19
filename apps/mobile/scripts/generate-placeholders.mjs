@@ -81,41 +81,14 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-const EMOTION_COLORS = {
-  joy: [255, 200, 112],
-  excited: [255, 168, 96],
-  missing: [255, 154, 176],
-  calm: [124, 159, 214],
-  expecting: [243, 211, 156],
-  cozy: [223, 164, 92],
-  tired: [158, 146, 138],
-  sad: [118, 144, 178],
-  heartbroken: [184, 104, 118],
-  anxious: [214, 162, 118],
-  angry: [216, 108, 92],
-  confused: [176, 156, 198],
-};
+// AUDIT-15 (#75): emotion icons are the 160px faced assets ported from the
+// old version; this script must not regenerate/overwrite them. It only
+// (re)generates the alpha-mask placeholders below.
 
 function writeAsset(relativePath, pngBuffer) {
   const outPath = path.join(ASSETS_DIR, relativePath);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, pngBuffer);
-}
-
-for (const [key, [cr, cg, cb]] of Object.entries(EMOTION_COLORS)) {
-  const png = encodeRgbaPng(128, 128, (x, y, w, h) => {
-    const nx = (x + 0.5) / w * 2 - 1;
-    const ny = (y + 0.5) / h * 2 - 1;
-    const dist = Math.hypot(nx, ny);
-    const bodyAlpha = 1 - smoothstep(0.68, 0.88, dist);
-    const highlight = Math.exp(-Math.hypot(nx + 0.22, ny + 0.24) * 3.2);
-    const r = Math.min(255, Math.round(cr + (255 - cr) * highlight * 0.45));
-    const g = Math.min(255, Math.round(cg + (255 - cg) * highlight * 0.45));
-    const b = Math.min(255, Math.round(cb + (255 - cb) * highlight * 0.45));
-    const a = Math.round(clamp01(bodyAlpha) * 255);
-    return [r, g, b, a];
-  });
-  writeAsset(`emotions/${key}.png`, png);
 }
 
 function cubicBezier(p0, p1, p2, p3, t) {
@@ -346,4 +319,4 @@ writeRadialAlphaMask('doll/glow-dot.png', 0.05, 0.96, 1.8);
 // 3. Soft amber glow alpha mask (RGB strictly 255,255,255)
 writeRadialAlphaMask('home/amber-glow-soft.png', 0.0, 0.98, 2.2);
 
-console.log('Generated 12 emotion icons and 3 alpha-mask PNGs.');
+console.log('Generated 3 alpha-mask PNGs (emotion icons untouched).');

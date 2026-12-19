@@ -24,10 +24,12 @@ export interface PlaceholderAssetSpec {
 }
 
 export const PLACEHOLDER_MANIFEST: readonly PlaceholderAssetSpec[] = [
+  // AUDIT-15 (#75): 160px faced emotion assets ported from the old version
+  // (767a360), replacing the 128px placeholder orbs.
   ...EMOTION_KEYS.map((key) => ({
     relativePath: `emotions/${key}.png`,
-    width: 128,
-    height: 128,
+    width: 160,
+    height: 160,
     kind: 'emotion' as const,
     maxBytes: 30 * 1024,
   })),
