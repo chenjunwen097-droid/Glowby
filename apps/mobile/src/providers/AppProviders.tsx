@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LaunchSplashOverlay } from '../components';
@@ -50,7 +50,7 @@ export function AppProviders({ children }: AppProvidersProps) {
     };
   }, []);
 
-  return (
+  const app = (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <AppKeyboardProvider>
@@ -86,10 +86,45 @@ export function AppProviders({ children }: AppProvidersProps) {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+
+  // Desktop browser preview only: constrain to a centered portrait phone viewport.
+  // Native Android/iOS renders the tree directly without any wrapper view.
+  if (Platform.OS !== 'web') {
+    return app;
+  }
+
+  return (
+    <View style={styles.webBackdrop}>
+      <View style={styles.webPhoneShadow}>
+        <View style={styles.webPhoneClip}>{app}</View>
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  webBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1A1410',
+  },
+  webPhoneShadow: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+    maxHeight: 932,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 12 },
+  },
+  webPhoneClip: {
+    flex: 1,
+    width: '100%',
+    overflow: 'hidden',
   },
 });
