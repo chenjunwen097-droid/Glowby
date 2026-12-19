@@ -3,7 +3,6 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   formatFileSize,
-  formatMessageTime,
   isCapsuleDeliveredAt,
   maskMessageForViewer,
   quotePreviewFor,
@@ -346,14 +345,17 @@ export function MessageBubble({
             </View>
           ) : null}
           {renderBody()}
-          <Text style={[styles.metaText, { color: tokens.textSecondary }]}>
-            {formatMessageTime(masked.createdAt)}
-            {masked.editedAt ? ' · 已编辑' : ''}
-            {masked.favoriteAt ? ' · 已收藏' : ''}
-            {masked.understandingFeedback
-              ? ` · ${masked.understandingFeedback}`
-              : ''}
-          </Text>
+          {masked.editedAt || masked.favoriteAt || masked.understandingFeedback ? (
+            <Text style={[styles.metaText, { color: tokens.textSecondary }]}>
+              {[
+                masked.editedAt ? '已编辑' : null,
+                masked.favoriteAt ? '已收藏' : null,
+                masked.understandingFeedback ?? null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : null}
           </Pressable>
         </View>
       </View>

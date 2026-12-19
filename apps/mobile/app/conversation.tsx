@@ -30,6 +30,7 @@ import { useAuth, useCouple, useGlobalRealtime, usePartnerChat } from '../src/pr
 import {
   deleteMessageForMe,
   editMessage,
+  formatMessageTime,
   quotePreviewFor,
   recallMessage,
   sortMessagesForInvertedList,
@@ -40,6 +41,23 @@ import {
 import { useThemeTokens } from '../src/theme';
 
 const MAMAI_AVATAR = require('../assets/images/mamai-avatar.png');
+
+const TIME_SEPARATOR_GAP_MS = 5 * 60 * 1000;
+
+function shouldShowTimeSeparator(currentIso: string, prevIso: string | null): boolean {
+  if (!prevIso) return true;
+  const curMs = Date.parse(currentIso);
+  const prevMs = Date.parse(prevIso);
+  if (Number.isNaN(curMs) || Number.isNaN(prevMs)) return false;
+  if (curMs - prevMs >= TIME_SEPARATOR_GAP_MS) return true;
+  const curDate = new Date(curMs);
+  const prevDate = new Date(prevMs);
+  return (
+    curDate.getFullYear() !== prevDate.getFullYear() ||
+    curDate.getMonth() !== prevDate.getMonth() ||
+    curDate.getDate() !== prevDate.getDate()
+  );
+}
 
 let localIdCounter = 0;
 function nextLocalId(prefix: string): string {
@@ -401,34 +419,45 @@ export default function ConversationScreen() {
           data={visibleMessages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <MessageBubble
-              message={item}
-              viewerId={viewerId}
-              partnerName={partnerName}
-              quotedMessage={
-                item.replyToId ? (messageById.get(item.replyToId) ?? null) : null
-              }
-              onLongPress={(msg, anchor) => {
-                setActionAnchor(anchor ?? null);
-                setActionTarget(msg);
-              }}
-              onQuoteReply={(message) => {
-                setEditingTarget(null);
-                setQuoteTarget(message);
-              }}
-              onPressMedia={setMediaTarget}
-              onPressCapsule={() =>
-                setNotice('情感胶囊拆封在胶囊页完成，拆封前内容保持封存。')
-              }
-              onPressInvite={() =>
-                router.push('/mediation?mode=bilateral' as never)
-              }
-              onRequestTranscript={() =>
-                setNotice('语音转文字服务尚未接入。')
-              }
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const older = visibleMessages[index + 1] ?? null;
+            const showTime = shouldShowTimeSeparator(item.createdAt, older?.createdAt ?? null);
+            return (
+              <View>
+                {showTime ? (
+                  <Text style={[styles.timeSeparator, { color: tokens.textSecondary }]}>
+                    {formatMessageTime(item.createdAt)}
+                  </Text>
+                ) : null}
+                <MessageBubble
+                  message={item}
+                  viewerId={viewerId}
+                  partnerName={partnerName}
+                  quotedMessage={
+                    item.replyToId ? (messageById.get(item.replyToId) ?? null) : null
+                  }
+                  onLongPress={(msg, anchor) => {
+                    setActionAnchor(anchor ?? null);
+                    setActionTarget(msg);
+                  }}
+                  onQuoteReply={(message) => {
+                    setEditingTarget(null);
+                    setQuoteTarget(message);
+                  }}
+                  onPressMedia={setMediaTarget}
+                  onPressCapsule={() =>
+                    setNotice('情感胶囊拆封在胶囊页完成，拆封前内容保持封存。')
+                  }
+                  onPressInvite={() =>
+                    router.push('/mediation?mode=bilateral' as never)
+                  }
+                  onRequestTranscript={() =>
+                    setNotice('语音转文字服务尚未接入。')
+                  }
+                />
+              </View>
+            );
+          }}
         />
 
         {quoteTarget || editingTarget ? (
@@ -588,6 +617,12 @@ export default function ConversationScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  timeSeparator: {
+    fontSize: 11,
+    textAlign: 'center',
+    paddingVertical: 8,
+    opacity: 0.78,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -37,10 +37,34 @@ export interface LoadedRoomAssets {
   treesDofUri: string | null;
 }
 
+function isFileUri(uri: string | null | undefined): uri is string {
+  return typeof uri === 'string' && uri.startsWith('file://');
+}
+
+async function readSmallAssetAsDataUri(uri: string | null): Promise<string | null> {
+  if (!uri) return null;
+  if (uri.startsWith('data:')) return uri;
+  try {
+    if (isFileUri(uri)) {
+      const b64 = await new File(uri).base64();
+      return `data:image/webp;base64,${b64}`;
+    }
+    // Android Release APK may return a drawable/resource name without `file://`.
+    // Fall back to fetch -> arrayBuffer -> base64 instead of throwing URI is not absolute.
+    const resp = await fetch(uri);
+    if (!resp.ok) return null;
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    return `data:image/webp;base64,${encodeUint8ToBase64(bytes)}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Loads `immersive-room.glb` via chunked Base64 bridge (`786,432` chars max / `589,824` bytes)
- * using Expo SDK 58 `File.open(FileMode.ReadOnly)` on native, avoiding blocked `fetch('file://')`
- * inside Android WebView (`spec.md` §1.1 & PROTO-02).
+ * using Expo SDK 58 `File.open(FileMode.ReadOnly)` for `file://` URIs and `fetch()` fallback
+ * for Android Release resource URIs, avoiding blocked `fetch('file://')` inside Android WebView
+ * and `IllegalArgumentException: URI is not absolute` on `FileSystemFile.base64()`.
  */
 export async function loadRoomAssetsForBridge(transferId: string): Promise<LoadedRoomAssets> {
   const [glbAsset, skyAsset, treesAsset] = await Promise.all([
@@ -54,7 +78,7 @@ export async function loadRoomAssetsForBridge(transferId: string): Promise<Loade
   let skyBokehUri: string | null = skyAsset.localUri ?? skyAsset.uri ?? null;
   let treesDofUri: string | null = treesAsset.localUri ?? treesAsset.uri ?? null;
 
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' || !isFileUri(glbUri)) {
     const resp = await fetch(glbUri);
     const bytes = new Uint8Array(await resp.arrayBuffer());
     encodeBytesToGlbChunks(bytes, transferId, encodeUint8ToBase64, (msg) => glbMessages.push(msg));
@@ -64,15 +88,13 @@ export async function loadRoomAssetsForBridge(transferId: string): Promise<Loade
     await readFileInBase64Chunks(handle, transferId, encodeUint8ToBase64, (msg) =>
       glbMessages.push(msg),
     );
-    // Avoid blocked `fetch('file://')` inside Android WebView by inlining small DoF WebPs as data URIs.
-    if (skyBokehUri) {
-      const skyB64 = await new File(skyBokehUri).base64();
-      skyBokehUri = `data:image/webp;base64,${skyB64}`;
-    }
-    if (treesDofUri) {
-      const treesB64 = await new File(treesDofUri).base64();
-      treesDofUri = `data:image/webp;base64,${treesB64}`;
-    }
+  }
+
+  if (Platform.OS !== 'web') {
+    [skyBokehUri, treesDofUri] = await Promise.all([
+      readSmallAssetAsDataUri(skyBokehUri),
+      readSmallAssetAsDataUri(treesDofUri),
+    ]);
   }
 
   return {

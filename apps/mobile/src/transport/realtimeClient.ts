@@ -68,9 +68,11 @@ export interface WebSocketRealtimeClientConfig {
   createSocket?: (url: string, protocols?: string | string[]) => WebSocketLike;
   setTimeoutFn?: (fn: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
   clearTimeoutFn?: (id: ReturnType<typeof setTimeout>) => void;
+  connectTimeoutMs?: number;
 }
 
 const WS_CLOSE_AUTH_DENIED = 4403;
+const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 
 /**
  * Real WebSocket client matching `apps/api/API.md`:
@@ -90,12 +92,14 @@ export function createWebSocketRealtimeClient(
     config.setTimeoutFn ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
   const clearTimeoutFn =
     config.clearTimeoutFn ?? ((id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+  const connectTimeoutMs = config.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
 
   let status: RealtimeStatus = 'disconnected';
   let lastSeq: number | null = null;
   let activeCoupleId: string | null = null;
   let socket: WebSocketLike | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let connectTimer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let generation = 0;
   let manuallyClosed = false;
@@ -109,7 +113,15 @@ export function createWebSocketRealtimeClient(
     });
   };
 
+  const clearConnectTimer = () => {
+    if (connectTimer !== null) {
+      clearTimeoutFn(connectTimer);
+      connectTimer = null;
+    }
+  };
+
   const clearReconnectTimer = () => {
+    clearConnectTimer();
     if (reconnectTimer !== null) {
       clearTimeoutFn(reconnectTimer);
       reconnectTimer = null;
@@ -170,9 +182,19 @@ export function createWebSocketRealtimeClient(
     }
 
     socket = nextSocket;
+    clearConnectTimer();
+    if (connectTimeoutMs > 0) {
+      connectTimer = setTimeoutFn(() => {
+        connectTimer = null;
+        if (socket !== nextSocket || manuallyClosed || status === 'connected') return;
+        teardownSocket();
+        scheduleReconnect();
+      }, connectTimeoutMs);
+    }
 
     const onOpen = () => {
       if (socket !== nextSocket || manuallyClosed) return;
+      clearConnectTimer();
       attempt = 0;
       status = 'connected';
       notifyStatus();
@@ -202,6 +224,7 @@ export function createWebSocketRealtimeClient(
 
     const onClose = (event: { code?: number }) => {
       if (socket !== nextSocket) return;
+      clearConnectTimer();
       socket = null;
       if (manuallyClosed || event?.code === WS_CLOSE_AUTH_DENIED) {
         clearReconnectTimer();
