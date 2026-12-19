@@ -16,7 +16,8 @@ export interface ScreenProps {
 }
 
 /**
- * Full-bleed TimeMate ambient screen backdrop with 3 asymmetric orbs (`spec.md` §1.3).
+ * Full-bleed TimeMate ambient screen backdrop: clean gradient plus 3 very soft,
+ * oversized ambient glows pushed mostly off-canvas so no visible spots form.
  */
 export function Screen({
   mode: modeOverride,
@@ -97,37 +98,37 @@ const styles = StyleSheet.create({
   },
   orbTopRight: {
     position: 'absolute',
-    top: -150,
-    right: -140,
-    width: 440,
-    height: 440,
+    top: -260,
+    right: -240,
+    width: 640,
+    height: 640,
   },
   orbMidRight: {
     position: 'absolute',
     top: '30%',
-    right: -170,
-    width: 400,
-    height: 400,
+    right: -300,
+    width: 560,
+    height: 560,
   },
   orbMidLeft: {
     position: 'absolute',
     top: '28%',
-    left: -170,
-    width: 420,
-    height: 420,
+    left: -300,
+    width: 560,
+    height: 560,
   },
   orbBottom: {
     position: 'absolute',
-    bottom: -170,
+    bottom: -330,
     left: '4%',
-    width: 460,
-    height: 460,
+    width: 660,
+    height: 660,
   },
   orbBottomRight: {
     position: 'absolute',
-    bottom: -160,
-    right: -130,
-    width: 440,
-    height: 440,
+    bottom: -320,
+    right: -260,
+    width: 640,
+    height: 640,
   },
 });

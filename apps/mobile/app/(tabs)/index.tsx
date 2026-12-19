@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
 import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { LineIcon } from '../../src/components/LineIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
 import {
@@ -165,7 +166,7 @@ export default function HomeScreen() {
           {layout === 'empty' ? (
             <Pressable onPress={() => router.push('/emotion/card' as never)}>
               <GlassSurface level="L1" contentStyle={styles.emptyStatusCard}>
-                <Text style={[styles.emptyCloud, { color: tokens.textAccent }]}>☁</Text>
+                <LineIcon name="cloudUpload" mode={mode} size={30} />
                 <View style={styles.emptyTextWrap}>
                   <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
                     还没有此刻的状态卡片
@@ -257,7 +258,7 @@ export default function HomeScreen() {
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
             <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-              轻轻开始就好 ♡
+              轻轻开始就好 <Text style={{ color: tokens.textAccent }}>♡</Text>
             </Text>
           </View>
 
@@ -500,7 +501,6 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 14,
   },
-  emptyCloud: { fontSize: 28 },
   emptyTextWrap: { flex: 1, gap: 3 },
   emptyTitle: { fontSize: 14, fontWeight: '600' },
   emptySub: { fontSize: 12 },

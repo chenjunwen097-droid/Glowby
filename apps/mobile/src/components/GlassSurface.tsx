@@ -60,25 +60,11 @@ export function GlassSurface({
           resizeMode="contain"
         />
       ) : null}
-      {contract.ambientGlowAlpha > 0 ? (
-        <Image
-          source={require('../../assets/home/amber-glow-soft.png')}
-          tintColor={contract.glowColor}
-          pointerEvents="none"
-          style={[
-            styles.bottomRightGlow,
-            {
-              opacity: contract.ambientGlowAlpha,
-            },
-          ]}
-          resizeMode="contain"
-        />
-      ) : null}
       {contract.borderGradient ? (
         <>
           <LinearGradient
             colors={contract.innerShade}
-            start={{ x: 0, y: 0.35 }}
+            start={{ x: 0, y: 0.55 }}
             end={{ x: 0, y: 1 }}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
@@ -125,19 +111,11 @@ const styles = StyleSheet.create({
   },
   topLeftGlow: {
     position: 'absolute',
-    top: -48,
-    left: -48,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-  },
-  bottomRightGlow: {
-    position: 'absolute',
-    bottom: -64,
-    right: -56,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
+    top: -110,
+    left: -110,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
   },
   rimHighlight: {
     position: 'absolute',
@@ -145,6 +123,6 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     height: StyleSheet.hairlineWidth,
-    opacity: 0.55,
+    opacity: 0.35,
   },
 });

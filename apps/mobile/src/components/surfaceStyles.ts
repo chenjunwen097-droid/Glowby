@@ -37,7 +37,7 @@ export function getSurfaceStyleContract(
   options: SurfaceStyleOptions = {},
 ): SurfaceStyleContract {
   const tokens = THEME_TOKENS[mode];
-  const borderRadius = options.borderRadius ?? (level === 'L3' ? 28 : level === 'L2' ? 22 : 18);
+  const borderRadius = options.borderRadius ?? (level === 'L3' ? 32 : level === 'L2' ? 28 : 20);
   const hasExplicitHeight = options.hasExplicitHeight ?? false;
   const opaque = options.opaque ?? false;
   const rimHighlight = tokens.cardRimHighlight;
@@ -72,15 +72,16 @@ export function getSurfaceStyleContract(
   }
 
   const isL3 = level === 'L3';
-  const glowAlpha = isL3 ? tokens.surfaceL3GlowAlpha : tokens.surfaceL2GlowAlpha;
+  const glowAlpha = opaque ? 0 : isL3 ? tokens.surfaceL3GlowAlpha : tokens.surfaceL2GlowAlpha;
   const borderGradient = isL3 ? tokens.l3BorderGradient : tokens.l2BorderGradient;
   const backgroundGradient = !opaque && isL3 ? tokens.l3Gradient : null;
-  const innerRadius = Math.max(0, borderRadius - 1);
+  const borderWidth = 0.75;
+  const innerRadius = Math.max(0, borderRadius - borderWidth);
 
   return {
     level,
     hasShadow: true,
-    borderWidth: 1,
+    borderWidth,
     borderRadius,
     borderGradient,
     backgroundGradient,
