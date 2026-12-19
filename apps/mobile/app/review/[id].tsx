@@ -9,7 +9,14 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../../src/components';
+import {
+  BackButton,
+  DangerButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import {
   EffectivenessReportCard,
 } from '../../src/components/review/EffectivenessReportCard';
@@ -108,9 +115,7 @@ export default function ConflictReviewDetailScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.emptyWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
             配对并开启沟通守护后可见
           </Text>
@@ -123,9 +128,7 @@ export default function ConflictReviewDetailScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.emptyWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
             这条复盘记录已不存在或已被移除
           </Text>
@@ -195,13 +198,7 @@ export default function ConflictReviewDetailScreen() {
         >
           {/* Top Navigation Bar */}
           <View style={styles.topRow}>
-            <Pressable
-              accessibilityLabel="返回"
-              onPress={() => router.back()}
-              style={styles.backRow}
-            >
-              <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-            </Pressable>
+            <BackButton onPress={() => router.back()} />
             <View
               style={[
                 styles.guardPill,
@@ -379,23 +376,18 @@ export default function ConflictReviewDetailScreen() {
               各自视角曲线默认锁定，以保护彼此隐私。需要双方都同意共享本次复盘后，才能对比同一时刻的情绪温差。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="先不了"
                 onPress={() => setShowShareSheet(false)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textSecondary }]}>先不了</Text>
-              </Pressable>
-              <Pressable
+              />
+              <PrimaryButton
+                flex
+                compact
+                label="邀请对方共同查看"
                 onPress={handleInviteShare}
-                style={[
-                  styles.modalBtn,
-                  { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg },
-                ]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textAccent }]}>
-                  邀请对方共同查看
-                </Text>
-              </Pressable>
+              />
             </View>
           </View>
         </View>
@@ -424,21 +416,18 @@ export default function ConflictReviewDetailScreen() {
                 : '删除后无法恢复，仅自己可见的本次复盘数据将被移除。'}
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setShowDeleteConfirm(false)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textSecondary }]}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label="确认删除"
                 onPress={handleConfirmDelete}
-                style={[
-                  styles.modalBtn,
-                  { borderColor: '#F28B82', backgroundColor: 'rgba(242,139,130,0.14)' },
-                ]}
-              >
-                <Text style={[styles.modalBtnText, { color: '#F28B82' }]}>确认删除</Text>
-              </Pressable>
+              />
             </View>
           </View>
         </View>

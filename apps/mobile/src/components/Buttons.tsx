@@ -1,4 +1,12 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import { useThemeMode, useThemeTokens, type ThemeMode } from '../theme';
@@ -6,7 +14,7 @@ import { getButtonStyleContract, type ButtonVariant } from './buttonStyles';
 
 export interface AppButtonProps {
   label: string;
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
   disabled?: boolean;
   /** Lucide icon rendered before the label. */
   icon?: LucideIcon;
@@ -187,7 +195,7 @@ export interface IconButtonProps {
   icon: LucideIcon;
   /** Accessibility label (required: no visible text). */
   label: string;
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
   disabled?: boolean;
   size?: number;
   mode?: ThemeMode;
@@ -244,7 +252,7 @@ export function IconButton({
 }
 
 export interface BackButtonProps {
-  onPress?: () => void;
+  onPress?: (event: GestureResponderEvent) => void;
   label?: string;
   mode?: ThemeMode;
   style?: StyleProp<ViewStyle>;
