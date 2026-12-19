@@ -18,3 +18,8 @@ export {
   type StatusCardContextValue,
   type StatusCardDraft,
 } from './StatusCardProvider';
+export {
+  CapsuleProvider,
+  useCapsules,
+  type CapsuleContextValue,
+} from './CapsuleProvider';

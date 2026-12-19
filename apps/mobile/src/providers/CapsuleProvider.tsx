@@ -1,0 +1,136 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  canCancelScheduledCapsule,
+  createCapsuleFromDraft,
+  createWelcomeDemoCapsule,
+  isCapsuleDelivered,
+  type CapsuleDraft,
+  type CapsuleRecord,
+} from '../state/capsule';
+import { useAuth } from './AuthProvider';
+
+export interface CapsuleContextValue {
+  capsules: CapsuleRecord[];
+  draft: CapsuleDraft | null;
+  setDraft: (draft: CapsuleDraft | null) => void;
+  sendDraft: (input?: CapsuleDraft) => CapsuleRecord | null;
+  unsealCapsule: (capsuleId: string) => void;
+  archiveCapsule: (capsuleId: string) => void;
+  cancelScheduledCapsule: (capsuleId: string) => boolean;
+}
+
+const CapsuleContext = createContext<CapsuleContextValue | null>(null);
+
+export interface CapsuleProviderProps {
+  children: ReactNode;
+}
+
+export function CapsuleProvider({ children }: CapsuleProviderProps) {
+  const { user, couple, tier, guestSandbox } = useAuth();
+  const [capsules, setCapsules] = useState<CapsuleRecord[]>(() => [createWelcomeDemoCapsule()]);
+  const [draft, setDraft] = useState<CapsuleDraft | null>(null);
+
+  // Reset capsule list & draft on auth change so guest/prior-user capsules never leak.
+  useEffect(() => {
+    setCapsules([createWelcomeDemoCapsule()]);
+    setDraft(null);
+  }, [user?.id]);
+
+  const sendDraft = useCallback(
+    (input?: CapsuleDraft): CapsuleRecord | null => {
+      const targetDraft = input ?? draft;
+      if (!targetDraft || tier === 'guest') {
+        return null;
+      }
+      const record = createCapsuleFromDraft(targetDraft, {
+        senderId: user?.id ?? 'local-user',
+        recipientId: couple?.partnerId ?? 'local-sandbox',
+        isLocalSimulated: tier !== 'paired',
+      });
+      setCapsules((prev) => [record, ...prev]);
+      setDraft(null);
+      return record;
+    },
+    [draft, tier, user?.id, couple?.partnerId],
+  );
+
+  const unsealCapsule = useCallback(
+    (capsuleId: string) => {
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      setCapsules((prev) =>
+        prev.map((item) => {
+          if (item.id !== capsuleId) return item;
+          if (!isCapsuleDelivered(item, nowMs)) return item;
+          if (item.isWelcomeDemo && tier === 'guest') {
+            guestSandbox.markWelcomeCapsuleOpened();
+          }
+          if (item.capsuleOpenedAt !== null) return item;
+          return {
+            ...item,
+            capsuleOpenedAt: nowIso,
+          };
+        }),
+      );
+    },
+    [tier, guestSandbox],
+  );
+
+  const archiveCapsule = useCallback((capsuleId: string) => {
+    const nowIso = new Date().toISOString();
+    setCapsules((prev) =>
+      prev.map((item) => {
+        if (item.id !== capsuleId || item.capsuleOpenedAt === null) {
+          return item;
+        }
+        return {
+          ...item,
+          capsuleArchivedAt: item.capsuleArchivedAt ?? nowIso,
+        };
+      }),
+    );
+  }, []);
+
+  const cancelScheduledCapsule = useCallback(
+    (capsuleId: string): boolean => {
+      const target = capsules.find((c) => c.id === capsuleId);
+      if (!target || !canCancelScheduledCapsule(target)) {
+        return false;
+      }
+      setCapsules((prev) => prev.filter((c) => c.id !== capsuleId));
+      return true;
+    },
+    [capsules],
+  );
+
+  const value = useMemo<CapsuleContextValue>(
+    () => ({
+      capsules,
+      draft,
+      setDraft,
+      sendDraft,
+      unsealCapsule,
+      archiveCapsule,
+      cancelScheduledCapsule,
+    }),
+    [capsules, draft, sendDraft, unsealCapsule, archiveCapsule, cancelScheduledCapsule],
+  );
+
+  return <CapsuleContext.Provider value={value}>{children}</CapsuleContext.Provider>;
+}
+
+export function useCapsules(): CapsuleContextValue {
+  const ctx = useContext(CapsuleContext);
+  if (!ctx) {
+    throw new Error('useCapsules must be used inside CapsuleProvider');
+  }
+  return ctx;
+}

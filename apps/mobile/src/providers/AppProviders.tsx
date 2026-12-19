@@ -6,6 +6,7 @@ import { LaunchSplashOverlay } from '../components';
 import { AccessGateModal } from './AccessGateModal';
 import { AppKeyboardProvider } from './AppKeyboardProvider';
 import { AuthProvider } from './AuthProvider';
+import { CapsuleProvider } from './CapsuleProvider';
 import { ConflictOverlaySlot } from './ConflictOverlaySlot';
 import { CoupleProvider } from './CoupleProvider';
 import { DollProvider } from './DollProvider';
@@ -56,10 +57,12 @@ export function AppProviders({ children }: AppProvidersProps) {
                   <CoupleProvider>
                     <GlobalRealtimeProvider>
                       <StatusCardProvider>
-                        <ConflictOverlaySlot />
-                        {children}
-                        <AccessGateModal />
-                        <LaunchSplashOverlay visible={splashVisible} />
+                        <CapsuleProvider>
+                          <ConflictOverlaySlot />
+                          {children}
+                          <AccessGateModal />
+                          <LaunchSplashOverlay visible={splashVisible} />
+                        </CapsuleProvider>
                       </StatusCardProvider>
                     </GlobalRealtimeProvider>
                   </CoupleProvider>
