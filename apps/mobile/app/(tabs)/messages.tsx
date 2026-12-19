@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ProtectedAction } from '../../src/auth/permissions';
 import { GlassSurface, Screen } from '../../src/components';
@@ -13,6 +14,7 @@ const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
 
 export default function MessagesScreen() {
   const tokens = useThemeTokens();
+  const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
   const [inlineHint, setInlineHint] = useState<string | null>(null);
@@ -71,9 +73,12 @@ export default function MessagesScreen() {
 
           {showPartner && couple ? (
             <Pressable
-              onPress={() =>
-                handleEntryPress('partner_chat', '/conversation', '伴侣实时聊天将在 FE-07 接入')
-              }
+              onPress={() => {
+                const decision = requestAccess('partner_chat', '/conversation');
+                if (decision.outcome === 'allow') {
+                  router.push('/conversation' as never);
+                }
+              }}
             >
               <GlassSurface level="L1" contentStyle={styles.convCard}>
                 <View style={[styles.partnerBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
