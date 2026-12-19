@@ -13,7 +13,7 @@ def compute_shard_slot(entity_id):
 def sweep(hour):
     t=now()
     with session(True):
-        for table in ('account_tokens','refresh_tokens','user_private_memories','relationship_evaluations','conflict_analyses','mamai_traces','couple_invitations','status_cards'):
+        for table in ('account_tokens','refresh_tokens','user_private_memories','relationship_evaluations','conflict_analyses','mamai_traces','couple_invitations'):
             run(f'delete from {table} where expires_at<=?',t)
         run('delete from couples where purge_after_at<=?',t)
         db.commit()

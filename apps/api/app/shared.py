@@ -111,12 +111,23 @@ def shared(path,u,c,d,key,emit,params):
             else: raise HTTPException(404)
         return send('message.updated',visible(one('select * from messages where id=?',mid)))
     if path=='status-cards':
-        if d is None: return rows('select * from status_cards where couple_id=? and expires_at>?',c,t)
+        if d is None:
+            return rows('''select * from status_cards where couple_id=? and expires_at>?
+                and superseded_at is null and removed_at is null order by created_at,id''',c,t)
+        if d.get('remove') is True:
+            run('''update status_cards set removed_at=? where user_id=?
+                and superseded_at is null and removed_at is null''',t,u)
+            return send('relationship.state_card',{'user_id':u,'removed':True})
         check(isinstance(d['note'],str) and len(d['note'])<=120)
         if on_multimodal_metadata_persisted(u,key or uid(),d['note']): return dict(type='support')
-        run('delete from status_cards where user_id=?',u)
-        run('insert into status_cards values(?,?,?,?,?)',c,u,d['note'],t,t+172800)
-        return send('relationship.state_card',dict(user_id=u,note=d['note'],expires_at=t+172800))
+        # History is append-only: supersede the previous snapshot, never delete it.
+        run('''update status_cards set superseded_at=? where user_id=?
+            and superseded_at is null and removed_at is null''',t,u)
+        card_id=f'{time.time_ns():020d}'+uid()
+        run('''insert into status_cards(id,couple_id,user_id,note,created_at,expires_at)
+            values(?,?,?,?,?,?)''',card_id,c,u,d['note'],t,t+172800)
+        return send('relationship.state_card',
+                    {'id':card_id,'user_id':u,'note':d['note'],'created_at':t,'expires_at':t+172800})
     if path=='review':
         e=evidence(c)
         if e['sufficient_evidence']:

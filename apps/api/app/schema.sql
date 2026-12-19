@@ -12,7 +12,9 @@ CREATE INDEX ix_messages_scheduled_pending ON messages(scheduled_deliver_at) WHE
 CREATE INDEX timeline ON messages(couple_id,delivered_at);
 CREATE TABLE message_reads(message_id text references messages on delete cascade,user_id text,primary key(message_id,user_id));
 CREATE TABLE message_deletions(message_id text references messages on delete cascade,user_id text,primary key(message_id,user_id));
-CREATE TABLE status_cards(couple_id text references couples on delete cascade,user_id text primary key,note text check(length(note)<=120),created_at bigint,expires_at bigint);
+CREATE TABLE status_cards(id text primary key,couple_id text references couples on delete cascade,user_id text,note text check(length(note)<=120),created_at bigint,expires_at bigint,superseded_at bigint,removed_at bigint);
+CREATE INDEX status_cards_history ON status_cards(couple_id,created_at,id);
+CREATE INDEX status_cards_active ON status_cards(user_id,superseded_at,removed_at,expires_at);
 CREATE TABLE understanding_feedbacks(message_id text references messages on delete cascade,user_id text,feedback text);
 CREATE TABLE assistant_episodes(id text primary key,user_id text,status text,anchor_message_id text,summary text);
 CREATE TABLE assistant_messages(id text primary key,user_id text,role text,content text,metadata_json text,created_at bigint,request_id text,unique(user_id,request_id));

@@ -43,6 +43,26 @@ else:
     db.execute("pragma foreign_keys=on")
     if not db.execute("select 1 from sqlite_master where name='users'").fetchone():
         db.executescript(Path(__file__).with_name("schema.sql").read_text())
+    # BUG-009: upgrade a pre-history status_cards table in place, preserving rows.
+    cols = [r[1] for r in db.execute("pragma table_info(status_cards)")]
+    if cols and "id" not in cols:
+        db.execute("pragma foreign_keys=off")
+        db.executescript("""
+            CREATE TABLE status_cards_new(id text primary key,
+                couple_id text references couples on delete cascade,user_id text,
+                note text check(length(note)<=120),created_at bigint,expires_at bigint,
+                superseded_at bigint,removed_at bigint);
+            INSERT INTO status_cards_new(id,couple_id,user_id,note,created_at,expires_at)
+                SELECT user_id||'-'||coalesce(created_at,0),couple_id,user_id,note,
+                       created_at,expires_at FROM status_cards;
+            DROP TABLE status_cards;
+            ALTER TABLE status_cards_new RENAME TO status_cards;
+        """)
+        db.execute("pragma foreign_keys=on")
+    db.execute("CREATE INDEX IF NOT EXISTS status_cards_history "
+               "ON status_cards(couple_id,created_at,id)")
+    db.execute("CREATE INDEX IF NOT EXISTS status_cards_active "
+               "ON status_cards(user_id,superseded_at,removed_at,expires_at)")
     db.executescript(Path(__file__).with_name("0002.sql").read_text())
 
 
