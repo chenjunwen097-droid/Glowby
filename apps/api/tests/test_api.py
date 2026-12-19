@@ -1,8 +1,7 @@
 import os
 import unittest
 
-os.environ.update(LOCAL_DB=':memory:',DEV_CODES='1',ENVIRONMENT='test',JWT_SECRET='test')
-for k in ('DATABASE_URL','SMTP_HOST','DEEPSEEK_API_KEY','ZHIPU_API_KEY'): os.environ.pop(k,None)
+from tests import _bootstrap  # noqa: F401  (test env, before app imports)
 from starlette.testclient import TestClient
 
 from app.accounts import now, uid
@@ -275,8 +274,10 @@ class Flow(unittest.TestCase):
         run('delete from limits')
         code=self.post('auth/register',data=dict(first,password='changed2'))['dev_code']
         self.post('auth/verify',data=dict(email=email,code=code))
-        self.post('auth/login',data=first)
-        self.post('auth/login',data=dict(first,password='changed2'),status=401)
+        # AUDIT-08 F-3: unverified re-registration replaces the abandoned first
+        # password (emailed code proves mailbox ownership); newest password logs in.
+        self.post('auth/login',data=first,status=401)
+        self.post('auth/login',data=dict(first,password='changed2'))
         a,b=self.signup(),self.signup()
         with patch('app.accounts.secrets.randbelow',side_effect=[123456,123456,654321]):
             self.assertEqual(self.post('couples/invite',a)['code'],'123456')

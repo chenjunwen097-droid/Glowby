@@ -14,6 +14,7 @@ export interface UserProfile {
   avatarUrl: string | null;
   /** Backend object key (avatar_key); a downloadable URL needs media presign. */
   avatarKey?: string | null;
+  gender?: 'female' | 'male' | 'other' | null;
   vocalEmotionEnabled: boolean;
   roomCopresenceEnabled: boolean;
 }

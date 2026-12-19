@@ -17,6 +17,7 @@ import {
   getBandYRatio,
   getReviewPinAccent,
 } from '../../state/guardReview';
+import { Circle, Sparkles, Triangle, type LucideIcon } from 'lucide-react-native';
 import { DOLL_LIGHT_COLORS, useThemeMode, useThemeTokens } from '../../theme';
 
 export type CurveViewMode = 'combined' | 'dual';
@@ -43,10 +44,10 @@ function bandColor(band: ReviewBand): string {
   return DOLL_LIGHT_COLORS.out;
 }
 
-function pinSymbol(pinType: ReviewCurvePoint['pinType']): string {
-  if (pinType === 'peak') return '▲';
-  if (pinType === 'ai_intervention') return '✦';
-  return '●';
+function pinIcon(pinType: ReviewCurvePoint['pinType']): LucideIcon {
+  if (pinType === 'peak') return Triangle;
+  if (pinType === 'ai_intervention') return Sparkles;
+  return Circle;
 }
 
 interface Segment {
@@ -325,14 +326,16 @@ export function TensionCurveChart({
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.pinGlyph,
-                      { color: isSelected ? '#260F00' : tint },
-                    ]}
-                  >
-                    {pinSymbol(point.pinType)}
-                  </Text>
+                  {(() => {
+                    const PinIcon = pinIcon(point.pinType);
+                    return (
+                      <PinIcon
+                        size={11}
+                        color={isSelected ? '#260F00' : tint}
+                        strokeWidth={2.4}
+                      />
+                    );
+                  })()}
                 </Pressable>
               );
             })}
@@ -364,15 +367,15 @@ export function TensionCurveChart({
         ) : (
           <>
             <View style={styles.legendItem}>
-              <Text style={[styles.legendPin, { color: '#FF7B6B' }]}>▲</Text>
+              <Triangle size={11} color="#FF7B6B" strokeWidth={2.4} />
               <Text style={[styles.legendText, { color: tokens.textSecondary }]}>情绪顶峰</Text>
             </View>
             <View style={styles.legendItem}>
-              <Text style={[styles.legendPin, { color: DOLL_LIGHT_COLORS.home }]}>✦</Text>
+              <Sparkles size={11} color={DOLL_LIGHT_COLORS.home} strokeWidth={2.4} />
               <Text style={[styles.legendText, { color: tokens.textSecondary }]}>AI 介入</Text>
             </View>
             <View style={styles.legendItem}>
-              <Text style={[styles.legendPin, { color: DOLL_LIGHT_COLORS.out }]}>●</Text>
+              <Circle size={11} color={DOLL_LIGHT_COLORS.out} strokeWidth={2.4} />
               <Text style={[styles.legendText, { color: tokens.textSecondary }]}>转折点</Text>
             </View>
           </>
@@ -462,7 +465,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  pinGlyph: { fontSize: 13, fontWeight: '800', lineHeight: 15 },
   xAxis: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -479,7 +481,6 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendPin: { fontSize: 12, fontWeight: '700' },
   legendLine: { width: 16, height: 3, borderRadius: 1.5 },
   legendDash: { width: 16, height: 0, borderTopWidth: 2, borderStyle: 'dashed' },
   legendText: { fontSize: 11 },

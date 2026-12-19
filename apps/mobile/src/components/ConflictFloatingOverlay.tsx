@@ -1,6 +1,6 @@
 import { useEffect, type ComponentType, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+
 import { useRouter } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -11,7 +11,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGuardReview } from '../providers/GuardReviewProvider';
+import { X } from 'lucide-react-native';
 import { useThemeTokens } from '../theme';
+import { IconButton, PrimaryButton, SecondaryButton } from './Buttons';
 
 // Reanimated 3.17's Animated.View JSX types recurse infinitely against
 // RN 0.88 in this repo (same workaround as ComposerBase.tsx).
@@ -28,7 +30,7 @@ const AnimatedBannerView = (Animated as unknown as {
  * - Mounted above `<Stack>` via `ConflictOverlaySlot`.
  * - Outer wrapper uses `pointerEvents="box-none"` so bottom UI stays fully interactive.
  * - Opaque `tokens.overlayOpaqueBg` prevents underlying-text ghosting (`spec.md` §6.2).
- * - Swipe up, tap `✕`, or tap `先不用` records evaluationId cooldown.
+ * - Swipe up, tap close, or tap `先不用` records evaluationId cooldown.
  * - Safety Events / `high_risk` are strictly filtered out inside `reduceConflictOverlay`.
  */
 export function ConflictFloatingOverlay() {
@@ -102,41 +104,27 @@ export function ConflictFloatingOverlay() {
                 <Text style={[styles.headline, { color: tokens.textPrimary }]}>
                   {prompt.headline}
                 </Text>
-                <Pressable
-                  accessibilityLabel="收起冲突提醒"
-                  hitSlop={10}
+                <IconButton
+                  icon={X}
+                  label="收起冲突提醒"
+                  size={30}
                   onPress={dismissConflictOverlay}
-                >
-                  <Text style={[styles.closeGlyph, { color: tokens.textSecondary }]}>✕</Text>
-                </Pressable>
+                />
               </View>
               <Text style={[styles.summary, { color: tokens.textSecondary }]}>
                 {prompt.summary}
               </Text>
               <View style={styles.actionsRow}>
-                <Pressable
-                  accessibilityLabel="先不用"
+                <SecondaryButton
+                  compact
+                  label="先不用"
                   onPress={dismissConflictOverlay}
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>
-                    先不用
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={prompt.primaryCta}
+                />
+                <PrimaryButton
+                  compact
+                  label={prompt.primaryCta}
                   onPress={handleEnterMediation}
-                  style={styles.primaryWrap}
-                >
-                  <LinearGradient
-                    colors={tokens.ctaGradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.primaryBtn}
-                  >
-                    <Text style={styles.primaryText}>{prompt.primaryCta}</Text>
-                  </LinearGradient>
-                </Pressable>
+                />
               </View>
             </View>
           </View>
@@ -174,7 +162,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headline: { fontSize: 15, fontWeight: '700', flex: 1 },
-  closeGlyph: { fontSize: 15, fontWeight: '600' },
   summary: { fontSize: 13, lineHeight: 19 },
   actionsRow: {
     flexDirection: 'row',
@@ -182,30 +169,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 10,
     marginTop: 2,
-  },
-  secondaryBtn: {
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: { fontSize: 13, fontWeight: '600' },
-  primaryWrap: {
-    height: 36,
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 13,
-    fontWeight: '700',
   },
 });

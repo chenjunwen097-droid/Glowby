@@ -1,6 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
-import { DevicePanel, Screen } from '../../src/components';
+import { BackButton, DevicePanel, Screen } from '../../src/components';
 import { useThemeTokens } from '../../src/theme';
 
 export default function DollConnectScreen() {
@@ -10,9 +10,7 @@ export default function DollConnectScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.container}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={[styles.back, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>连接玩偶</Text>
         <DevicePanel />
       </ScrollView>
@@ -21,7 +19,6 @@ export default function DollConnectScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, gap: 14 },
-  back: { fontSize: 15, fontWeight: '600' },
+  container: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, gap: 14 },
   heading: { fontSize: 26, fontWeight: '700' },
 });

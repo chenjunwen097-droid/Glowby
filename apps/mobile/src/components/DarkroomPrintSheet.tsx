@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
+
 import {
   POLAROID_NOTE_MAX_CHARS,
   ROOM_PHOTO_WALL_LIMIT,
@@ -22,6 +22,7 @@ import {
 } from '../state/room';
 import { useCommonMemories, useStatusCards } from '../providers';
 import { useThemeTokens } from '../theme';
+import { PrimaryButton, SecondaryButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
 
 export interface DarkroomPrintSheetProps {
@@ -164,37 +165,27 @@ export function DarkroomPrintSheet({
                         </Text>
                       </View>
                       <View style={styles.fullBtns}>
-                        <Pressable
+                        <SecondaryButton
+                          compact
+                          label="先取下"
                           onPress={() => {
                             onRemoveSlot(item.slotIndex);
                             setFullWallChoice(null);
                           }}
-                          style={[styles.miniBtn, { borderColor: tokens.l1Border }]}
-                        >
-                          <Text style={[styles.miniBtnText, { color: tokens.textSecondary }]}>
-                            先取下
-                          </Text>
-                        </Pressable>
-                        <Pressable
+                        />
+                        <PrimaryButton
+                          compact
+                          label="替换"
                           onPress={() => handleCommit(item.slotIndex)}
-                          style={[styles.miniBtn, { borderColor: tokens.textAccent }]}
-                        >
-                          <Text style={[styles.miniBtnText, { color: tokens.textAccent }]}>
-                            替换
-                          </Text>
-                        </Pressable>
+                        />
                       </View>
                     </View>
                   ))}
                 </ScrollView>
-                <Pressable
+                <SecondaryButton
+                  label="返回编辑"
                   onPress={() => setFullWallChoice(null)}
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>
-                    返回编辑
-                  </Text>
-                </Pressable>
+                />
               </View>
             ) : (
               <>
@@ -349,24 +340,8 @@ export function DarkroomPrintSheet({
                 ) : null}
 
                 <View style={styles.actions}>
-                  <Pressable
-                    onPress={onClose}
-                    style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                  >
-                    <Text style={[styles.secondaryText, { color: tokens.textSecondary }]}>
-                      取消
-                    </Text>
-                  </Pressable>
-                  <Pressable onPress={() => handleCommit()} style={styles.primaryWrap}>
-                    <LinearGradient
-                      colors={tokens.ctaGradient}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={styles.primaryBtn}
-                    >
-                      <Text style={styles.primaryText}>冲印上墙</Text>
-                    </LinearGradient>
-                  </Pressable>
+                  <SecondaryButton flex label="取消" onPress={onClose} />
+                  <PrimaryButton flex label="冲印上墙" onPress={() => handleCommit()} />
                 </View>
               </>
             )}
@@ -485,34 +460,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
-  secondaryBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  primaryWrap: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  primaryBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryText: {
-    color: '#260F00',
-    fontSize: 14,
-    fontWeight: '700',
-  },
   fullBox: {
     gap: 10,
   },
@@ -557,15 +504,5 @@ const styles = StyleSheet.create({
   fullBtns: {
     flexDirection: 'row',
     gap: 6,
-  },
-  miniBtn: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  miniBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
 });

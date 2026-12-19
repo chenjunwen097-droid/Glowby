@@ -1,7 +1,6 @@
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +8,14 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../../src/components';
+import {
+  BackButton,
+  DangerButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import {
   EffectivenessReportCard,
 } from '../../src/components/review/EffectivenessReportCard';
@@ -51,6 +57,7 @@ export default function ConflictReviewDetailScreen() {
   const {
     guardStatus,
     getReviewDetail,
+    refreshReviewDetail,
     voteReviewFeedback,
     inviteReviewShare,
     acceptReviewShare,
@@ -60,6 +67,14 @@ export default function ConflictReviewDetailScreen() {
   } = useGuardReview();
 
   const review = getReviewDetail(reviewId);
+
+  // List rows carry no curve series; pull the full detail on open.
+  useEffect(() => {
+    if (reviewId) {
+      refreshReviewDetail(reviewId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewId]);
   const [viewMode, setViewMode] = useState<CurveViewMode>('combined');
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
@@ -99,9 +114,7 @@ export default function ConflictReviewDetailScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.emptyWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
             配对并开启沟通守护后可见
           </Text>
@@ -114,9 +127,7 @@ export default function ConflictReviewDetailScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.emptyWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
             这条复盘记录已不存在或已被移除
           </Text>
@@ -142,32 +153,38 @@ export default function ConflictReviewDetailScreen() {
     }
   };
 
-  const handleInviteShare = () => {
-    const res = inviteReviewShare(review.id);
+  const handleInviteShare = async () => {
+    const res = await inviteReviewShare(review.id);
     setInlineNotice(res.message);
     setShowShareSheet(false);
   };
 
-  const handleAcceptShare = () => {
-    const res = acceptReviewShare(review.id);
+  const handleAcceptShare = async () => {
+    const res = await acceptReviewShare(review.id);
     setInlineNotice(res.message);
   };
 
-  const handleRevokeShare = () => {
-    const res = revokeReviewShare(review.id);
-    setViewMode('combined');
+  const handleRevokeShare = async () => {
+    const res = await revokeReviewShare(review.id);
+    if (res.ok) {
+      setViewMode('combined');
+    }
     setInlineNotice(res.message);
   };
 
-  const handleArchive = (target: 'capsule' | 'memory') => {
-    const res = archiveReviewRecord(review.id, target);
+  const handleArchive = async (target: 'capsule' | 'memory') => {
+    const res = await archiveReviewRecord(review.id, target);
     setInlineNotice(res.message);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     setShowDeleteConfirm(false);
-    deleteReviewRecord(review.id);
-    router.replace('/review' as never);
+    const res = await deleteReviewRecord(review.id);
+    if (res.ok) {
+      router.replace('/review' as never);
+    } else {
+      setInlineNotice(res.message);
+    }
   };
 
   return (
@@ -180,13 +197,7 @@ export default function ConflictReviewDetailScreen() {
         >
           {/* Top Navigation Bar */}
           <View style={styles.topRow}>
-            <Pressable
-              accessibilityLabel="返回"
-              onPress={() => router.back()}
-              style={styles.backRow}
-            >
-              <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-            </Pressable>
+            <BackButton onPress={() => router.back()} />
             <View
               style={[
                 styles.guardPill,
@@ -364,23 +375,18 @@ export default function ConflictReviewDetailScreen() {
               各自视角曲线默认锁定，以保护彼此隐私。需要双方都同意共享本次复盘后，才能对比同一时刻的情绪温差。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="先不了"
                 onPress={() => setShowShareSheet(false)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textSecondary }]}>先不了</Text>
-              </Pressable>
-              <Pressable
+              />
+              <PrimaryButton
+                flex
+                compact
+                label="邀请对方共同查看"
                 onPress={handleInviteShare}
-                style={[
-                  styles.modalBtn,
-                  { borderColor: tokens.textAccent, backgroundColor: tokens.tabBarActiveBg },
-                ]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textAccent }]}>
-                  邀请对方共同查看
-                </Text>
-              </Pressable>
+              />
             </View>
           </View>
         </View>
@@ -409,21 +415,18 @@ export default function ConflictReviewDetailScreen() {
                 : '删除后无法恢复，仅自己可见的本次复盘数据将被移除。'}
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setShowDeleteConfirm(false)}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.modalBtnText, { color: tokens.textSecondary }]}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label="确认删除"
                 onPress={handleConfirmDelete}
-                style={[
-                  styles.modalBtn,
-                  { borderColor: '#F28B82', backgroundColor: 'rgba(242,139,130,0.14)' },
-                ]}
-              >
-                <Text style={[styles.modalBtnText, { color: '#F28B82' }]}>确认删除</Text>
-              </Pressable>
+              />
             </View>
           </View>
         </View>
@@ -446,8 +449,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  backRow: { paddingVertical: 6 },
-  backText: { fontSize: 15, fontWeight: '600' },
   guardPill: {
     borderWidth: 1,
     borderRadius: 14,
@@ -524,13 +525,4 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  modalBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBtnText: { fontSize: 13, fontWeight: '700' },
 });

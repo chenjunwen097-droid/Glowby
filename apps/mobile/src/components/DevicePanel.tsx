@@ -96,8 +96,10 @@ export function DevicePanel() {
               {recording ? '关闭录音抑制' : '开启录音抑制'}
             </Text>
           </Pressable>
-          {notice ? <Text style={styles.error}>{notice}</Text> : null}
-          {deviceError ? <Text style={styles.error}>{deviceError}</Text> : null}
+          {notice ? <Text style={[styles.error, { color: tokens.danger }]}>{notice}</Text> : null}
+          {deviceError ? (
+            <Text style={[styles.error, { color: tokens.danger }]}>{deviceError}</Text>
+          ) : null}
 
           <Text style={[styles.title, { color: tokens.textPrimary }]}>
             冲突预警（{alerts.length}）
@@ -131,7 +133,9 @@ export function DevicePanel() {
               : '无需登录即可调试。请确认后端已开启 DOLL_GUEST_DEBUG，且数据库中已有绑定节点；然后点右上角刷新。'}
           </Text>
           {deviceError ? (
-            <Text style={styles.error}>读取失败：{deviceError}</Text>
+            <Text style={[styles.error, { color: tokens.danger }]}>
+              读取失败：{deviceError}
+            </Text>
           ) : null}
           {connectionStatus === 'connecting' || connectionStatus === 'reconnecting' ? (
             <Text style={[styles.meta, { color: tokens.textSecondary }]}>
@@ -175,7 +179,7 @@ const styles = StyleSheet.create({
   },
   btnText: { fontSize: 14, fontWeight: '600' },
   disabled: { opacity: 0.5 },
-  error: { color: '#F28B82', fontSize: 12 },
+  error: { fontSize: 12 },
   alertRow: {
     flexDirection: 'row',
     alignItems: 'center',
