@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Film, MessageCircle, Scan } from 'lucide-react-native';
 import {
   DarkroomPrintSheet,
   LocalDemoBanner,
@@ -26,7 +26,8 @@ import { loadRoomAssetsForBridge } from '../src/room/loadRoomAssets';
 import { ROOM_BACKDROP_SOURCES } from '../src/room/roomAssets';
 import {
   ROOM_ATMOSPHERES,
-  ROOM_CAMERA_STATIONS,
+  ROOM_STATION_ORDER,
+  ROOM_STATIONS,
   type RoomStationId,
 } from '../src/room/roomConfig';
 import {
@@ -51,10 +52,8 @@ export default function ImmersiveRoomScreen() {
     updatePrintNote,
   } = useRoom();
 
-  const [stationId, setStationId] = useState<RoomStationId>('overview');
+  const [stationId, setStationId] = useState<RoomStationId>('center');
   const [glbMessages, setGlbMessages] = useState<BridgeGlbMessage[]>([]);
-  const [skyBokehUri, setSkyBokehUri] = useState<string | null>(null);
-  const [treesDofUri, setTreesDofUri] = useState<string | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
@@ -77,8 +76,6 @@ export default function ImmersiveRoomScreen() {
       .then((loaded) => {
         if (!active) return;
         setGlbMessages(loaded.glbMessages);
-        setSkyBokehUri(loaded.skyBokehUri);
-        setTreesDofUri(loaded.treesDofUri);
       })
       .catch((err) => {
         if (!active) return;
@@ -132,8 +129,24 @@ export default function ImmersiveRoomScreen() {
     setDarkroomOpen(true);
   }, [requestAccess]);
 
+  const openMamai = useCallback(() => {
+    const decision = requestAccess('mamai_chat', '/mamai');
+    if (decision.outcome === 'allow') {
+      router.push('/mamai' as never);
+    }
+  }, [requestAccess, router]);
+
   const handleNodeAction = useCallback(
     (action: RoomActionKind, slotIndex?: number, nextStationId?: RoomStationId) => {
+      // First tap from another station glides closer; the warm lamp answers
+      // immediately wherever you stand. Tapping again on arrival triggers.
+      if (nextStationId && nextStationId !== stationId) {
+        setStationId(nextStationId);
+        if (action !== 'warm_lamp') {
+          showToast(`走近「${ROOM_STATIONS[nextStationId].label}」`);
+          return;
+        }
+      }
       switch (action) {
         case 'warm_lamp':
           triggerWarmLamp();
@@ -152,21 +165,15 @@ export default function ImmersiveRoomScreen() {
           }
           break;
         }
-        case 'open_mamai': {
-          const decision = requestAccess('mamai_chat', '/mamai');
-          if (decision.outcome === 'allow') {
-            router.push('/mamai' as never);
-          }
+        case 'open_mamai':
+          openMamai();
           break;
-        }
         case 'cycle_atmosphere':
           setAtmoSheetOpen(true);
           break;
         case 'focus_station':
           if (nextStationId) {
             setStationId(nextStationId);
-            const target = ROOM_CAMERA_STATIONS.find((s) => s.id === nextStationId);
-            if (target) showToast(`已切换至「${target.label}」机位`);
           }
           break;
         case 'exit_room':
@@ -174,7 +181,15 @@ export default function ImmersiveRoomScreen() {
           break;
       }
     },
-    [triggerWarmLamp, handleOpenDarkroom, snapshot.prints, requestAccess, router, showToast],
+    [
+      stationId,
+      triggerWarmLamp,
+      handleOpenDarkroom,
+      snapshot.prints,
+      openMamai,
+      router,
+      showToast,
+    ],
   );
 
   const activePrint =
@@ -187,8 +202,9 @@ export default function ImmersiveRoomScreen() {
     tier !== 'paired'
       ? '本地漫游预览'
       : snapshot.partnerInRoom
-        ? 'TA 也在这里'
-        : '同在状态待同步';
+        ? 'TA 也在这间房里'
+        : currentAtmo.label;
+  const stationMeta = ROOM_STATIONS[stationId];
 
   return (
     <View style={styles.root}>
@@ -208,12 +224,11 @@ export default function ImmersiveRoomScreen() {
               style: { flex: 1, backgroundColor: 'transparent' },
             }}
             glbMessages={glbMessages}
-            skyBokehUri={skyBokehUri}
-            treesDofUri={treesDofUri}
             atmosphere={snapshot.atmosphere}
             stationId={stationId}
             paused={paused}
             warmPulseToken={warmPulseToken}
+            partnerInRoom={snapshot.partnerInRoom}
             prints={snapshot.prints}
             activeSlotIndex={activeSlotIndex}
             onNodeAction={handleNodeAction}
@@ -238,80 +253,168 @@ export default function ImmersiveRoomScreen() {
         </View>
       ) : null}
 
-      {/* Top HUD */}
-      <View style={[styles.topBar, { top: Math.max(insets.top, 12) + 4 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="退出房间"
-          onPress={() => router.back()}
-          style={[styles.glassPill, styles.glassPillRow]}
-        >
-          <ArrowLeft size={13} color="#FFF9EE" strokeWidth={2.2} />
-          <Text style={styles.pillText}>退出</Text>
-        </Pressable>
-
-        <View style={styles.presencePill}>
-          <View
-            style={[
-              styles.presenceDot,
-              {
-                backgroundColor: snapshot.partnerInRoom ? '#FFB067' : 'rgba(243,211,156,0.55)',
-              },
-            ]}
-          />
-          <Text style={styles.pillText}>{copresenceLabel}</Text>
+      {/* Top HUD: leave / back to center / atmosphere & presence / shortcuts */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.topBar, { top: Math.max(insets.top, 12) + 4 }]}
+      >
+        <View style={styles.hudGroup}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="离开房间"
+            onPress={() => router.back()}
+            style={[styles.glassPill, styles.glassPillRow]}
+          >
+            <ArrowLeft size={13} color="#FFF9EE" strokeWidth={2.2} />
+            <Text style={styles.pillText}>离开房间</Text>
+          </Pressable>
+          {stationId !== 'center' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="退回全屋环视"
+              onPress={() => setStationId('center')}
+              style={[styles.glassPill, styles.glassPillRow]}
+            >
+              <Scan size={13} color="#F3D39C" strokeWidth={2.2} />
+              <Text style={styles.pillAccent}>退回全屋环视</Text>
+            </Pressable>
+          ) : null}
         </View>
 
-        <Pressable onPress={() => setAtmoSheetOpen(true)} style={styles.glassPill}>
-          <Text style={styles.pillAccent}>{currentAtmo.label}</Text>
-        </Pressable>
-      </View>
-
-      {/* Secondary action row: photo wall counter + darkroom trigger */}
-      <View style={[styles.actionBar, { top: Math.max(insets.top, 12) + 46 }]}>
-        <Pressable onPress={() => setStationId('photo_wall')} style={styles.glassPill}>
-          <Text style={styles.pillText}>
-            照片墙 {snapshot.prints.length}/{ROOM_PHOTO_WALL_LIMIT}
-          </Text>
-        </Pressable>
-        <Pressable onPress={handleOpenDarkroom} style={styles.amberPill}>
-          <Text style={styles.amberPillText}>暗房冲印</Text>
-        </Pressable>
+        <View style={styles.hudGroup}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="窗景与氛围"
+            onPress={() => setAtmoSheetOpen(true)}
+            style={[styles.glassPill, styles.glassPillRow]}
+          >
+            <View
+              style={[
+                styles.presenceDot,
+                {
+                  backgroundColor: snapshot.partnerInRoom
+                    ? '#FFB067'
+                    : 'rgba(243,211,156,0.55)',
+                },
+              ]}
+            />
+            <Text style={styles.pillText}>{copresenceLabel}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="胶片暗盒"
+            onPress={handleOpenDarkroom}
+            style={styles.hudIconBtn}
+          >
+            <Film size={15} color="#F3D39C" strokeWidth={2.1} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="去聊天"
+            onPress={() => router.push('/conversation' as never)}
+            style={styles.hudIconBtn}
+          >
+            <MessageCircle size={15} color="#F3D39C" strokeWidth={2.1} />
+          </Pressable>
+        </View>
       </View>
 
       <LocalDemoBanner
         subject="沉浸房间"
-        style={[styles.demoBanner, { top: Math.max(insets.top, 12) + 88 }]}
+        style={[styles.demoBanner, { top: Math.max(insets.top, 12) + 46 }]}
       />
 
       {toast ? (
-        <View style={[styles.toast, { bottom: Math.max(insets.bottom, 12) + 64 }]}>
+        <View style={[styles.toast, { bottom: Math.max(insets.bottom, 12) + 118 }]}>
           <Text style={styles.toastText}>{toast}</Text>
         </View>
       ) : null}
 
-      {/* Bottom 7-station pills (+ Overview 3/4) */}
-      <View style={[styles.stationDock, { bottom: Math.max(insets.bottom, 12) + 8 }]}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.stationScroll}
-        >
-          {ROOM_CAMERA_STATIONS.map((station) => {
-            const active = station.id === stationId;
-            return (
-              <Pressable
-                key={station.id}
-                onPress={() => setStationId(station.id)}
-                style={[styles.stationPill, active && styles.stationPillActive]}
-              >
-                <Text style={[styles.stationText, active && styles.stationTextActive]}>
-                  {station.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      {/* Bottom dock: station actions, gesture hint, station switcher */}
+      <View
+        pointerEvents="box-none"
+        style={[styles.bottomDock, { bottom: Math.max(insets.bottom, 12) + 8 }]}
+      >
+        {stationId === 'desk' ? (
+          <View style={styles.contextActionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                triggerWarmLamp();
+                showToast('轻触暖灯，一束 2400K 暖意已点亮');
+              }}
+              style={styles.actionPill}
+            >
+              <Text style={styles.actionPillText}>书桌暖灯共鸣</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleOpenDarkroom}
+              style={styles.actionPill}
+            >
+              <Text style={styles.actionPillText}>显影冲印胶片</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {stationId === 'bookshelf' ? (
+          <View style={styles.contextActionsRow}>
+            <Pressable accessibilityRole="button" onPress={openMamai} style={styles.actionPill}>
+              <Text style={styles.actionPillText}>找麦麦聊聊</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {stationId === 'photowall' ? (
+          <View style={styles.contextActionsRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                showToast(`照片墙 ${snapshot.prints.length}/${ROOM_PHOTO_WALL_LIMIT} · 轻触拍立得翻看手记`)
+              }
+              style={styles.actionPill}
+            >
+              <Text style={styles.actionPillText}>
+                翻看晾片手记 {snapshot.prints.length}/{ROOM_PHOTO_WALL_LIMIT}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleOpenDarkroom}
+              style={styles.actionPill}
+            >
+              <Text style={styles.actionPillText}>冲印新相纸</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <Text style={styles.gestureHint}>{stationMeta.hint}</Text>
+
+        <View style={styles.stationDock}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.stationScroll}
+          >
+            {ROOM_STATION_ORDER.map((id) => {
+              const station = ROOM_STATIONS[id];
+              const active = id === stationId;
+              return (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  accessibilityLabel={station.label}
+                  onPress={() => setStationId(id)}
+                  style={[styles.stationPill, active && styles.stationPillActive]}
+                >
+                  <Text style={[styles.stationText, active && styles.stationTextActive]}>
+                    {station.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       <RoomAtmosphereSheet
@@ -407,13 +510,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  actionBar: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
+  hudGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+  },
+  hudIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(24, 17, 12, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(243, 211, 156, 0.24)',
   },
   demoBanner: {
     position: 'absolute',
@@ -422,17 +532,6 @@ const styles = StyleSheet.create({
   },
   glassPillRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   glassPill: {
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    backgroundColor: 'rgba(24, 17, 12, 0.84)',
-    borderWidth: 1,
-    borderColor: 'rgba(243, 211, 156, 0.24)',
-  },
-  presencePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -455,16 +554,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  amberPill: {
+  bottomDock: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    alignItems: 'center',
+    gap: 8,
+  },
+  contextActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  actionPill: {
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: 'rgba(245, 158, 45, 0.90)',
+    paddingVertical: 8,
+    backgroundColor: 'rgba(24, 17, 12, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(243, 211, 156, 0.35)',
   },
-  amberPillText: {
-    color: '#260F00',
+  actionPillText: {
+    color: '#F3D39C',
     fontSize: 12,
     fontWeight: '700',
+  },
+  gestureHint: {
+    color: 'rgba(255, 249, 238, 0.82)',
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.65)',
+    textShadowRadius: 6,
+    paddingHorizontal: 16,
   },
   toast: {
     position: 'absolute',
@@ -482,9 +605,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   stationDock: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
+    alignSelf: 'stretch',
     borderRadius: 20,
     backgroundColor: 'rgba(24, 17, 12, 0.86)',
     borderWidth: 1,

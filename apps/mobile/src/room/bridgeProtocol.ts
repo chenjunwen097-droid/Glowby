@@ -42,13 +42,12 @@ export type BridgeGlbMessage =
     };
 
 export type RoomStationHint =
-  | 'overview'
-  | 'lamp_desk'
-  | 'darkroom'
-  | 'photo_wall'
-  | 'mamai'
-  | 'window_vinyl'
-  | 'sofa_cat'
+  | 'center'
+  | 'desk'
+  | 'bookshelf'
+  | 'photowall'
+  | 'sofa'
+  | 'bed'
   | 'door';
 
 export type RoomActionKind =
@@ -188,77 +187,104 @@ export async function readFileInBase64Chunks(
 }
 
 /**
- * R2 `TM_Hit_01..08` raycast proxy contract (`TimeMate-360/SPEC.md`).
- * Exact proxy names take priority when traversing from leaf hit object upward.
+ * Raycast mapping for the room model: exact `TM_Hit_01..08` proxy names win
+ * first, then named-prop prefixes. Every action carries the station the
+ * camera glides to, so a first tap from elsewhere walks closer and a tap
+ * already at that station triggers the action itself.
  */
 const TM_HIT_PROXY_ACTIONS: Readonly<
   Record<
     string,
     {
       action: RoomActionKind;
-      stationId?: RoomStationHint;
+      stationId: RoomStationHint;
       label: string;
     }
   >
 > = {
-  TM_Hit_01: { action: 'focus_station', stationId: 'sofa_cat', label: '沙发小猫 · 切换至沙发机位' },
-  TM_Hit_02: { action: 'warm_lamp', label: '书桌暖灯 · 触碰传暖' },
-  TM_Hit_03: { action: 'cycle_atmosphere', label: '窗户与唱片机 · 昼夜氛围切换' },
-  TM_Hit_04: { action: 'open_mamai', label: '麦麦摆件 · 跳转麦麦对话' },
-  TM_Hit_05: { action: 'open_darkroom', label: '胶片暗盒 · 暗房冲印' },
-  TM_Hit_06: { action: 'focus_station', stationId: 'lamp_desk', label: '日记本 · 切换至书桌机位' },
-  TM_Hit_07: { action: 'focus_station', stationId: 'sofa_cat', label: '布艺沙发 · 切换至沙发机位' },
-  TM_Hit_08: { action: 'focus_station', stationId: 'overview', label: '休憩床铺 · 切换至全景机位' },
+  TM_Hit_01: { action: 'focus_station', stationId: 'sofa', label: '沙发小猫' },
+  TM_Hit_02: { action: 'warm_lamp', stationId: 'desk', label: '书桌暖灯 · 触碰传暖' },
+  TM_Hit_03: { action: 'cycle_atmosphere', stationId: 'desk', label: '窗户与唱片机 · 昼夜氛围切换' },
+  TM_Hit_04: { action: 'open_mamai', stationId: 'bookshelf', label: '麦麦摆件 · 聊聊心事' },
+  TM_Hit_05: { action: 'open_darkroom', stationId: 'desk', label: '胶片暗盒 · 暗房冲印' },
+  TM_Hit_06: { action: 'focus_station', stationId: 'desk', label: '书桌' },
+  TM_Hit_07: { action: 'focus_station', stationId: 'sofa', label: '布艺沙发' },
+  TM_Hit_08: { action: 'focus_station', stationId: 'bed', label: '休憩床铺' },
 };
 
-const SIMPLE_PREFIX_ACTIONS: ReadonlyArray<{
+const PREFIX_ACTIONS: ReadonlyArray<{
   prefixes: readonly string[];
   action: RoomActionKind;
-  stationId?: RoomStationHint;
+  stationId: RoomStationHint;
   label: string;
 }> = [
   {
-    prefixes: ['Hero_AI01_SleepingCat', 'LIB01_FabricSofaBlanket'],
-    action: 'focus_station',
-    stationId: 'sofa_cat',
-    label: '沙发小猫 · 切换至沙发机位',
-  },
-  {
-    prefixes: ['Diary_Cover'],
-    action: 'focus_station',
-    stationId: 'lamp_desk',
-    label: '日记本 · 切换至书桌机位',
-  },
-  {
-    prefixes: ['LIB02_AI_NeutralBed'],
-    action: 'focus_station',
-    stationId: 'overview',
-    label: '休憩床铺 · 切换至全景机位',
-  },
-  {
-    prefixes: ['Hero_GooseneckLamp', 'Lamp_GlowingBulbCore'],
+    prefixes: ['Hero_GooseneckLamp', 'Hero_AI02_GooseneckLamp', 'Lamp_GlowingBulbCore'],
     action: 'warm_lamp',
+    stationId: 'desk',
     label: '书桌暖灯 · 触碰传暖',
   },
   {
-    prefixes: ['Hero_FilmCanister', 'Darkroom_Tray'],
+    prefixes: ['Hero_FilmCanister', 'Hero_AI05_FilmCanister'],
     action: 'open_darkroom',
+    stationId: 'desk',
     label: '胶片暗盒 · 暗房冲印',
   },
   {
-    prefixes: ['Hero_MaMai'],
+    prefixes: ['Hero_MaMai', 'Hero_AI04_MaMai'],
     action: 'open_mamai',
-    label: '麦麦摆件 · 跳转麦麦对话',
+    stationId: 'bookshelf',
+    label: '麦麦摆件 · 聊聊心事',
   },
   {
-    prefixes: ['WinGlass', 'WinFrame_', 'Hero_VinylPlayer'],
+    prefixes: [
+      'WinGlass',
+      'WinFrame_',
+      'WinMullion_',
+      'Outside_NightBackdrop',
+      'Outside_TreeCanopyArc',
+      'Hero_VinylPlayer',
+      'Hero_AI03_VinylPlayer',
+    ],
     action: 'cycle_atmosphere',
+    stationId: 'desk',
     label: '窗户与唱片机 · 昼夜氛围切换',
   },
   {
-    prefixes: ['Door_'],
+    prefixes: ['Door_', 'DoorFrame_', 'DoorMold_', 'DoorField_'],
     action: 'exit_room',
-    label: '玄关房门 · 退出沉浸房间',
+    stationId: 'door',
+    label: '玄关房门 · 离开房间',
+  },
+  {
+    prefixes: ['Darkroom_', 'LIB04_', 'Deco_TwineGarlands'],
+    action: 'open_darkroom',
+    stationId: 'photowall',
+    label: '暗房台 · 胶片冲印',
+  },
+  {
+    prefixes: ['Hero_AI01_SleepingCat', 'LIB01_', 'LIB03_'],
+    action: 'focus_station',
+    stationId: 'sofa',
+    label: '沙发与小猫',
+  },
+  {
+    prefixes: ['LIB02_', 'Bedside_WallSconce', 'Nightstand_'],
+    action: 'focus_station',
+    stationId: 'bed',
+    label: '休憩床铺',
+  },
+  {
+    prefixes: ['Deco_BookshelfBooks', 'LIB05_', 'Bookshelf_', 'Shelf_'],
+    action: 'focus_station',
+    stationId: 'bookshelf',
+    label: '胡桃木书架',
+  },
+  {
+    prefixes: ['Desk_', 'Diary_'],
+    action: 'focus_station',
+    stationId: 'desk',
+    label: '窗前书桌',
   },
 ];
 
@@ -276,7 +302,7 @@ export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNo
       };
     }
 
-    const polaroidMatch = /^(?:PolaroidPhoto|Socket_Wall_Clip)_(\d{2})$/.exec(rawName);
+    const polaroidMatch = /^(?:PolaroidPhoto|PolaroidCard|Socket_Wall_Clip)_(\d{2})$/.exec(rawName);
     if (polaroidMatch) {
       const slotIndex = Number(polaroidMatch[1]);
       if (slotIndex >= 1 && slotIndex <= PHOTO_WALL_SLOTS) {
@@ -284,12 +310,13 @@ export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNo
           nodeName: rawName,
           action: 'flip_polaroid',
           slotIndex,
+          stationId: 'photowall',
           label: `共享照片墙 #${polaroidMatch[1]} · 点击翻面看手记`,
         };
       }
     }
 
-    for (const rule of SIMPLE_PREFIX_ACTIONS) {
+    for (const rule of PREFIX_ACTIONS) {
       if (rule.prefixes.some((p) => rawName.startsWith(p))) {
         return {
           nodeName: rawName,

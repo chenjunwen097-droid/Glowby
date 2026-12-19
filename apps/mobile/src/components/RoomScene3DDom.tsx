@@ -1,9 +1,20 @@
 'use dom';
 
+/**
+ * Immersive room scene: the camera stands inside the room.
+ *
+ * - Center station: damped 360° look-around by dragging.
+ * - Six focus stations: tapping a prop glides the camera closer along a
+ *   spline; bounded yaw/pitch with rubber-band soft clamping.
+ * - Lighting is baked-first: the model's occlusion channel becomes a full
+ *   lightmap whose intensity follows the atmosphere preset, layered with
+ *   hemisphere/window/lamp lights, exponential fog, AgX tone mapping and a
+ *   painted dynamic sky outside the window.
+ */
+
 import { useEffect, useRef } from 'react';
 import type { DOMProps } from 'expo/dom';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -18,9 +29,10 @@ import {
 } from '../room/bridgeProtocol';
 import {
   ROOM_ATMOSPHERES,
-  ROOM_CAMERA_FOV_DEG,
-  ROOM_CAMERA_STATIONS,
+  ROOM_STATIONS,
+  softClampAngle,
   type RoomStationId,
+  type RoomStationSpec,
 } from '../room/roomConfig';
 import {
   POLAROID_TARGET_HEIGHT,
@@ -32,12 +44,11 @@ import {
 export interface RoomScene3DDomProps {
   dom?: DOMProps;
   glbMessages: BridgeGlbMessage[];
-  skyBokehUri: string | null;
-  treesDofUri: string | null;
   atmosphere: RoomAtmosphere;
   stationId: RoomStationId;
   paused: boolean;
   warmPulseToken: number;
+  partnerInRoom?: boolean;
   prints: RoomPrintDto[];
   activeSlotIndex: number | null;
   onNodeAction: (action: RoomActionKind, slotIndex?: number, stationId?: RoomStationId) => void;
@@ -60,14 +71,6 @@ interface PolaroidSlotEntry {
   backTex: THREE.CanvasTexture | null;
 }
 
-interface ContactAoFootprint {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  y: number;
-}
-
 function base64ToUint8(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -75,24 +78,9 @@ function base64ToUint8(b64: string): Uint8Array {
   return out;
 }
 
-function createContactAoTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
-    grad.addColorStop(0.0, 'rgba(10, 6, 4, 0.72)');
-    grad.addColorStop(0.55, 'rgba(10, 6, 4, 0.36)');
-    grad.addColorStop(1.0, 'rgba(10, 6, 4, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
-  return tex;
-}
+/* ------------------------------------------------------------------ */
+/* Polaroid canvas textures                                            */
+/* ------------------------------------------------------------------ */
 
 function drawPolaroidFrontBase(
   ctx: CanvasRenderingContext2D,
@@ -129,15 +117,12 @@ function drawPolaroidFrontBase(
 function createPolaroidFrontTexture(
   slotIdx: number,
   dto: RoomPrintDto | null,
-  onPhotoPainted?: () => void,
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = POLAROID_TARGET_WIDTH;
   c.height = POLAROID_TARGET_HEIGHT;
   const ctx = c.getContext('2d');
-  if (ctx) {
-    drawPolaroidFrontBase(ctx, c.width, c.height, slotIdx, Boolean(dto));
-  }
+  if (ctx) drawPolaroidFrontBase(ctx, c.width, c.height, slotIdx, Boolean(dto));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = false;
@@ -147,7 +132,6 @@ function createPolaroidFrontTexture(
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      // Center-crop cover into the polaroid inner frame (456x286)
       const frameX = 28;
       const frameY = 24;
       const frameW = 456;
@@ -159,14 +143,12 @@ function createPolaroidFrontTexture(
       const sy = (img.height - sh) * 0.5;
       ctx.drawImage(img, sx, sy, sw, sh, frameX, frameY, frameW, frameH);
       tex.needsUpdate = true;
-      onPhotoPainted?.();
     };
     img.src = dto.photoUrl;
   }
   return tex;
 }
 
-/** Wraps full up-to-120-char note onto the polaroid back canvas (no 54-char truncation). */
 function createPolaroidBackNoteTexture(slotIdx: number, note: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = POLAROID_TARGET_WIDTH;
@@ -217,105 +199,295 @@ function createPolaroidBackNoteTexture(slotIdx: number, note: string): THREE.Can
 }
 
 function disposeMaterialMaps(mat: THREE.Material) {
-  const keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'] as const;
+  const keys = [
+    'map',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'emissiveMap',
+    'aoMap',
+    'lightMap',
+    'alphaMap',
+  ] as const;
   const record = mat as unknown as Record<string, unknown>;
   for (const k of keys) {
     const val = record[k];
-    if (val instanceof THREE.Texture) {
-      val.dispose();
-    }
+    if (val instanceof THREE.Texture) val.dispose();
   }
   mat.dispose();
 }
 
-function createAmberShadeMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    side: THREE.DoubleSide,
-    depthWrite: true,
-    uniforms: {
-      uIntensity: { value: 1.0 },
-      uBaseColor: { value: new THREE.Color('#a44c0c') },
-      uGlowColor: { value: new THREE.Color('#f59e2d') },
-      uPulse: { value: 0.0 },
-    },
-    vertexShader: `
-      varying vec3 vNormalW;
-      varying vec3 vViewPos;
-      varying float vLocalY;
-      void main() {
-        vLocalY = position.y;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vViewPos = -mv.xyz;
-        vNormalW = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform float uIntensity;
-      uniform vec3 uBaseColor;
-      uniform vec3 uGlowColor;
-      uniform float uPulse;
-      varying vec3 vNormalW;
-      varying vec3 vViewPos;
-      varying float vLocalY;
-      void main() {
-        vec3 V = normalize(vViewPos);
-        float ndv = abs(dot(normalize(vNormalW), V));
-        float rim = pow(1.0 - ndv, 1.7);
-        float bottomGlow = smoothstep(0.08, -0.06, vLocalY);
-        float core = 0.28 + 0.56 * ndv;
-        vec3 col = mix(uBaseColor, uGlowColor, clamp(core * 0.62 + bottomGlow * 0.42, 0.0, 1.0));
-        col *= (0.48 + 0.58 * uIntensity + 0.25 * uPulse);
-        col += uGlowColor * rim * 0.24 * uIntensity;
-        float alpha = clamp(0.86 + 0.12 * rim - 0.16 * bottomGlow, 0.66, 0.96);
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-  });
-}
+/* ------------------------------------------------------------------ */
+/* Environment, halo, painted sky                                      */
+/* ------------------------------------------------------------------ */
 
-function createDarkWarmEnvironment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+function createWarmRoomEnvironment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0d0a08);
-  const warmGeo = new THREE.PlaneGeometry(3, 3);
-  const warmMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0xffb463).multiplyScalar(1.4),
-    side: THREE.DoubleSide,
-  });
-  const warmPanel = new THREE.Mesh(warmGeo, warmMat);
-  warmPanel.position.set(-2.5, 1.8, -1.5);
-  warmPanel.lookAt(0, 0, 0);
-  envScene.add(warmPanel);
+  const disposables: Array<{ dispose: () => void }> = [];
 
-  const coolGeo = new THREE.PlaneGeometry(3.5, 2.5);
-  const coolMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0x3a5d98).multiplyScalar(0.85),
-    side: THREE.DoubleSide,
-  });
-  const coolWindow = new THREE.Mesh(coolGeo, coolMat);
-  coolWindow.position.set(0, 2.2, -3.5);
-  coolWindow.lookAt(0, 0, 0);
-  envScene.add(coolWindow);
+  const boxGeo = new THREE.BoxGeometry(10, 8, 10);
+  const boxMat = new THREE.MeshBasicMaterial({ color: '#35281E', side: THREE.BackSide });
+  envScene.add(new THREE.Mesh(boxGeo, boxMat));
+  disposables.push(boxGeo, boxMat);
+
+  const panels: Array<{
+    pos: [number, number, number];
+    rot: [number, number, number];
+    size: [number, number];
+    color: string;
+  }> = [
+    { pos: [0.2, 1.3, -3.6], rot: [0, 0, 0], size: [2.2, 1.6], color: '#FFE0B5' },
+    { pos: [3.6, 1.8, -0.4], rot: [0, -Math.PI / 2, 0], size: [1.6, 1.4], color: '#FFD8A6' },
+    { pos: [3.6, 2.5, -1.2], rot: [0, -Math.PI / 2, 0], size: [1.4, 0.9], color: '#FFD096' },
+    { pos: [-0.8, 1.8, -4.4], rot: [0, 0, 0], size: [2.6, 2.6], color: '#7090C4' },
+    { pos: [0, 3.6, 0], rot: [Math.PI / 2, 0, 0], size: [4.2, 3.8], color: '#9E744C' },
+    { pos: [0, -3.6, 0], rot: [-Math.PI / 2, 0, 0], size: [4.2, 3.8], color: '#4A3422' },
+  ];
+  for (const p of panels) {
+    const geo = new THREE.PlaneGeometry(p.size[0], p.size[1]);
+    const mat = new THREE.MeshBasicMaterial({ color: p.color, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...p.pos);
+    mesh.rotation.set(...p.rot);
+    envScene.add(mesh);
+    disposables.push(geo, mat);
+  }
 
   const rt = pmrem.fromScene(envScene, 0.04);
-  warmGeo.dispose();
-  warmMat.dispose();
-  coolGeo.dispose();
-  coolMat.dispose();
+  for (const d of disposables) d.dispose();
   pmrem.dispose();
   return rt;
 }
 
+function createHaloTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255, 214, 130, 0.78)');
+    grad.addColorStop(0.35, 'rgba(255, 168, 68, 0.34)');
+    grad.addColorStop(0.72, 'rgba(235, 128, 36, 0.08)');
+    grad.addColorStop(1, 'rgba(235, 128, 36, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+type Rgba = [number, number, number, number];
+
+function paintCloudCluster(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scaleX: number,
+  scaleY: number,
+  seed: number,
+  top: Rgba,
+  shadow: Rgba,
+) {
+  const puffs = 14;
+  const pass = (rgba: Rgba, lift: number, shrink: number) => {
+    for (let i = 0; i < puffs; i += 1) {
+      const t = i / (puffs - 1) - 0.5;
+      const dome = Math.cos(t * Math.PI * 0.92);
+      const px = cx + t * scaleX * 1.6 + Math.sin(seed * 11.7 + i * 5.9) * scaleX * 0.16;
+      const py =
+        cy - dome * scaleY * lift + Math.cos(seed + i * 3.7) * scaleY * 0.12 + (1 - shrink) * scaleY;
+      const rx = scaleX * (0.24 + dome * 0.24) * shrink;
+      const ry = scaleY * (0.36 + dome * 0.3) * shrink;
+      const r = Math.max(8, (rx + ry) * 0.55);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(rx / r, ry / r);
+      const g = ctx.createRadialGradient(0, -r * 0.1, r * 0.05, 0, 0, r);
+      g.addColorStop(0, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${rgba[3]})`);
+      g.addColorStop(0.6, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${(rgba[3] * 0.45).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+  pass(shadow, 0.05, 1.08);
+  pass(top, 0.34, 0.94);
+}
+
+function paintSky(ctx: CanvasRenderingContext2D, mood: RoomAtmosphere, elapsed: number) {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  const drift = (base: number, speed: number, span: number) =>
+    (((base * w + elapsed * speed) % (w + span)) + w + span) % (w + span) - span / 2;
+
+  if (mood === 'morning_glow') {
+    grad.addColorStop(0, '#5678A4');
+    grad.addColorStop(0.38, '#9598B2');
+    grad.addColorStop(0.66, '#E2B494');
+    grad.addColorStop(0.86, '#F7D4A8');
+    grad.addColorStop(1, '#FDE5BF');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    paintCloudCluster(ctx, w * 0.34, h * 0.3, 120, 22, 1.4, [255, 240, 222, 0.32], [202, 166, 152, 0.18]);
+    paintCloudCluster(ctx, w * 0.68, h * 0.26, 135, 24, 3.1, [255, 238, 214, 0.28], [194, 158, 148, 0.16]);
+    const sunX = w * 0.44;
+    const sunY = h * 0.42;
+    const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 110);
+    glow.addColorStop(0, 'rgba(255, 253, 245, 0.95)');
+    glow.addColorStop(0.14, 'rgba(255, 245, 216, 0.8)');
+    glow.addColorStop(0.42, 'rgba(255, 228, 178, 0.28)');
+    glow.addColorStop(1, 'rgba(255, 200, 138, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    const mist = ctx.createLinearGradient(0, h * 0.74, 0, h);
+    mist.addColorStop(0, 'rgba(253, 226, 188, 0)');
+    mist.addColorStop(1, 'rgba(255, 236, 206, 0.42)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, h * 0.74, w, h * 0.26);
+    return;
+  }
+
+  if (mood === 'sunny_afternoon') {
+    grad.addColorStop(0, '#2B6BB5');
+    grad.addColorStop(0.42, '#5696DC');
+    grad.addColorStop(0.76, '#A9D4F5');
+    grad.addColorStop(1, '#DFF0FC');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    const wisps: Array<[number, number, number, number, number, number]> = [
+      [0.2, 0.2, 145, 22, 2.2, 1.1],
+      [0.62, 0.17, 165, 24, 3.0, 2.7],
+      [0.92, 0.24, 130, 20, 2.5, 4.3],
+    ];
+    for (const [bx, by, sx, sy, spd, seed] of wisps) {
+      paintCloudCluster(ctx, drift(bx, spd, sx * 2.4), by * h, sx, sy, seed, [255, 255, 255, 0.34], [190, 216, 242, 0.16]);
+    }
+    const cumulus: Array<[number, number, number, number, number, number]> = [
+      [0.18, 0.44, 128, 46, 5.2, 5.1],
+      [0.46, 0.36, 152, 54, 4.4, 8.4],
+      [0.74, 0.48, 138, 48, 5.8, 11.9],
+      [0.95, 0.4, 118, 42, 4.8, 14.2],
+    ];
+    for (const [bx, by, sx, sy, spd, seed] of cumulus) {
+      paintCloudCluster(ctx, drift(bx, spd, sx * 2.6), by * h, sx, sy, seed, [248, 250, 255, 0.72], [142, 176, 212, 0.44]);
+    }
+    const haze = ctx.createLinearGradient(0, h * 0.78, 0, h);
+    haze.addColorStop(0, 'rgba(232, 245, 255, 0)');
+    haze.addColorStop(1, 'rgba(244, 250, 255, 0.5)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, h * 0.78, w, h * 0.22);
+    return;
+  }
+
+  if (mood === 'sunset_blush') {
+    grad.addColorStop(0, '#211B38');
+    grad.addColorStop(0.36, '#643652');
+    grad.addColorStop(0.66, '#C8634E');
+    grad.addColorStop(0.88, '#EC9764');
+    grad.addColorStop(1, '#F9C082');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    const bands: Array<[number, number, number, number, number, number]> = [
+      [0.24, 0.34, 150, 34, 2.4, 6.2],
+      [0.54, 0.44, 175, 38, 2.8, 9.7],
+      [0.82, 0.38, 145, 32, 2.2, 13.5],
+    ];
+    for (const [bx, by, sx, sy, spd, seed] of bands) {
+      paintCloudCluster(ctx, drift(bx, spd, sx * 2.4), by * h, sx, sy, seed, [92, 54, 78, 0.56], [248, 154, 96, 0.48]);
+    }
+    const glow = ctx.createLinearGradient(0, h * 0.72, 0, h);
+    glow.addColorStop(0, 'rgba(249, 178, 114, 0)');
+    glow.addColorStop(1, 'rgba(255, 204, 138, 0.36)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    return;
+  }
+
+  // rainy_night: overcast sky, two rain layers, sliding beads, mist bokeh.
+  grad.addColorStop(0, '#070C15');
+  grad.addColorStop(0.45, '#0F1A2C');
+  grad.addColorStop(0.82, '#172538');
+  grad.addColorStop(1, '#1F2F42');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4; i += 1) {
+    paintCloudCluster(
+      ctx,
+      drift(i * 0.29, 4.5 + i, 320),
+      h * (0.22 + (i % 2) * 0.18),
+      170,
+      48,
+      20 + i * 3.7,
+      [26, 40, 62, 0.42],
+      [8, 14, 24, 0.48],
+    );
+  }
+  const bokeh: Array<[number, number, number, string]> = [
+    [0.24, 0.84, 24, 'rgba(255, 198, 128, 0.10)'],
+    [0.42, 0.88, 30, 'rgba(176, 206, 244, 0.08)'],
+    [0.58, 0.82, 22, 'rgba(255, 204, 136, 0.11)'],
+    [0.74, 0.87, 28, 'rgba(180, 212, 248, 0.08)'],
+  ];
+  for (const [bx, by, br, col] of bokeh) {
+    const bg = ctx.createRadialGradient(bx * w, by * h, 1, bx * w, by * h, br);
+    bg.addColorStop(0, col);
+    bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx * w, by * h, br, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.lineCap = 'round';
+  const rainLayer = (count: number, baseSpeed: number, baseLen: number, alpha: number, widthPx: number) => {
+    for (let i = 0; i < count; i += 1) {
+      const speedY = baseSpeed + (i % 7) * 28;
+      const lenY = baseLen + (i % 5) * 7;
+      const dx = -lenY * 0.15;
+      const rx = (((i * 97.3 - elapsed * 46) % (w + 80)) + w + 80) % (w + 80) - 40;
+      const ry = ((i * 127.7 + elapsed * speedY) % (h + 90)) - 45;
+      const rg = ctx.createLinearGradient(rx, ry, rx + dx, ry + lenY);
+      rg.addColorStop(0, 'rgba(190, 214, 246, 0)');
+      rg.addColorStop(0.7, `rgba(205, 226, 252, ${alpha})`);
+      rg.addColorStop(1, 'rgba(232, 244, 255, 0.05)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = widthPx;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + dx, ry + lenY);
+      ctx.stroke();
+    }
+  };
+  rainLayer(68, 260, 26, 0.22, 0.85);
+  rainLayer(46, 440, 42, 0.44, 1.35);
+  for (let i = 0; i < 22; i += 1) {
+    const dx = ((i * 173.9) % (w - 80)) + 40;
+    const dy = ((i * 97.1 + elapsed * (18 + (i % 4) * 7)) % (h + 30)) - 15;
+    const r = 1.8 + (i % 3) * 0.7;
+    ctx.fillStyle = 'rgba(214, 232, 252, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, r * 0.75, r * 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Scene component                                                     */
+/* ------------------------------------------------------------------ */
+
 export default function RoomScene3DDom({
   glbMessages,
-  skyBokehUri,
-  treesDofUri,
   atmosphere,
   stationId,
   paused,
   warmPulseToken,
+  partnerInRoom,
   prints,
   activeSlotIndex,
   onNodeAction,
@@ -325,17 +497,28 @@ export default function RoomScene3DDom({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef({
     atmosphere,
+    stationId,
     paused,
+    partnerInRoom: Boolean(partnerInRoom),
     prints,
     onNodeAction,
     onReady,
     onError,
   });
-  stateRef.current = { atmosphere, paused, prints, onNodeAction, onReady, onError };
+  stateRef.current = {
+    atmosphere,
+    stationId,
+    paused,
+    partnerInRoom: Boolean(partnerInRoom),
+    prints,
+    onNodeAction,
+    onReady,
+    onError,
+  };
 
   const runtimeRef = useRef<{
     applyAtmosphere: (id: RoomAtmosphere) => void;
-    applyStation: (id: RoomStationId) => void;
+    goToStation: (id: RoomStationId) => void;
     triggerPulse: () => void;
     setPaused: (next: boolean) => void;
     syncPrints: (nextPrints: RoomPrintDto[]) => void;
@@ -348,7 +531,8 @@ export default function RoomScene3DDom({
 
     let disposed = false;
     let rafId = 0;
-    let warmPulse = 0;
+    let loopRunning = false;
+    let resonanceBoost = 0;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -360,200 +544,290 @@ export default function RoomScene3DDom({
 
     const width = Math.max(host.clientWidth, 1);
     const height = Math.max(host.clientHeight, 1);
+    const initialPreset = ROOM_ATMOSPHERES[stateRef.current.atmosphere];
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = ROOM_ATMOSPHERES[stateRef.current.atmosphere].exposure;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.info.autoReset = false;
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = initialPreset.exposure;
+    // Soft shadows are baked into the lightmaps; no shadow maps needed.
+    renderer.shadowMap.enabled = false;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.filter = 'saturate(1.16) contrast(1.06)';
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(ROOM_CAMERA_FOV_DEG, width / height, 0.08, 40);
-    const overview = ROOM_CAMERA_STATIONS[0];
-    camera.position.set(...overview.position);
+    scene.background = new THREE.Color(initialPreset.backgroundHex);
+    scene.fog = new THREE.FogExp2(initialPreset.backgroundHex, initialPreset.fogDensity);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
-    controls.minDistance = 0.85;
-    controls.maxDistance = 6.2;
-    controls.minPolarAngle = 0.45;
-    controls.maxPolarAngle = Math.PI * 0.52;
-    controls.minAzimuthAngle = -0.15;
-    controls.maxAzimuthAngle = Math.PI * 0.58;
-    controls.target.set(...overview.target);
-    controls.update();
+    const camera = new THREE.PerspectiveCamera(52, width / height, 0.06, 22);
+    camera.rotation.order = 'YXZ';
 
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(width, height),
-      ROOM_ATMOSPHERES[stateRef.current.atmosphere].bloomStrength,
-      0.45,
-      ROOM_ATMOSPHERES[stateRef.current.atmosphere].bloomThreshold,
-    );
-    composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    let composerRT: THREE.WebGLRenderTarget | null = null;
+    try {
+      const pr = renderer.getPixelRatio();
+      const halfFloat =
+        renderer.extensions.has('EXT_color_buffer_float') ||
+        renderer.extensions.has('EXT_color_buffer_half_float');
+      composerRT = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(width * pr)),
+        Math.max(1, Math.floor(height * pr)),
+        { type: halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType },
+      );
+      composer = new EffectComposer(renderer, composerRT);
+      composer.setPixelRatio(pr);
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        initialPreset.bloomStrength,
+        initialPreset.bloomRadius,
+        initialPreset.bloomThreshold,
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    } catch {
+      composer?.dispose();
+      composerRT?.dispose();
+      composer = null;
+      bloomPass = null;
+      composerRT = null;
+    }
 
-    const envRT = createDarkWarmEnvironment(renderer);
+    const envRT = createWarmRoomEnvironment(renderer);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = ROOM_ATMOSPHERES[stateRef.current.atmosphere].envIntensity;
+    scene.environmentIntensity = initialPreset.envIntensity;
 
-    // ADR-0004 anti-plastic lighting (NO global ceiling fill light)
-    const hemiLight = new THREE.HemisphereLight(0x3b4d70, 0x26170e, 0.08);
+    /* Light rig: hemisphere + window direction + warm practical points. */
+    const hemiLight = new THREE.HemisphereLight(
+      initialPreset.hemiSkyHex,
+      initialPreset.hemiGroundHex,
+      initialPreset.hemiIntensity,
+    );
     scene.add(hemiLight);
 
-    const deskLampLight = new THREE.PointLight(0xff9e40, 4.4, 6.2, 2.0);
-    deskLampLight.position.set(-1.05, 1.08, -1.68);
-    deskLampLight.castShadow = true;
-    deskLampLight.shadow.mapSize.set(1024, 1024);
-    deskLampLight.shadow.bias = -0.002;
-    deskLampLight.shadow.normalBias = 0.015;
-    deskLampLight.shadow.radius = 3.2;
-    scene.add(deskLampLight);
-
-    const deskPoolFill = new THREE.SpotLight(0xffa751, 2.1, 5.2, Math.PI * 0.38, 0.85, 1.7);
-    deskPoolFill.position.set(-1.08, 1.18, -1.72);
-    deskPoolFill.target.position.set(-1.25, 0.25, -0.78);
-    scene.add(deskPoolFill);
-    scene.add(deskPoolFill.target);
-
-    const wallGrazingLight = new THREE.PointLight(0xffb56b, 2.2, 4.8, 1.9);
-    wallGrazingLight.position.set(-1.45, 1.92, -0.15);
-    scene.add(wallGrazingLight);
-
-    const shelfAccent = new THREE.PointLight(0xffc07a, 1.9, 3.8, 2.0);
-    shelfAccent.position.set(1.02, 1.55, -1.28);
-    scene.add(shelfAccent);
-
-    const windowLight = new THREE.DirectionalLight(0x233f75, 1.35);
-    windowLight.position.set(-0.65, 2.6, -4.6);
-    windowLight.target.position.set(-0.65, 0.65, 0.4);
+    const windowLight = new THREE.DirectionalLight(
+      initialPreset.windowLightHex,
+      initialPreset.windowLightIntensity,
+    );
+    windowLight.position.set(-0.35, 2.35, -3.2);
     scene.add(windowLight);
-    scene.add(windowLight.target);
 
+    const lampPointLight = new THREE.PointLight('#FFB866', initialPreset.lampPointIntensity, 3.8, 1.75);
+    lampPointLight.position.set(0.03, 1.01, -1.64);
+    scene.add(lampPointLight);
+
+    const practicals: Array<{ light: THREE.PointLight; day: number; night: number }> = [];
+    const addPractical = (
+      color: string,
+      night: number,
+      day: number,
+      distance: number,
+      pos: [number, number, number],
+    ) => {
+      const light = new THREE.PointLight(color, night, distance, 1.75);
+      light.position.set(...pos);
+      scene.add(light);
+      practicals.push({ light, day, night });
+      return light;
+    };
+    addPractical('#FFA64A', 1.08, 0.12, 3.0, [-0.48, 0.72, 0.72]); // candle
+    addPractical('#FFAE54', 1.65, 0.22, 3.8, [1.52, 1.48, 0.72]); // bedside sconce
+    addPractical('#FFB45E', 1.22, 0.26, 3.2, [1.18, 1.42, -1.05]); // bookshelf
+    addPractical('#FFA248', 1.02, 0.16, 3.0, [-1.62, 1.48, -0.22]); // darkroom nightlight
+
+    const haloTex = createHaloTexture();
+    const lampHaloMat = new THREE.SpriteMaterial({
+      map: haloTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.28,
+    });
+    const lampHalo = new THREE.Sprite(lampHaloMat);
+    lampHalo.position.copy(lampPointLight.position);
+    lampHalo.scale.set(0.32, 0.32, 1);
+    scene.add(lampHalo);
+
+    const steamPuffs: THREE.Sprite[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const mat = new THREE.SpriteMaterial({
+        map: haloTex,
+        color: '#F5E6D3',
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.12,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(0.07, 0.09, 1);
+      sp.position.set(-0.46, 0.55 + i * 0.05, 0.72);
+      scene.add(sp);
+      steamPuffs.push(sp);
+    }
+
+    const dustCount = 38;
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustSeed = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i += 1) {
+      dustPos[i * 3] = -0.35 + Math.sin(i * 12.9898) * 1.1;
+      dustPos[i * 3 + 1] = 0.85 + ((i * 0.618033) % 1) * 1.45;
+      dustPos[i * 3 + 2] = -1.65 + Math.cos(i * 78.233) * 1.1;
+      dustSeed[i] = i * 1.37;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: haloTex,
+      color: '#FFE0A8',
+      size: 0.022,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    scene.add(new THREE.Points(dustGeo, dustMat));
+
+    /* Painted sky, swapped onto the window backdrop mesh per atmosphere. */
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 1024;
+    skyCanvas.height = 512;
+    const skyCtx = skyCanvas.getContext('2d');
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.flipY = false;
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+
+    /* Model-populated references. */
     const disposables: Array<{ dispose: () => void }> = [];
+    const lightmappedMats: THREE.MeshStandardMaterial[] = [];
+    const clickableMeshes: THREE.Object3D[] = [];
+    const clipPivots: THREE.Object3D[] = [];
     const polaroidEntries = new Map<number, PolaroidSlotEntry>();
     let roomRoot: THREE.Group | null = null;
-    let amberShadeMat: THREE.ShaderMaterial | null = null;
-    let bulbCoreMat: THREE.MeshStandardMaterial | null = null;
-    let vinylPlatter: THREE.Object3D | null = null;
-    let vinylLabel: THREE.Object3D | null = null;
-    let treesMesh: THREE.Mesh | null = null;
-    let skyMesh: THREE.Mesh | null = null;
-
-    // Contact AO radial decals
-    const aoTex = createContactAoTexture();
-    const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.92 });
-    const aoFootprints: ContactAoFootprint[] = [
-      { x: -1.82, z: 0.02, w: 1.18, d: 2.08, y: 0.02 },
-      { x: -1.42, z: 1.62, w: 1.98, d: 1.24, y: 0.008 },
-      { x: -0.74, z: 0.02, w: 0.94, d: 0.94, y: 0.02 },
-      { x: -0.66, z: -1.76, w: 2.18, d: 0.98, y: 0.008 },
-      { x: -0.62, z: -1.04, w: 0.62, d: 0.62, y: 0.02 },
-      { x: 0.76, z: -1.96, w: 0.88, d: 0.56, y: 0.008 },
-    ];
-    for (const fp of aoFootprints) {
-      const g = new THREE.PlaneGeometry(fp.w, fp.d);
-      const m = new THREE.Mesh(g, aoMat);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(fp.x, fp.y, fp.z);
-      scene.add(m);
-      disposables.push(g);
-    }
-    disposables.push(aoTex, aoMat);
-
-    // Dual-layer DoF window backdrop
-    const texLoader = new THREE.TextureLoader();
-    if (skyBokehUri) {
-      texLoader.load(skyBokehUri, (skyTex) => {
-        if (disposed) {
-          skyTex.dispose();
-          return;
-        }
-        skyTex.colorSpace = THREE.SRGBColorSpace;
-        const g = new THREE.PlaneGeometry(7.2, 5.2);
-        const m = new THREE.MeshBasicMaterial({ map: skyTex, depthWrite: true });
-        skyMesh = new THREE.Mesh(g, m);
-        skyMesh.position.set(-0.65, 2.05, -5.07);
-        scene.add(skyMesh);
-        disposables.push(g, m, skyTex);
-      });
-    }
-    if (treesDofUri) {
-      texLoader.load(treesDofUri, (treeTex) => {
-        if (disposed) {
-          treeTex.dispose();
-          return;
-        }
-        treeTex.colorSpace = THREE.SRGBColorSpace;
-        const g = new THREE.PlaneGeometry(2.55, 1.95, 10, 1);
-        const pos = g.attributes.position;
-        for (let i = 0; i < pos.count; i += 1) {
-          const px = pos.getX(i);
-          pos.setZ(i, -0.06 * px * px * 0.25);
-        }
-        g.computeVertexNormals();
-        const m = new THREE.MeshBasicMaterial({ map: treeTex, transparent: true, depthWrite: false });
-        treesMesh = new THREE.Mesh(g, m);
-        treesMesh.position.set(-0.65, 1.98, -3.12);
-        scene.add(treesMesh);
-        disposables.push(g, m, treeTex);
-      });
-    }
+    let catNode: THREE.Object3D | null = null;
+    let catBaseScaleY = 1;
+    let candleFlame: THREE.Object3D | null = null;
+    let candleBaseScaleY = 1;
+    let bulbMat: THREE.MeshStandardMaterial | null = null;
+    let shadeMat: THREE.MeshPhysicalMaterial | null = null;
+    let nightSkyMat: THREE.MeshStandardMaterial | null = null;
+    let bakedSkyTex: THREE.Texture | null = null;
+    let treeArc: THREE.Object3D | null = null;
+    let treeArcBaseRotY = 0;
 
     const applyAtmosphere = (id: RoomAtmosphere) => {
-      const a = ROOM_ATMOSPHERES[id];
-      scene.background = new THREE.Color(a.backgroundHex);
-      hemiLight.color.setHex(a.hemiSkyHex);
-      hemiLight.groundColor.setHex(a.hemiGroundHex);
-      hemiLight.intensity = a.hemiIntensity;
-      scene.environmentIntensity = a.envIntensity;
-      deskLampLight.color.setHex(a.lampColorHex);
-      deskLampLight.intensity = a.lampIntensity;
-      deskLampLight.distance = a.lampDistance;
-      deskPoolFill.intensity = a.deskPoolIntensity;
-      wallGrazingLight.intensity = a.wallGrazingIntensity;
-      shelfAccent.intensity = a.shelfAccentIntensity;
-      windowLight.color.setHex(a.windowFillHex);
-      windowLight.intensity = a.windowFillIntensity;
-      bloomPass.strength = a.bloomStrength;
-      bloomPass.threshold = a.bloomThreshold;
-      renderer.toneMappingExposure = a.exposure;
-      if (skyMesh?.material instanceof THREE.MeshBasicMaterial) {
-        skyMesh.material.color.setHex(a.skyTintHex);
+      const p = ROOM_ATMOSPHERES[id];
+      scene.background = new THREE.Color(p.backgroundHex);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.set(p.backgroundHex);
+        scene.fog.density = p.fogDensity;
       }
-      if (amberShadeMat) {
-        amberShadeMat.uniforms.uIntensity.value = a.lampIntensity / 4.4;
+      hemiLight.color.set(p.hemiSkyHex);
+      hemiLight.groundColor.set(p.hemiGroundHex);
+      hemiLight.intensity = p.hemiIntensity;
+      windowLight.color.set(p.windowLightHex);
+      windowLight.intensity = p.windowLightIntensity;
+      lampPointLight.intensity = p.lampPointIntensity;
+      const daytime = id === 'sunny_afternoon';
+      for (const item of practicals) {
+        item.light.intensity = daytime ? item.day : item.night;
       }
-      if (bulbCoreMat) {
-        bulbCoreMat.emissiveIntensity = a.bulbEmissiveIntensity;
+      scene.environmentIntensity = p.envIntensity;
+      lampHaloMat.opacity = daytime ? 0 : 0.24;
+      for (const mat of lightmappedMats) mat.lightMapIntensity = p.lightMapIntensity;
+      if (bulbMat) bulbMat.emissiveIntensity = p.bulbEmissiveIntensity;
+      if (shadeMat) shadeMat.emissiveIntensity = p.shadeEmissiveIntensity;
+      if (bloomPass) {
+        bloomPass.strength = p.bloomStrength;
+        bloomPass.radius = p.bloomRadius;
+        bloomPass.threshold = p.bloomThreshold;
       }
-      renderer.shadowMap.needsUpdate = true;
-    };
-
-    const applyStation = (id: RoomStationId) => {
-      const st = ROOM_CAMERA_STATIONS.find((s) => s.id === id) ?? ROOM_CAMERA_STATIONS[0];
-      camera.position.set(...st.position);
-      controls.target.set(...st.target);
-      controls.update();
-    };
-
-    const releaseBackTexture = (entry: PolaroidSlotEntry) => {
-      if (entry.backTex) {
-        if (entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
-          entry.backMesh.material.map = null;
-          entry.backMesh.material.needsUpdate = true;
+      renderer.toneMappingExposure = p.exposure;
+      if (nightSkyMat) {
+        if (id === 'warm_lamp' && bakedSkyTex) {
+          nightSkyMat.map = bakedSkyTex;
+          nightSkyMat.emissiveMap = bakedSkyTex;
+        } else {
+          if (skyCtx) paintSky(skyCtx, id, 0);
+          skyTex.needsUpdate = true;
+          nightSkyMat.map = skyTex;
+          nightSkyMat.emissiveMap = skyTex;
         }
-        entry.backTex.dispose();
-        entry.backTex = null;
-        entry.backNoteRendered = null;
+        nightSkyMat.emissiveIntensity = p.skyEmissiveIntensity;
+        nightSkyMat.needsUpdate = true;
       }
+    };
+
+    /* ---------------- Camera station state machine ---------------- */
+    const baseAnglesFor = (station: RoomStationSpec) => {
+      const dummy = new THREE.PerspectiveCamera();
+      dummy.rotation.order = 'YXZ';
+      dummy.position.set(...station.position);
+      dummy.lookAt(...station.lookAt);
+      return { yaw: dummy.rotation.y, pitch: dummy.rotation.x };
+    };
+
+    let currentStation: RoomStationSpec =
+      ROOM_STATIONS[stateRef.current.stationId] ?? ROOM_STATIONS.center;
+    camera.position.set(...currentStation.position);
+    camera.fov = currentStation.fov;
+    camera.updateProjectionMatrix();
+    let baseAngles = baseAnglesFor(currentStation);
+    let targetYawOffset = 0;
+    let targetPitchOffset = 0;
+    let currentYaw = baseAngles.yaw;
+    let currentPitch = baseAngles.pitch;
+    camera.rotation.set(currentPitch, currentYaw, 0, 'YXZ');
+
+    let dollyCurve: THREE.CatmullRomCurve3 | null = null;
+    let dollyProgress = 1;
+    let dollyFrom = { yaw: currentYaw, pitch: currentPitch, fov: camera.fov };
+    let dollyTo = { yaw: currentYaw, pitch: currentPitch, fov: camera.fov };
+
+    const goToStation = (nextId: RoomStationId) => {
+      const next = ROOM_STATIONS[nextId] ?? ROOM_STATIONS.center;
+      if (
+        next.id === currentStation.id &&
+        dollyProgress >= 1 &&
+        Math.abs(targetYawOffset) < 0.015 &&
+        Math.abs(targetPitchOffset) < 0.015
+      ) {
+        return;
+      }
+      const startPt = camera.position.clone();
+      const endPt = new THREE.Vector3(...next.position);
+      const midPt = startPt.clone().lerp(endPt, 0.5);
+      midPt.y += 0.06;
+      dollyCurve = new THREE.CatmullRomCurve3([startPt, midPt, endPt]);
+      dollyProgress = 0;
+      const nextBase = baseAnglesFor(next);
+      const deltaYaw = Math.atan2(
+        Math.sin(nextBase.yaw - currentYaw),
+        Math.cos(nextBase.yaw - currentYaw),
+      );
+      dollyFrom = { yaw: currentYaw, pitch: currentPitch, fov: camera.fov };
+      dollyTo = { yaw: currentYaw + deltaYaw, pitch: nextBase.pitch, fov: next.fov };
+      currentStation = next;
+      baseAngles = nextBase;
+      targetYawOffset = 0;
+      targetPitchOffset = 0;
+    };
+
+    /* ---------------- Polaroid wall sync ---------------- */
+    const releaseBackTexture = (entry: PolaroidSlotEntry) => {
+      if (!entry.backTex) return;
+      if (entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
+        entry.backMesh.material.map = null;
+        entry.backMesh.material.needsUpdate = true;
+      }
+      entry.backTex.dispose();
+      entry.backTex = null;
+      entry.backNoteRendered = null;
     };
 
     const flipEntry = (entry: PolaroidSlotEntry, shouldFlip: boolean, noteText: string) => {
@@ -587,7 +861,6 @@ export default function RoomScene3DDom({
             entry.frontMesh.material.map = entry.frontTex;
             entry.frontMesh.material.needsUpdate = true;
           }
-          // Replaced or removed print resets flip and frees any stale back texture.
           flipEntry(entry, false, '');
         } else if (entry.flipped && dto && entry.backNoteRendered !== dto.note) {
           flipEntry(entry, true, dto.note);
@@ -607,51 +880,113 @@ export default function RoomScene3DDom({
       }
     };
 
-    const clock = new THREE.Clock();
-    const renderOneFrame = () => {
-      if (disposed) return;
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
-      controls.update();
+    /* ---------------- Model load + material pass ---------------- */
+    const upgradeMaterial = (rawMat: THREE.Material, seen: Set<THREE.Material>): THREE.Material => {
+      const std = rawMat as THREE.MeshStandardMaterial;
+      if (std.name === 'Mat_LampAmberDome') {
+        if (!shadeMat) {
+          shadeMat = new THREE.MeshPhysicalMaterial({
+            name: std.name,
+            color: new THREE.Color('#D98632'),
+            roughness: 0.18,
+            metalness: 0,
+            clearcoat: 1,
+            clearcoatRoughness: 0.12,
+            envMapIntensity: 1.15,
+            emissive: new THREE.Color('#FF9638'),
+            emissiveIntensity: ROOM_ATMOSPHERES[stateRef.current.atmosphere].shadeEmissiveIntensity,
+            transparent: true,
+            opacity: 0.62,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+        }
+        return shadeMat;
+      }
+      if (std.name === 'Mat_AmberJarGlass' || std.name === 'Mat_DarkroomAmberBottle') {
+        const isJar = std.name === 'Mat_AmberJarGlass';
+        return new THREE.MeshPhysicalMaterial({
+          name: std.name,
+          color: new THREE.Color(isJar ? '#DF7E12' : '#4E1A04'),
+          roughness: isJar ? 0.08 : 0.06,
+          metalness: 0,
+          clearcoat: 1,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.95,
+          emissive: new THREE.Color(isJar ? '#FF7A10' : '#5A1C03'),
+          emissiveIntensity: isJar ? 0.18 : 0.025,
+          transparent: true,
+          opacity: isJar ? 0.44 : 0.84,
+          depthWrite: false,
+        });
+      }
+      if (std.name === 'Mat_WindowArchGlass' || std.name === 'alarm_clock_01_Glass') {
+        return new THREE.MeshPhysicalMaterial({
+          name: std.name,
+          color: new THREE.Color('#DCE8FA'),
+          roughness: 0.05,
+          metalness: 0,
+          clearcoat: 1,
+          clearcoatRoughness: 0.04,
+          envMapIntensity: 1.35,
+          transparent: true,
+          opacity: std.name === 'Mat_WindowArchGlass' ? 0.1 : 0.12,
+          depthWrite: false,
+        });
+      }
+      if (std.name === 'Mat_CeramicMug') {
+        return new THREE.MeshPhysicalMaterial({
+          name: std.name,
+          color: new THREE.Color('#7A6652'),
+          roughness: 0.28,
+          metalness: 0,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.22,
+          envMapIntensity: 1.35,
+        });
+      }
 
-      if (warmPulse > 0) {
-        warmPulse = Math.max(0, warmPulse - dt * 1.4);
-        if (amberShadeMat) amberShadeMat.uniforms.uPulse.value = warmPulse;
-        deskLampLight.intensity =
-          ROOM_ATMOSPHERES[stateRef.current.atmosphere].lampIntensity * (1 + warmPulse * 0.45);
-      }
-      if (vinylPlatter) vinylPlatter.rotation.y += dt * 1.1;
-      if (vinylLabel) vinylLabel.rotation.y += dt * 1.1;
-      if (treesMesh) {
-        treesMesh.position.x = -0.65 + Math.sin(t * 0.45) * 0.032;
-        treesMesh.rotation.z = Math.sin(t * 0.35) * 0.008;
-      }
-      for (const entry of polaroidEntries.values()) {
-        if (Math.abs(entry.targetFlip - entry.currentFlip) > 0.002) {
-          entry.currentFlip += (entry.targetFlip - entry.currentFlip) * Math.min(1, dt * 10);
-          entry.pivot.rotation.y = entry.baseRotY + entry.currentFlip;
+      if (!seen.has(rawMat)) {
+        seen.add(rawMat);
+        const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+        for (const t of [std.map, std.normalMap, std.roughnessMap, std.emissiveMap, std.aoMap]) {
+          if (t) t.anisotropy = maxAniso;
+        }
+        if (std.name === 'Mat_BulbCore') {
+          std.emissive = new THREE.Color('#FFD08A');
+          bulbMat = std;
+        } else if (std.name === 'Mat_NightSkyTex') {
+          nightSkyMat = std;
+          bakedSkyTex = std.map;
+        } else if (std.name === 'Mat_WindowTreeCanopyArc') {
+          std.transparent = true;
+          std.depthWrite = false;
+          std.side = THREE.DoubleSide;
+          std.needsUpdate = true;
+        } else if (std.name === 'Mat_CatContactDecal') {
+          std.transparent = true;
+          std.depthWrite = false;
+          std.polygonOffset = true;
+          std.polygonOffsetFactor = -1;
+          std.needsUpdate = true;
+        }
+
+        // The occlusion slot (TEXCOORD_1) carries the baked RGB lightmap.
+        if (std.aoMap) {
+          const lm = std.aoMap;
+          lm.colorSpace = THREE.SRGBColorSpace;
+          lm.channel = 1;
+          std.lightMap = lm;
+          std.lightMapIntensity =
+            ROOM_ATMOSPHERES[stateRef.current.atmosphere].lightMapIntensity;
+          std.aoMap = null;
+          std.needsUpdate = true;
+          lightmappedMats.push(std);
         }
       }
-      renderer.info.reset();
-      composer.render();
+      return rawMat;
     };
 
-    const animate = () => {
-      if (disposed || stateRef.current.paused) return;
-      rafId = requestAnimationFrame(animate);
-      renderOneFrame();
-    };
-
-    const setPaused = (nextPaused: boolean) => {
-      if (nextPaused) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      } else if (!disposed && rafId === 0) {
-        animate();
-      }
-    };
-
-    // Assemble GLB from chunked Base64 bridge messages
     try {
       const assembler = new ChunkedGlbAssembler();
       let assembled = null;
@@ -662,83 +997,44 @@ export default function RoomScene3DDom({
         throw new Error('GLB chunked bridge checksum failed');
       }
 
-      const loader = new GLTFLoader();
-      loader.parse(
+      new GLTFLoader().parse(
         assembled.buffer,
         '',
         (gltf) => {
           if (disposed) return;
           roomRoot = gltf.scene;
-          scene.add(roomRoot);
+          const seenMats = new Set<THREE.Material>();
 
           roomRoot.traverse((obj) => {
+            if (obj.name === 'Hero_AI01_SleepingCat') {
+              catNode = obj;
+              catBaseScaleY = obj.scale.y;
+            } else if (obj.name === 'Socket_Lamp_Bulb') {
+              const worldPos = new THREE.Vector3();
+              obj.getWorldPosition(worldPos);
+              lampPointLight.position.set(worldPos.x, worldPos.y - 0.05, worldPos.z);
+              lampHalo.position.set(worldPos.x, worldPos.y - 0.07, worldPos.z);
+            } else if (obj.name === 'LIB03_InnerCandleFlame') {
+              candleFlame = obj;
+              candleBaseScaleY = obj.scale.y;
+            } else if (obj.name.startsWith('Socket_Wall_Clip_')) {
+              clipPivots.push(obj);
+            } else if (obj.name === 'Outside_TreeCanopyArc') {
+              treeArc = obj;
+              treeArcBaseRotY = obj.rotation.y;
+            }
+
             if (!(obj instanceof THREE.Mesh)) return;
-            const name = obj.name || obj.parent?.name || '';
-            if (name.startsWith('Hero_GooseneckLamp_Shade')) {
-              amberShadeMat = createAmberShadeMaterial();
-              obj.material = amberShadeMat;
-              obj.castShadow = false;
-              obj.receiveShadow = false;
-              return;
-            }
-            if (name.startsWith('Lamp_GlowingBulbCore')) {
-              bulbCoreMat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color('#fff0cf'),
-                emissive: new THREE.Color('#ffbc61'),
-                emissiveIntensity: 1.75,
-                roughness: 0.15,
-                toneMapped: false,
-              });
-              obj.material = bulbCoreMat;
-              obj.castShadow = false;
-              return;
-            }
-            if (name.startsWith('WinGlass')) {
-              obj.material = new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(name.includes('Transom') ? '#8ea0bd' : '#5f7ea8'),
-                transparent: true,
-                opacity: name.includes('Transom') ? 0.34 : 0.1,
-                roughness: name.includes('Transom') ? 0.72 : 0.1,
-                metalness: 0.05,
-                depthWrite: false,
-                side: THREE.DoubleSide,
-              });
-              obj.castShadow = false;
-              return;
-            }
-            const isFabric =
-              (name.startsWith('Sofa_') && !name.startsWith('Sofa_Leg')) ||
-              name.startsWith('Bed_Duvet') ||
-              name.startsWith('Bed_Throw') ||
-              name.startsWith('Bed_Lumbar') ||
-              name.startsWith('Chair_Seat');
-            if (isFabric && obj.material instanceof THREE.MeshStandardMaterial) {
-              const color = obj.material.color.clone();
-              obj.material = new THREE.MeshPhysicalMaterial({
-                color,
-                roughness: 0.92,
-                metalness: 0.0,
-                sheen: 0.65,
-                sheenRoughness: 0.85,
-                sheenColor: new THREE.Color('#fff0dc'),
-              });
-            }
-            const isShell =
-              name.startsWith('Struct_Floor') ||
-              name.startsWith('Struct_Wall') ||
-              name.startsWith('Struct_Ceiling') ||
-              name.startsWith('Props_Rug');
-            obj.castShadow = !isShell && !name.startsWith('PolaroidPhoto_');
-            obj.receiveShadow = true;
+            clickableMeshes.push(obj);
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            const upgraded = mats.map((m) => upgradeMaterial(m, seenMats));
+            obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
 
-            if (name.startsWith('Hero_VinylPlayer_Platter')) vinylPlatter = obj;
-            if (name.startsWith('Hero_VinylPlayer_Label')) vinylLabel = obj;
-
-            const pm = /^PolaroidPhoto_(\d{2})$/.exec(name);
+            const pm = /^PolaroidPhoto_(\d{2})$/.exec(obj.name);
             if (pm) {
               const slotIndex = Number(pm[1]);
               const planeGeo = new THREE.PlaneGeometry(0.146, 0.172);
-              const frontMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.0 });
+              const frontMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
               const backMat = new THREE.MeshStandardMaterial({ color: 0xefe5d6, roughness: 0.88 });
               obj.geometry.computeBoundingBox();
               const bb = obj.geometry.boundingBox!;
@@ -754,6 +1050,7 @@ export default function RoomScene3DDom({
               backMesh.name = `PolaroidPhoto_${pm[1]}_Back`;
               obj.add(frontMesh);
               obj.add(backMesh);
+              clickableMeshes.push(frontMesh, backMesh);
               polaroidEntries.set(slotIndex, {
                 slotIndex,
                 pivot: obj,
@@ -772,14 +1069,17 @@ export default function RoomScene3DDom({
             }
           });
 
+          scene.add(roomRoot);
           syncPrints(stateRef.current.prints);
           applyAtmosphere(stateRef.current.atmosphere);
-          renderOneFrame();
+          renderFrame(0, 0);
           stateRef.current.onReady();
-          if (!stateRef.current.paused) animate();
+          if (!stateRef.current.paused) startLoop();
         },
         (err) => {
-          stateRef.current.onError(err instanceof Error ? err.message : 'GLTF parse failed');
+          if (!disposed) {
+            stateRef.current.onError(err instanceof Error ? err.message : 'GLTF parse failed');
+          }
         },
       );
     } catch (err) {
@@ -787,56 +1087,112 @@ export default function RoomScene3DDom({
       return undefined;
     }
 
-    // Raycast tap handling
+    /* ---------------- Gestures: drag look + tap props ---------------- */
     const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let downPos = { x: 0, y: 0 };
+    const pointerNdc = new THREE.Vector2();
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let downX = 0;
+    let downY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let totalDrag = 0;
+    let pinchStartDist = 0;
 
     const onPointerDown = (e: PointerEvent) => {
-      downPos = { x: e.clientX, y: e.clientY };
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (disposed || !roomRoot) return;
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(roomRoot.children, true);
-      if (hits.length === 0) return;
-
-      const chain: string[] = [];
-      let cur: THREE.Object3D | null = hits[0].object;
-      while (cur && cur !== scene) {
-        if (cur.name) chain.push(cur.name);
-        cur = cur.parent;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        downX = e.clientX;
+        downY = e.clientY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        totalDrag = 0;
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       }
-      const act = resolveRoomNodeAction(chain);
-      if (!act) return;
+    };
 
-      if (act.action === 'warm_lamp') {
-        warmPulse = 1.0;
-      } else if (act.action === 'flip_polaroid' && act.slotIndex) {
-        const dto = stateRef.current.prints.find((p) => p.slotIndex === act.slotIndex);
-        const entry = polaroidEntries.get(act.slotIndex);
-        if (entry && dto) {
-          flipEntry(entry, !entry.flipped, dto.note);
+    const onPointerMove = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2 && pinchStartDist > 20) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (dist < pinchStartDist * 0.72 && currentStation.id !== 'center') {
+          pinchStartDist = 0;
+          stateRef.current.onNodeAction('focus_station', undefined, 'center');
         }
+        return;
       }
-      stateRef.current.onNodeAction(act.action, act.slotIndex, act.stationId);
+      if (activePointers.size !== 1) return;
+
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      totalDrag += Math.hypot(dx, dy);
+
+      const sensitivity = 0.0044;
+      targetYawOffset += dx * sensitivity;
+      targetPitchOffset += dy * sensitivity;
+      if (currentStation.yawLimitDeg !== null) {
+        const maxYaw = THREE.MathUtils.degToRad(currentStation.yawLimitDeg);
+        targetYawOffset = softClampAngle(targetYawOffset, -maxYaw, maxYaw);
+      }
+      targetPitchOffset = softClampAngle(
+        targetPitchOffset,
+        THREE.MathUtils.degToRad(currentStation.pitchMinDeg),
+        THREE.MathUtils.degToRad(currentStation.pitchMaxDeg),
+      );
     };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const wasSingle = activePointers.size === 1;
+      activePointers.delete(e.pointerId);
+      if (!wasSingle) return;
+      if (totalDrag >= 10 || Math.hypot(e.clientX - downX, e.clientY - downY) >= 10) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+
+      for (const hit of hits) {
+        const chain: string[] = [];
+        let cur: THREE.Object3D | null = hit.object;
+        while (cur) {
+          if (cur.name) chain.push(cur.name);
+          cur = cur.parent;
+        }
+        const act = resolveRoomNodeAction(chain);
+        if (!act) continue;
+        if (act.action === 'warm_lamp') resonanceBoost = 1;
+        if (act.action === 'flip_polaroid' && act.slotIndex && currentStation.id === 'photowall') {
+          const dto = stateRef.current.prints.find((p) => p.slotIndex === act.slotIndex);
+          const entry = polaroidEntries.get(act.slotIndex);
+          if (entry && dto) flipEntry(entry, !entry.flipped, dto.note);
+        }
+        stateRef.current.onNodeAction(act.action, act.slotIndex, act.stationId);
+        break;
+      }
+    };
+
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
     const onResize = () => {
-      if (disposed || !host) return;
+      if (disposed) return;
       const w = Math.max(host.clientWidth, 1);
       const h = Math.max(host.clientHeight, 1);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
+      composer?.setSize(w, h);
+      bloomPass?.resolution.set(w, h);
     };
     window.addEventListener('resize', onResize);
 
@@ -846,11 +1202,148 @@ export default function RoomScene3DDom({
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
+    /* ---------------- Render loop ---------------- */
+    const clock = new THREE.Clock();
+    let skyTimer = 0;
+
+    function renderFrame(dt: number, elapsed: number) {
+      if (dollyProgress < 1 && dollyCurve) {
+        dollyProgress = Math.min(1, dollyProgress + dt / 0.58);
+        const ease = 1 - Math.pow(1 - dollyProgress, 3);
+        camera.position.copy(dollyCurve.getPointAt(ease));
+        camera.fov = THREE.MathUtils.lerp(dollyFrom.fov, dollyTo.fov, ease);
+        camera.updateProjectionMatrix();
+        currentYaw = THREE.MathUtils.lerp(dollyFrom.yaw, dollyTo.yaw, ease);
+        currentPitch = THREE.MathUtils.lerp(dollyFrom.pitch, dollyTo.pitch, ease);
+      } else {
+        // Ease any rubber-band overshoot back inside the station bounds.
+        const settle = (value: number, min: number, max: number) =>
+          value > max
+            ? THREE.MathUtils.lerp(value, max, 8 * dt)
+            : value < min
+              ? THREE.MathUtils.lerp(value, min, 8 * dt)
+              : value;
+        if (currentStation.yawLimitDeg !== null) {
+          const maxYaw = THREE.MathUtils.degToRad(currentStation.yawLimitDeg);
+          targetYawOffset = settle(targetYawOffset, -maxYaw, maxYaw);
+        }
+        targetPitchOffset = settle(
+          targetPitchOffset,
+          THREE.MathUtils.degToRad(currentStation.pitchMinDeg),
+          THREE.MathUtils.degToRad(currentStation.pitchMaxDeg),
+        );
+        const damp = 1 - Math.exp(-11 * dt);
+        currentYaw = THREE.MathUtils.lerp(currentYaw, baseAngles.yaw + targetYawOffset, damp);
+        currentPitch = THREE.MathUtils.lerp(
+          currentPitch,
+          baseAngles.pitch + targetPitchOffset,
+          damp,
+        );
+      }
+      camera.rotation.set(currentPitch, currentYaw, 0, 'YXZ');
+
+      if (catNode) {
+        catNode.scale.y = catBaseScaleY * (1 + Math.sin(elapsed * 1.85) * 0.028);
+      }
+      for (let i = 0; i < clipPivots.length; i += 1) {
+        clipPivots[i].rotation.z = Math.sin(elapsed * 1.1 + i * 0.85) * 0.022;
+      }
+      for (const entry of polaroidEntries.values()) {
+        if (Math.abs(entry.targetFlip - entry.currentFlip) > 0.002) {
+          entry.currentFlip += (entry.targetFlip - entry.currentFlip) * Math.min(1, dt * 10);
+          entry.pivot.rotation.y = entry.baseRotY + entry.currentFlip;
+        }
+      }
+      for (let i = 0; i < steamPuffs.length; i += 1) {
+        const cyc = (elapsed * 0.36 + i * 0.33) % 1;
+        const sp = steamPuffs[i];
+        sp.position.y = 0.53 + cyc * 0.16;
+        sp.position.x = -0.46 + Math.sin(elapsed * 1.8 + i) * 0.012;
+        (sp.material as THREE.SpriteMaterial).opacity = Math.sin(cyc * Math.PI) * 0.16;
+      }
+      if (candleFlame) {
+        const flicker = 1 + Math.sin(elapsed * 9.5) * 0.06 + Math.cos(elapsed * 14.2) * 0.04;
+        candleFlame.scale.y = candleBaseScaleY * flicker;
+      }
+      if (treeArc) {
+        treeArc.rotation.y = treeArcBaseRotY + Math.sin(elapsed * 0.55) * 0.004;
+      }
+      const dustAttr = dustGeo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < dustCount; i += 1) {
+        dustAttr.setY(i, 0.85 + (((dustSeed[i] * 0.13 + elapsed * 0.018) % 1) * 1.45));
+      }
+      dustAttr.needsUpdate = true;
+
+      if (resonanceBoost > 0.001) {
+        resonanceBoost = Math.max(0, resonanceBoost - dt * 1.15);
+      }
+      const preset = ROOM_ATMOSPHERES[stateRef.current.atmosphere];
+      if (preset.lampPointIntensity > 0) {
+        const coPresence = stateRef.current.partnerInRoom
+          ? 0.14 + Math.sin(elapsed * 2.6) * 0.08
+          : 0;
+        const pulseScale =
+          1 + Math.sin(elapsed * 2.1) * 0.03 + resonanceBoost * 0.45 + coPresence;
+        lampHalo.scale.set(0.32 * pulseScale, 0.32 * pulseScale, 1);
+        lampPointLight.intensity =
+          preset.lampPointIntensity * (1 + resonanceBoost * 0.65 + coPresence * 0.5);
+      }
+
+      const mood = stateRef.current.atmosphere;
+      if (mood === 'rainy_night' || mood === 'sunny_afternoon' || mood === 'sunset_blush') {
+        skyTimer += dt;
+        if (skyTimer >= 0.04 && skyCtx) {
+          skyTimer = 0;
+          paintSky(skyCtx, mood, elapsed);
+          skyTex.needsUpdate = true;
+        }
+      }
+
+      if (composer) {
+        try {
+          composer.render();
+        } catch {
+          composer.dispose();
+          composerRT?.dispose();
+          composer = null;
+          bloomPass = null;
+          composerRT = null;
+          renderer.render(scene, camera);
+        }
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+
+    const animate = () => {
+      if (disposed || !loopRunning) return;
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      renderFrame(dt, clock.elapsedTime);
+    };
+
+    function startLoop() {
+      if (disposed || loopRunning) return;
+      loopRunning = true;
+      clock.getDelta();
+      rafId = requestAnimationFrame(animate);
+    }
+
+    const setPaused = (nextPaused: boolean) => {
+      if (nextPaused) {
+        loopRunning = false;
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+
     runtimeRef.current = {
       applyAtmosphere,
-      applyStation,
+      goToStation,
       triggerPulse: () => {
-        warmPulse = 1.0;
+        resonanceBoost = 1;
       },
       setPaused,
       syncPrints,
@@ -859,39 +1352,46 @@ export default function RoomScene3DDom({
 
     return () => {
       disposed = true;
+      loopRunning = false;
       runtimeRef.current = null;
       cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       polaroidEntries.clear();
       if (roomRoot) {
         roomRoot.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.geometry?.dispose();
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const mat of mats) {
-              disposeMaterialMaps(mat);
-            }
+            for (const mat of mats) disposeMaterialMaps(mat);
           }
         });
         scene.remove(roomRoot);
       }
       for (const d of disposables) d.dispose();
+      for (const sp of steamPuffs) (sp.material as THREE.Material).dispose();
+      lampHaloMat.dispose();
+      haloTex.dispose();
+      dustGeo.dispose();
+      dustMat.dispose();
+      skyTex.dispose();
       envRT.dispose();
-      composer.dispose();
-      controls.dispose();
+      composer?.dispose();
+      composerRT?.dispose();
       renderer.dispose();
     };
-  }, [glbMessages, skyBokehUri, treesDofUri]);
+  }, [glbMessages]);
 
   useEffect(() => {
     runtimeRef.current?.applyAtmosphere(atmosphere);
   }, [atmosphere]);
 
   useEffect(() => {
-    runtimeRef.current?.applyStation(stationId);
+    runtimeRef.current?.goToStation(stationId);
   }, [stationId]);
 
   useEffect(() => {
@@ -919,6 +1419,8 @@ export default function RoomScene3DDom({
         overflow: 'hidden',
         backgroundColor: 'transparent',
         touchAction: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
       }}
     />
   );
