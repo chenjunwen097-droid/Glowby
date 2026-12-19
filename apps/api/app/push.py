@@ -27,6 +27,16 @@ COPY = {
     'capsule': ('TimeMate', '一枚情感胶囊到了', '/emotion/capsule'),
     'status': ('TimeMate', '伴侣更新了状态卡', '/'),
     'miss': ('TimeMate', '有人在想你', '/doll/light'),
+    # Neutral lock-screen copy: review/archive never expose conflict
+    # wording or content; detail is only visible inside the app.
+    'review': ('TimeMate', '麦麦有一条新提醒', '/review'),
+    'archive': ('TimeMate', '相处档案有更新', '/relationship-profile'),
+    'light': ('TimeMate', '伴侣的灯语更新了', '/doll/light'),
+}
+
+LIGHT_STATE_NAMES = {
+    'home': '在家', 'out': '出门', 'bedtime': '睡前', 'sleep': '睡了',
+    'offline': '失联', 'waiting': '待配对', 'night': '守夜',
 }
 
 # transport(url, body_bytes, headers) -> HTTP status; tests inject a fake.
@@ -62,12 +72,13 @@ def unregister(u, d):
     return dict(registration_id=rid, enabled=False)
 
 
-def send(registration_ids, kind):
+def send(registration_ids, kind, body=None):
     app_key = os.getenv('JPUSH_APP_KEY', '').strip()
     master_secret = os.getenv('JPUSH_MASTER_SECRET', '').strip()
     if not registration_ids or not app_key or not master_secret:
         return False
-    title, body, route = COPY[kind]
+    title, default_body, route = COPY[kind]
+    body = body or default_body
     payload = {
         'platform': ['android'],
         'audience': {'registration_id': registration_ids[:1000]},
@@ -99,7 +110,7 @@ def send(registration_ids, kind):
     return False
 
 
-def _notify(couple_id, sender_id, kind, online):
+def _notify(couple_id, sender_id, kind, online, body=None):
     partner = one('''select user_id from couple_members
                      where couple_id=? and user_id<>?''', couple_id, sender_id)
     if not partner:
@@ -112,13 +123,13 @@ def _notify(couple_id, sender_id, kind, online):
         return  # 守夜： never light up the phone
     devices = rows('''select registration_id from push_devices
                       where user_id=? and enabled=1''', partner_id)
-    send([d['registration_id'] for d in devices], kind)
+    send([d['registration_id'] for d in devices], kind, body)
 
 
 def dispatch_events(events, online=None):
     """Derive pushes from committed realtime events (post-transaction)."""
     for couple_id, name, data in events:
-        kind = sender_id = None
+        kind = sender_id = body = None
         if name == 'message.new':
             kind = 'capsule' if data.get('message_type') == 'capsule' else 'chat'
             sender_id = data.get('sender_id')
@@ -126,10 +137,19 @@ def dispatch_events(events, online=None):
             kind, sender_id = 'status', data.get('user_id')
         elif name == 'doll_light' and data.get('state') == 'miss':
             kind, sender_id = 'miss', data.get('user_id')
+        elif name == 'doll_light' and data.get('state_changed'):
+            kind, sender_id = 'light', data.get('user_id')
+            state_name = LIGHT_STATE_NAMES.get(data.get('state'))
+            if state_name:
+                body = f'伴侣的灯语变成了「{state_name}」'
+        elif name in ('review.share_invited', 'review.share_accepted'):
+            kind, sender_id = 'review', data.get('user_id')
+        elif name in ('relationship.archive_updated', 'relationship.conflict_prompt'):
+            kind, sender_id = 'archive', data.get('user_id')
         if kind and sender_id:
             try:
                 with session():
-                    _notify(couple_id, sender_id, kind, online)
+                    _notify(couple_id, sender_id, kind, online, body)
             except Exception:
                 logging.exception('push dispatch failed: kind=%s', kind)
 

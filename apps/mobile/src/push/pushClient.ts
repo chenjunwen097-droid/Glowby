@@ -28,6 +28,9 @@ const ROUTE_BY_KIND: Record<string, string> = {
   capsule: '/emotion/capsule',
   miss: '/doll/light',
   status: '/',
+  review: '/review',
+  archive: '/relationship-profile',
+  light: '/doll/light',
 };
 
 export function parsePushRoute(extras: unknown): string | null {
