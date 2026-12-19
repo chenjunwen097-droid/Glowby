@@ -32,6 +32,7 @@ import {
   type MaMaiConversationItem,
   type MaMaiConversationState,
 } from './mamaiConversation';
+
 const MAMAI_AVATAR = require('../../assets/images/mamai-avatar.png');
 
 export interface MaMaiChatContentProps {

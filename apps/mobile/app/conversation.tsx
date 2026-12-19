@@ -24,9 +24,8 @@ import {
   MessageBubble,
 } from '../src/components/conversation';
 import { MaMaiChatContent } from '../src/mamai';
-import { useAuth, useCouple } from '../src/providers';
+import { useAuth, useCouple, usePartnerChat } from '../src/providers';
 import {
-  createDemoPartnerMessages,
   deleteMessageForMe,
   editMessage,
   quotePreviewFor,
@@ -59,16 +58,18 @@ function nextLocalId(prefix: string): string {
 export default function ConversationScreen() {
   const tokens = useThemeTokens();
   const router = useRouter();
-  const { user, tier, requestAccess } = useAuth();
+  const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
+  const {
+    messages,
+    viewerId,
+    partnerName,
+    coupleId,
+    appendMessage,
+    replaceMessage,
+    sendBilateralInviteMessage,
+  } = usePartnerChat();
 
-  const viewerId = user?.id ?? 'me';
-  const partnerId = couple?.partnerId ?? 'partner';
-  const partnerName = couple?.partnerNickname ?? '你的伴侣';
-
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    createDemoPartnerMessages(Date.now(), viewerId, partnerId),
-  );
   const [draft, setDraft] = useState('');
   const [quoteTarget, setQuoteTarget] = useState<ChatMessage | null>(null);
   const [editingTarget, setEditingTarget] = useState<ChatMessage | null>(null);
@@ -96,16 +97,8 @@ export default function ConversationScreen() {
     [messages],
   );
 
-  const replaceMessage = (next: ChatMessage) => {
-    setMessages((prev) => prev.map((m) => (m.id === next.id ? next : m)));
-  };
-
-  const appendMessage = (message: ChatMessage) => {
-    setMessages((prev) => [...prev, message]);
-  };
-
   const baseMessage = (): Omit<ChatMessage, 'id' | 'messageType' | 'content'> => ({
-    coupleId: couple?.id ?? 'demo-couple',
+    coupleId,
     senderId: viewerId,
     mediaUrl: null,
     source: 'chat',
@@ -206,14 +199,8 @@ export default function ConversationScreen() {
 
   const sendBilateralInvite = () => {
     setMediationSheetVisible(false);
-    appendMessage({
-      ...baseMessage(),
-      id: nextLocalId('local-invite'),
-      messageType: 'bilateral_invite',
-      content: '想和你一起进入双边沟通，慢慢把话说清楚。',
-      replyToId: null,
-    });
-    setNotice('已在本机演示流发出双边沟通邀请卡。');
+    sendBilateralInviteMessage();
+    router.push('/mediation?mode=bilateral' as never);
   };
 
   const openMaMaiSheet = (context: string | null) => {
@@ -324,7 +311,7 @@ export default function ConversationScreen() {
   }
 
   return (
-    <Screen>
+    <Screen safeAreaBottom>
       <View style={styles.root}>
         {/* Partner header: stays visible above the MaMaiSheet drawer. */}
         <View
@@ -408,7 +395,7 @@ export default function ConversationScreen() {
                 setNotice('情感胶囊拆封在胶囊页完成，拆封前内容保持封存。')
               }
               onPressInvite={() =>
-                setNotice('双边调解室将在 FE-09 接入。')
+                router.push('/mediation?mode=bilateral' as never)
               }
               onRequestTranscript={() =>
                 setNotice('语音转文字服务尚未接入。')
@@ -465,8 +452,8 @@ export default function ConversationScreen() {
 
       <MaMaiSheet
         visible={maMaiSheetVisible}
-        onClose={() => setMaMaiSheetVisible(false)}
         showHeader={false}
+        onClose={() => setMaMaiSheetVisible(false)}
       >
         {/* FE-08 content in the FE-07 host slot. The quoted context only
             prefills the private MaMai draft; it is never sent to the
@@ -529,7 +516,7 @@ export default function ConversationScreen() {
               accessibilityLabel="自己先用"
               onPress={() => {
                 setMediationSheetVisible(false);
-                setNotice('双边调解室将在 FE-09 接入，不会发出邀请卡。');
+                router.push('/mediation?mode=solo' as never);
               }}
               style={styles.mediationRow}
             >

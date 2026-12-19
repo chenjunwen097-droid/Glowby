@@ -16,18 +16,8 @@ export interface MaMaiSheetProps {
   /** 0.85–0.90 of screen height; clamped by maMaiSheetHeight. */
   heightFraction?: number;
   title?: string;
-  /**
-   * Host title row. Set false when children render their own header
-   * (MaMaiChatContent sheet variant) to avoid a duplicated title bar.
-   * The grabber stays visible either way.
-   */
+  /** Hide default shell header when embedding a child that renders its own header (e.g. MaMaiChatContent). */
   showHeader?: boolean;
-  /**
-   * Content slot. FE-08 (#14) owns the MaMai conversation content
-   * (SSE stream, structured blocks, AgentComposer); this host shell only
-   * provides the drawer container, raise/close behaviour, height and the
-   * opaque background. Do not implement SSE content here.
-   */
   children?: ReactNode;
 }
 
@@ -66,6 +56,7 @@ export function MaMaiSheet({
         <View
           style={[
             styles.sheet,
+            !showHeader && styles.sheetFlush,
             {
               height: sheetHeight,
               backgroundColor: tokens.overlayOpaqueBg,
@@ -73,7 +64,7 @@ export function MaMaiSheet({
             },
           ]}
         >
-          <View style={styles.header}>
+          <View style={showHeader ? styles.header : styles.headerFlush}>
             <View
               style={[styles.grabber, { backgroundColor: tokens.textSecondary }]}
             />
@@ -94,7 +85,7 @@ export function MaMaiSheet({
               </View>
             ) : null}
           </View>
-          <View style={styles.contentSlot}>
+          <View style={[styles.contentSlot, !showHeader && styles.contentSlotFlush]}>
             {children ?? (
               <Text style={[styles.placeholder, { color: tokens.textSecondary }]}>
                 麦麦对话内容区（由 FE-08 接入）
@@ -122,9 +113,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: 18,
     paddingTop: 10,
-    paddingVertical: 14,
+    paddingBottom: 14,
+  },
+  sheetFlush: {
+    paddingHorizontal: 0,
+    paddingBottom: 0,
   },
   header: { gap: 10 },
+  headerFlush: { paddingBottom: 4 },
   grabber: {
     alignSelf: 'center',
     width: 44,
@@ -150,6 +146,9 @@ const styles = StyleSheet.create({
   contentSlot: {
     flex: 1,
     paddingTop: 14,
+  },
+  contentSlotFlush: {
+    paddingTop: 0,
   },
   placeholder: { fontSize: 13, textAlign: 'center', paddingTop: 32 },
 });

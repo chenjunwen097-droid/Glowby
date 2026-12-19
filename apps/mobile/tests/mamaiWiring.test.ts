@@ -16,13 +16,14 @@ describe('MaMai wiring (FE-07 host + FE-08 content)', () => {
     expect(source).toContain("from '../src/mamai'");
     expect(source).toContain('<MaMaiChatContent');
     expect(source).toContain('variant="sheet"');
-    expect(source).toContain('initialDraft={maMaiContext ?? \'\'}');
+    expect(source).toContain("initialDraft={maMaiContext ?? ''}");
     expect(source).not.toContain('麦麦对话内容区由 FE-08 接入');
     // Content renders its own header (avatar/新话题/守护与偏好); the host
     // title row must not duplicate it inside the drawer.
     expect(source).toContain('showHeader={false}');
     const host = readApp('src/components/conversation/MaMaiSheet.tsx');
     expect(host).toContain('showHeader');
+    expect(host).toContain('sheetFlush');
   });
 
   test('messages MaMai entry navigates to /mamai after access check', () => {
