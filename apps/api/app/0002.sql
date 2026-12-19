@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS uploads(object_key text primary key,owner_id text not null references users(id),pair_id text not null,bytes_expected bigint not null check(bytes_expected>0),expires_at bigint not null,verified int not null default 0);
+CREATE INDEX IF NOT EXISTS uploads_pair ON uploads(pair_id);
+CREATE TABLE IF NOT EXISTS invitations(id text primary key,couple_id text not null references couples(id) on delete cascade,sender_id text not null references users(id),created_at bigint not null,accepted_at bigint);
+CREATE INDEX IF NOT EXISTS invitations_pending ON invitations(couple_id,accepted_at);
+CREATE INDEX IF NOT EXISTS private_history ON assistant_messages(user_id,created_at,id);
+CREATE INDEX IF NOT EXISTS membership_pair ON couple_members(couple_id);
+CREATE INDEX IF NOT EXISTS message_page ON messages(couple_id,delivered_at,id);
+CREATE INDEX IF NOT EXISTS session_owner ON refresh_tokens(user_id,token_family_id);
+CREATE INDEX IF NOT EXISTS trace_history ON mamai_traces(user_id,expires_at);
+CREATE TABLE IF NOT EXISTS message_flags(message_id text references messages(id) on delete cascade,user_id text references users(id),favorite int not null default 0,archived int not null default 0,primary key(message_id,user_id));
+CREATE TABLE IF NOT EXISTS pending_cleanup(object_key text primary key);

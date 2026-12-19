@@ -1,40 +1,34 @@
 from __future__ import annotations
 
-import os
-from pathlib import Path
 import unittest
-from unittest.mock import patch
+from pathlib import Path
 
-from app.jobs import compute_shard_slot
-from app.settings import load_settings
+from app.config import validate
 
 
 class SettingsAndContractsTest(unittest.TestCase):
-    def test_production_rejects_placeholder_secrets(self) -> None:
-        with patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=True):
-            with self.assertRaises(ValueError):
-                load_settings()
+    """原骨架 settings/shard 契约已被入仓实现取代（app.config 校验）；
+    保留生产配置校验与知识卡完整性两类仍有意义的契约。"""
 
-    def test_production_accepts_strong_secrets(self) -> None:
-        strong = "a" * 32
-        with patch.dict(
-            os.environ,
-            {
-                "ENVIRONMENT": "production",
-                "JWT_SECRET": strong,
-                "INVITATION_SECRET": strong,
-                "TRACE_ADMIN_TOKEN": strong,
-            },
-            clear=True,
-        ):
-            settings = load_settings()
-            self.assertTrue(settings.is_production)
+    def test_production_rejects_weak_secret(self) -> None:
+        with self.assertRaises(RuntimeError):
+            validate({"ENVIRONMENT": "production", "JWT_SECRET": "short"})
 
-    def test_shard_slot_in_range_and_deterministic(self) -> None:
-        slot = compute_shard_slot("couple-123")
-        self.assertGreaterEqual(slot, 0)
-        self.assertLess(slot, 24)
-        self.assertEqual(slot, compute_shard_slot("couple-123"))
+    def test_production_requires_smtp_and_https_media(self) -> None:
+        env = {
+            "ENVIRONMENT": "production",
+            "JWT_SECRET": "x7Kp9Qm2WzR4vN8bT5yH3jF6dS1aGcLe",
+            "DATABASE_URL": "postgresql://timemate:pw@postgres:5432/timemate",
+        }
+        with self.assertRaises(RuntimeError):
+            validate(env)
+        env.update(
+            SMTP_HOST="smtp.example.com",
+            SMTP_USER="noreply@example.com",
+            SMTP_PASSWORD="placeholder",
+            S3_PUBLIC_ENDPOINT="https://media.example.org",
+        )
+        validate(env)  # 不抛错即通过
 
     def test_rag_knowledge_base_migrated(self) -> None:
         root = Path(__file__).resolve().parents[1] / "knowledge"

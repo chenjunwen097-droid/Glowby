@@ -1,127 +1,64 @@
+x-api: &api
+  build: ../apps/api
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://timemate:${POSTGRES_PASSWORD:?required}@postgres:5432/timemate
+    ENVIRONMENT: production
+    DEV_CODES: "0"
+    S3_ENDPOINT: http://minio:9000
+    AWS_ACCESS_KEY_ID: timemate
+    AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?required}
+    JWT_SECRET: ${JWT_SECRET:?required}
 services:
   postgres:
+    restart: unless-stopped
     image: pgvector/pgvector:pg16
-    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-timemate}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_dev_pg}
-      POSTGRES_DB: ${POSTGRES_DB:-timemate}
-    command:
-      - postgres
-      - -c
-      - shared_buffers=256MB
-      - -c
-      - max_connections=50
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      POSTGRES_USER: timemate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-timemate} -d ${POSTGRES_DB:-timemate}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-changeme_dev_redis}"]
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme_dev_redis}", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
+      test: ["CMD","pg_isready","-U","timemate"]
+      interval: 3s
+      retries: 30
   minio:
-    image: minio/minio:latest
     restart: unless-stopped
+    image: minio/minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-timemate_minio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-changeme_dev_minio}
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
-    volumes:
-      - minio_data:/data
-
+      MINIO_ROOT_USER: timemate
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+    ports: ["127.0.0.1:9000:9000","127.0.0.1:9001:9001"]
+    volumes: ["objects:/data"]
   minio-init:
-    image: minio/mc:latest
-    depends_on:
-      - minio
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-timemate_minio} $${MINIO_ROOT_PASSWORD:-changeme_dev_minio}; do sleep 2; done;
-      mc mb --ignore-existing local/${S3_BUCKET:-app-private};
-      mc anonymous set none local/${S3_BUCKET:-app-private};
-      exit 0;
-      "
-
-  api-migrate:
-    build:
-      context: ../apps/api
-    command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
-    env_file:
-      - ${ENV_FILE:-.env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  api:
-    build:
-      context: ../apps/api
-    restart: unless-stopped
-    env_file:
-      - ${ENV_FILE:-.env}
+    image: minio/mc
+    depends_on: [minio]
+    environment:
+      PASSWORD: ${MINIO_PASSWORD}
+    entrypoint: ["/bin/sh","-ec"]
     command:
-      - uvicorn
-      - app.main:app
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8001"
-      - --workers
-      - "1"
-      - --proxy-headers
-      - --forwarded-allow-ips
-      - ${FORWARDED_ALLOW_IPS:-127.0.0.1}
-    ports:
-      - "127.0.0.1:8001:8001"
+      - |
+        until mc alias set local http://minio:9000 timemate "$$PASSWORD"; do sleep 2; done
+        mc mb --ignore-existing local/timemate
+  migrate:
+    <<: *api
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      minio:
-        condition: service_started
-
+      postgres: {condition: service_healthy}
+    command: ["alembic","upgrade","head"]
+  api:
+    restart: unless-stopped
+    <<: *api
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      minio-init: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8001:8001"]
   jobs:
-    build:
-      context: ../apps/api
-    profiles: ["jobs"]
-    env_file:
-      - ${ENV_FILE:-.env}
-    command: ["python", "-m", "app.jobs", "--loop-hourly"]
+    restart: unless-stopped
+    <<: *api
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-  funasr:
-    image: ${FUNASR_IMAGE:-ghcr.io/modelscope/funasr:latest}
-    profiles: ["local-stt"]
-    restart: unless-stopped
-    expose:
-      - "8000"
-
+      migrate: {condition: service_completed_successfully}
+    command: ["python","-m","app.jobs"]
 volumes:
-  pgdata:
-  redis_data:
-  minio_data:
+  pg: {}
+  objects: {}
