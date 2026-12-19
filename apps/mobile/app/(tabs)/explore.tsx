@@ -1,20 +1,16 @@
-import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { GlassSurface, Screen } from '../../src/components';
 import { useCommonMemories } from '../../src/providers';
+import { ROOM_OVERVIEW_COVER } from '../../src/room/roomAssets';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
-
-const HERO_DARK = require('../../assets/home/hero-scene-dark.png');
-const HERO_LIGHT = require('../../assets/home/hero-scene-light.png');
 
 export default function ExploreScreen() {
   const mode = useThemeMode();
   const tokens = useThemeTokens(mode);
   const router = useRouter();
   const { stats } = useCommonMemories();
-  const [inlineHint, setInlineHint] = useState<string | null>(null);
 
   const latestPreview =
     stats.latestItem?.body ?? '还没有珍藏条目，先去写张状态卡或拆封欢迎胶囊吧';
@@ -28,19 +24,13 @@ export default function ExploreScreen() {
         </Text>
 
         {/* Card 1: Immersive Room (Surface L3) */}
-        <Pressable onPress={() => setInlineHint('3D 沉浸房间将在 M2 FE-11 接入')}>
+        <Pressable onPress={() => router.push('/room' as never)}>
           <GlassSurface level="L3" contentStyle={styles.roomCard}>
             <View style={styles.roomCoverWrap}>
-              <LinearGradient
-                colors={mode === 'dark' ? ['#3D2818', '#1C130C'] : ['#F4DFC6', '#EED1AF']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
               <Image
-                source={mode === 'dark' ? HERO_DARK : HERO_LIGHT}
-                style={styles.roomCoverArt}
-                resizeMode="contain"
+                source={ROOM_OVERVIEW_COVER}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
               />
               <LinearGradient
                 colors={['transparent', mode === 'dark' ? '#1D140C' : '#F9DAB4']}
@@ -48,7 +38,7 @@ export default function ExploreScreen() {
                 end={{ x: 0, y: 1 }}
                 style={styles.roomFade}
               />
-              <View style={[styles.roomBadge, { backgroundColor: 'rgba(38,24,14,0.72)' }]}>
+              <View style={[styles.roomBadge, { backgroundColor: 'rgba(38,24,14,0.78)' }]}>
                 <Text style={styles.roomBadgeText}>暖灯书房 · 暗房胶片</Text>
               </View>
             </View>
@@ -103,10 +93,6 @@ export default function ExploreScreen() {
             <Text style={[styles.ctaLink, { color: tokens.textAccent }]}>翻开回忆 →</Text>
           </GlassSurface>
         </Pressable>
-
-        {inlineHint ? (
-          <Text style={[styles.inlineHint, { color: tokens.textAccent }]}>{inlineHint}</Text>
-        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -123,11 +109,9 @@ const styles = StyleSheet.create({
   subheading: { fontSize: 13, marginTop: -8 },
   roomCard: { overflow: 'hidden' },
   roomCoverWrap: {
-    height: 176,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 184,
+    overflow: 'hidden',
   },
-  roomCoverArt: { width: 220, height: 150 },
   roomFade: {
     position: 'absolute',
     left: 0,
@@ -179,5 +163,4 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 11, fontWeight: '500' },
   previewText: { fontSize: 13, lineHeight: 19 },
   ctaLink: { fontSize: 14, fontWeight: '700', marginTop: 2 },
-  inlineHint: { fontSize: 12, textAlign: 'center' },
 });
