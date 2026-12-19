@@ -1,0 +1,42 @@
+# TimeMate 后端接口契约补充
+
+基础路径 /api/v1/，其余原始路由与步骤见 README。请求 JSON，时间均为 UTC Unix 整秒，空时间为 null。ID 为不透明字符串。除 auth 和 health 外带 Authorization 头，值为 Bearer 加空格再加 access_token。错误体为 {"detail":"说明"}。常见状态 400 参数错误，401 会话无效，403 无权访问，404 记录不存在，409 状态冲突，410 上传过期，422 字段或对象校验失败，423 冷静期冻结，429 限流，503 依赖不可用。只重试暂时性错误，重试沿用原幂等键。
+
+## 账号和配对
+
+| 请求 | 输入 | 成功结果 |
+|---|---|---|
+| POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code |
+| POST auth/verify、login、reset、refresh | verify 用 email 和 code；login 用 email 和 password；reset 用 email、code、password（未验证邮箱也可凭码重置并完成验证）；refresh 用 refresh_token | access_token、refresh_token、user_id 字符串。刷新并发时第二次请求 409 |
+| GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、两个开关 0/1。relationship 为关系对象或 null |
+| GET me/export | 可选 limit（1–500，默认 100）、offset，应用于 messages、private_chat、media | user、messages（本人发送，未拆胶囊仍隐藏）、private_chat、preferences、status、media（对象键列表）。不包含原始文件 |
+| POST me/delete | password、confirm 固定 DELETE | deleted 为 true。配对或冷静期内返回 409。注销删除私聊、偏好、认证记录并匿名化账号，媒体异步清理 |
+| POST couples/invite | 空对象 | code 六位字符串 |
+| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1） |
+
+## 消息与媒体
+
+- GET messages 或 common-memories 返回数组。limit 为 1–100，默认 100。下一页传 before 为上一页末项 id，按 delivered_at 和 id 倒序，直到返回空数组。每项有 id、couple_id、sender_id、message_type、created_at、delivered_at、scheduled_deliver_at、recalled_at、read_by（用户 ID 数组）、favorite 和 archived（本人的布尔值）。未撤回且已解封的消息还含 content、metadata_json（JSON 字符串）、reply_to_id、edited_at、capsule_opened_at 等。旧字段 favorite_at 和 capsule_archived_at 不再用于个人标记。
+- POST messages 必须带 Idempotency-Key。传 content、可选 message_type、reply_to_id。图片和音频使用下述 object_key。调解需 source 为 mediation 且 confirmed 为 true。安全命中返回 type 为 support，仅本人收到支持卡。
+- POST messages/{id}/read 返回 id、user_id。favorite 或 archive 传 enabled 布尔值，archive 只用于已拆胶囊。feedback 传 feedback 为 helpful 或 unhelpful。后三者返回 id、updated。
+- POST media/presign 上传参数 kind、filename、size（字节正整数）。image 支持 jpg/jpeg/png/webp，voice 用 m4a，video 用 mp4，file 用 pdf/txt/docx。音视频另传 duration 秒。头像传 avatar=true 和 kind=image。返回 object_key、url。5 分钟内按声明长度 PUT 到原始 URL，15 分钟内用返回的 object_key 发消息、上墙或更新头像。客户端不要自行拼接存储路径。首次使用时服务端检查上传记录、归属、HEAD 大小、文件头和 ETag，复制至正式键。
+- 下载仍 POST media/presign，三选一传 message_id、wall_slot_index，或 download_avatar=true 加可选 user_id。返回 url，2 分钟有效。撤回后禁止新签名，已签 URL 到期前仍可能有效。
+- POST bilateral/invite 返回 invitation_id、user_id，邀请 24 小时内有效，每人每小时最多 30 次。由另一人 POST bilateral/accept 传 invitation_id。GET bilateral/invitations 返回近 30 项，含 id、couple_id、sender_id、created_at、accepted_at。
+
+## WebSocket
+
+原生客户端以 Authorization 头连接。浏览器使用以下子协议，服务端只回选 timemate。必须使用 TLS 并关闭代理对子协议头的记录。
+
+```js
+const url = new URL('/api/v1/messages/live/' + coupleId, wssOrigin)
+url.searchParams.set('since_seq', String(lastSeq))
+const ws = new WebSocket(url, ['timemate', accessToken])
+ws.onmessage = ({data}) => {
+  const event = JSON.parse(data)
+  lastSeq = event.seq
+  if (event.type === 'resync') reloadSnapshot()
+  else applyEvent(event)
+}
+```
+
+room/live 使用独立序号。事件格式为 type、seq、data，resync 只有 type、seq。空环遇旧序号返回 seq=0。每次重连建议同时刷新快照，避免服务重启后新旧序号碰巧相同。浏览器不可将令牌写入 URL。

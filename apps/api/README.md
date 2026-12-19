@@ -141,3 +141,13 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 1 --reload
 
 - 生产 ECS 推荐最低 **`2 vCPU / 4 GiB RAM`**（若使用 `2 GiB` 机型请保持 `STT_MODE=cloud_stt` 并关闭本地 `funasr` 容器）。
 - 宿主机 Nginx 反代 `api.<domain>` → `127.0.0.1:8001`（透传 WS `Upgrade`）与 `media.<domain>` → `127.0.0.1:9000`，数据库/Redis/MinIO Console 严禁暴露公网端口。
+
+---
+
+## 七、后端接手入仓说明（2026-12-19）
+
+后端自 2026-12-19 起由 Muse 接手，按 #3 → #4 → #5 推进。`apps/api/app/` 与 `infra/` 现为入仓实现（原骨架 `app/settings.py` 等已被取代删除），接口契约见同目录 `API.md`，修复验收记录见 `修复验收.md`。`knowledge/` 60 张知识卡与 seeds 保留，作为 RAG Seed 来源。
+
+- 本地测试：`cd apps/api && python -m unittest discover -s tests -v`（SQLite 进程内）。
+- Docker 联调：`infra/` 下复制 `.env.example` 为 `.env` 并填真实值（密钥不进 git），`docker compose config --quiet` 后 `docker compose up -d --build`；迁移容器跑 `alembic upgrade head`（单一 head `0002`）。端口仅绑宿主机回环，TLS 反代与媒体 Host 透传由宿主机 Nginx 负责。
+- 已知未提供：语音转写（云端 STT 待接，`STT_MODE=cloud_stt` 键名待实现时定）、JPush 推送、MQTT 玩偶桥。Redis 已移除，事件与在线状态为进程内，单实例单 worker。
