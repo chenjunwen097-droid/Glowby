@@ -245,7 +245,8 @@ export type ConflictOverlayAction =
     }
   | { type: 'DISMISS' }
   | { type: 'ENTER_MEDIATION' }
-  | { type: 'GUARD_PAUSED' };
+  | { type: 'GUARD_PAUSED' }
+  | { type: 'RESET' };
 
 export function createInitialConflictOverlayState(): ConflictOverlayState {
   return {
@@ -327,6 +328,11 @@ export function reduceConflictOverlay(
         ...state,
         activePrompt: null,
       };
+    case 'RESET':
+      // Sign-out / account switch: unlike GUARD_PAUSED, also drop the dismissed
+      // cooldown so the previous account's overlay history cannot leak into
+      // (or suppress prompts for) the next account.
+      return createInitialConflictOverlayState();
   }
 }
 
