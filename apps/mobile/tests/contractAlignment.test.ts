@@ -117,3 +117,21 @@ test('parseWsEnvelope accepts resync without data and rejects malformed frames',
   expect(() => parseWsEnvelope('not json')).toThrow();
   expect(() => parseWsEnvelope('{"seq":1.5,"type":"message.new","data":{}}')).toThrow();
 });
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EMOTION_KEYS } from '../src/assets/placeholderSpec';
+
+test('12 心情枚举跨栈一致：前端 EMOTION_KEYS 与后端 shared.EMOTIONS 相同（S1）', () => {
+  const sharedPy = readFileSync(
+    join(__dirname, '..', '..', 'api', 'app', 'shared.py'),
+    'utf8',
+  );
+  const block = sharedPy.match(/EMOTIONS=\(([^)]*)\)/);
+  expect(block).not.toBeNull();
+  const backendEmotions = [...(block?.[1].matchAll(/'([a-z_]+)'/g) ?? [])].map(
+    (m) => m[1],
+  );
+  expect(backendEmotions).toEqual([...EMOTION_KEYS]);
+  expect(EMOTION_KEYS).toHaveLength(12);
+});
