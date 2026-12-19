@@ -8,7 +8,7 @@ import {
   getProfileDisplayName,
   shouldShowGuestDisclaimer,
 } from '../../src/auth/authValidation';
-import { Screen } from '../../src/components';
+import { LocalDemoBanner, Screen } from '../../src/components';
 import { useAuth, useStatusCards, type StatusCardDraft } from '../../src/providers';
 import { EMOTION_LABELS, EMOTION_TINTS } from '../../src/state/statusCard';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
@@ -38,7 +38,6 @@ export default function StatusCardPreviewScreen() {
 
   const activeDraft = archivedDraft ?? draft;
   const isGuest = shouldShowGuestDisclaimer(tier);
-  const isPaired = tier === 'paired';
 
   useEffect(() => {
     if (!activeDraft && !isArchiving) {
@@ -159,13 +158,8 @@ export default function StatusCardPreviewScreen() {
     }, ARCHIVE_DURATION_MS);
   };
 
-  const publishLabel = isArchiving
-    ? isPaired
-      ? '正在发布...'
-      : '正在存档...'
-    : isPaired
-      ? '发布状态卡片'
-      : '保存到本地预览';
+  // AUDIT-01 (#60): publish only writes local memory until #18 wiring.
+  const publishLabel = isArchiving ? '正在保存到本机...' : '保存到本机演示';
 
   return (
     <Screen safeAreaBottom>
@@ -186,11 +180,7 @@ export default function StatusCardPreviewScreen() {
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: primaryInk }]}>预览状态</Text>
-            {isGuest ? (
-              <Text style={[styles.headerSub, { color: mutedInk }]}>
-                本地预览，不会同步给 TA；配对后才能发布给对方
-              </Text>
-            ) : null}
+            <LocalDemoBanner subject="状态卡" />
           </View>
           <View style={styles.headerSpacer} />
         </View>
@@ -307,7 +297,7 @@ export default function StatusCardPreviewScreen() {
                   ]}
                 >
                   <Text style={[styles.stampText, { color: tokens.textAccent }]}>
-                    {isPaired ? '已发布' : '已存档'}
+                    本机已保存
                   </Text>
                 </Animated.View>
               </View>
@@ -328,7 +318,7 @@ export default function StatusCardPreviewScreen() {
             ]}
           >
             <Text style={[styles.archiveToastText, { color: primaryInk }]}>
-              {isPaired ? '已收进首页 · 48h 彼此可见' : '已收进首页本地预览'}
+              已收进首页本机演示 · 不会同步给 TA
             </Text>
           </Animated.View>
         </View>
@@ -375,11 +365,11 @@ export default function StatusCardPreviewScreen() {
         {/* Guest-only Footer Disclaimer (`spec.md` §2.3.5) */}
         {isGuest ? (
           <Text style={[styles.footerDisclaimer, { color: mutedInk }]}>
-            本地预览只存在这台设备上，重启后消失{'\n'}登录并配对后才能同步给 TA
+            访客本机演示只存在这台设备上，重启后消失{'\n'}不会同步给 TA，登录后也不会迁移
           </Text>
         ) : (
           <Text style={[styles.footerDisclaimer, { color: mutedInk }]}>
-            发布后 48 小时内彼此可见，到期自动留存在共同回忆中
+            本机演示：保存后只在这台设备首页停留 48 小时，不会同步给 TA
           </Text>
         )}
       </View>

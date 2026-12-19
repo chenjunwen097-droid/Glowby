@@ -22,6 +22,7 @@ import {
   getRemainingHoursLabel,
   isStatusCardActive,
 } from '../../src/state/statusCard';
+import { resolvePartnerLamp } from '../../src/state/dollLight';
 import { useThemeMode, useThemeTokens } from '../../src/theme';
 
 const AMBIENT_GLOW = require('../../assets/home/amber-glow-soft.png');
@@ -40,8 +41,9 @@ export default function HomeScreen() {
   const { height } = useWindowDimensions();
   const compact = height < 760;
 
-  const { requestAccess } = useAuth();
-  const { myState, partnerState, dndEnabled } = useDoll();
+  const { tier, requestAccess } = useAuth();
+  const { myState, partnerState, partnerStateKnown, dndEnabled } = useDoll();
+  const partnerLamp = resolvePartnerLamp(tier, partnerState, partnerStateKnown);
   const { myCard, partnerCard, removeMyCard } = useStatusCards();
 
   const [selectedCard, setSelectedCard] = useState<{
@@ -85,8 +87,10 @@ export default function HomeScreen() {
                 onPress={() => router.push('/doll/light' as never)}
                 style={[styles.statusPill, { backgroundColor: tokens.surfaceL1Bg, borderColor: tokens.l1Border }]}
               >
-                <DollGlowDot state={partnerState} size={8} />
-                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>TA 状态</Text>
+                <DollGlowDot state={partnerLamp.dotState} size={8} />
+                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>
+                  {partnerLamp.label}
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push('/doll/light' as never)}
@@ -163,7 +167,7 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
             <Pressable onPress={() => router.push('/emotion/card' as never)}>
               <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-                双方可见 · 48 小时后下线 ›
+                本机演示 · 不会同步 · 48 小时后下线 ›
               </Text>
             </Pressable>
           </View>
@@ -177,7 +181,7 @@ export default function HomeScreen() {
                     还没有此刻的状态卡片
                   </Text>
                   <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-                    点这里留下一句今天的心情或照片，48 小时内彼此可见
+                    点这里留下一句今天的心情或照片（本机演示，48 小时后下线，不会同步给 TA）
                   </Text>
                 </View>
               </GlassSurface>
@@ -292,7 +296,7 @@ export default function HomeScreen() {
                 </View>
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>玩偶灯语</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  轻拍传暖 · 同频状态
+                  轻拍传暖 · 本机演示
                 </Text>
               </GlassSurface>
             </Pressable>
@@ -318,7 +322,7 @@ export default function HomeScreen() {
                 </View>
                 <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                 <Text style={[styles.quickSub, { color: tokens.textSecondary }]}>
-                  封存心意 · 定时寄出
+                  封存心意 · 本机演示
                 </Text>
               </GlassSurface>
             </Pressable>
