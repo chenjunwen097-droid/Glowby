@@ -10,7 +10,7 @@ import { MaMaiChatContent } from '../src/mamai';
 export default function MaMaiScreen() {
   const router = useRouter();
   return (
-    <Screen>
+    <Screen safeAreaBottom>
       <MaMaiChatContent
         variant="page"
         onClose={() => router.back()}

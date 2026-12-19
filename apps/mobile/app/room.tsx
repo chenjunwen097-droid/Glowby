@@ -152,7 +152,7 @@ export default function ImmersiveRoomScreen() {
         case 'open_mamai': {
           const decision = requestAccess('mamai_chat', '/mamai');
           if (decision.outcome === 'allow') {
-            showToast('麦麦私聊暂未开放，稍后再来试试');
+            router.push('/mamai' as never);
           }
           break;
         }

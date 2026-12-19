@@ -34,3 +34,9 @@ export {
   type RoomContextValue,
   type RoomProviderProps,
 } from './RoomProvider';
+export {
+  PartnerChatProvider,
+  usePartnerChat,
+  type PartnerChatContextValue,
+  type PartnerChatProviderProps,
+} from './PartnerChatProvider';

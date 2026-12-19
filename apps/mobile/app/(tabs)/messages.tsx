@@ -47,7 +47,12 @@ export default function MessagesScreen() {
         <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>对话</Text>
         <View style={styles.list}>
           <Pressable
-            onPress={() => handleEntryPress('mamai_chat', '/mamai', '麦麦私密对话将在 FE-08 接入')}
+            onPress={() => {
+              const decision = requestAccess('mamai_chat', '/mamai');
+              if (decision.outcome === 'allow') {
+                router.push('/mamai' as never);
+              }
+            }}
           >
             <GlassSurface level="L1" contentStyle={styles.convCard}>
               <View style={styles.avatarWrap}>
