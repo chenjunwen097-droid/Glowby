@@ -7,9 +7,20 @@ from .guard import evidence, normalize, on_multimodal_metadata_persisted
 from .reviews import handle_reviews
 
 
-def visible(m):
-    if m['recalled_at'] or (m['message_type']=='capsule' and not m['capsule_opened_at']):
-        return {k:m[k] for k in ('id','couple_id','sender_id','message_type','created_at','scheduled_deliver_at','delivered_at','recalled_at')}
+# Frontend EmotionKey set (apps/mobile placeholderSpec); capsule + status card.
+EMOTIONS=('joy','excited','missing','calm','expecting','cozy','tired','sad',
+          'heartbroken','anxious','angry','confused')
+
+def visible(m,viewer=None):
+    # Sealed capsule: strip body/transcript/audio for everyone except the
+    # sender reading their own; emotion + has_voice stay visible (spec §6.6).
+    if m['recalled_at'] or (m['message_type']=='capsule' and not m['capsule_opened_at']
+                            and viewer!=m['sender_id']):
+        out={k:m[k] for k in ('id','couple_id','sender_id','message_type','created_at','scheduled_deliver_at','delivered_at','recalled_at')}
+        if m['message_type']=='capsule' and not m['recalled_at']:
+            out['capsule_emotion']=m.get('capsule_emotion')
+            out['has_voice']=bool(m.get('capsule_audio_object_key'))
+        return out
     return m
 
 def deliver(emit):
@@ -36,7 +47,7 @@ def shared(path,u,c,d,key,emit,params):
             args.extend([cursor['delivered_at'],cursor['id']])
         size=int(params.get('limit',100))
         check(1<=size<=100)
-        page=[visible(m) for m in rows(sql+' order by delivered_at desc,id desc limit ?',*args,size)]
+        page=[visible(m,u) for m in rows(sql+' order by delivered_at desc,id desc limit ?',*args,size)]
         if page:
             marks=','.join('?' for _ in page)
             receipts=rows(f'select * from message_reads where message_id in ({marks})',*[m['id'] for m in page])
@@ -46,16 +57,39 @@ def shared(path,u,c,d,key,emit,params):
                     m[field]=bool(flags.get(m['id'],{}).get(field))
                 m['read_by']=[r['user_id'] for r in receipts if r['message_id']==m['id']]
         return page
+    if path=='capsules/pending' and d is None:
+        # Sender-only view of own undelivered scheduled capsules, in full,
+        # so the cancel entry survives reinstall / device switch (#62).
+        return [visible(m,u) for m in rows(
+            '''select * from messages where couple_id=? and sender_id=?
+               and message_type='capsule' and delivered_at is null
+               and recalled_at is null order by scheduled_deliver_at,id''',c,u)]
     if path=='messages':
         check(key and len(key)<=128)
         old=one('select * from messages where couple_id=? and sender_id=? and idempotency_key=?',c,u,key)
         if old: return visible(old)
         kind=d.get('message_type','text')
         check(kind in ('text','capsule','sticker','image','voice','video','file'))
-        text=normalize(d['content'])
-        check(0<len(text)<=8000)
+        # Capsule metadata (#62): emotion / original voice / transcript.
+        capsule_fields=('emotion','audio_object_key','audio_duration_sec','transcript')
+        if kind!='capsule': check(not any(d.get(f) is not None for f in capsule_fields))
+        emotion=d.get('emotion') if kind=='capsule' else None
+        check(emotion is None or emotion in EMOTIONS)
+        audio=d.get('audio_object_key') if kind=='capsule' else None
+        if audio is not None:
+            check(re.fullmatch(f'{c}/{u}/capsule/'+r'[a-f0-9]{32}\.m4a',audio))
+        duration=d.get('audio_duration_sec') if kind=='capsule' else None
+        check(duration is None or (type(duration)==int and 0<duration<=60))
+        check(audio is not None or duration is None)
+        transcript=d.get('transcript') if kind=='capsule' else None
+        check(transcript is None or (isinstance(transcript,str) and len(transcript)<=8000))
+        text=normalize(d.get('content') or '')
+        # Pure-voice capsule: empty content is fine when original voice present.
+        check(len(text)<=8000 and (len(text)>0 or audio is not None))
         if kind in ('image','voice','video','file'): check(re.fullmatch(f'{c}/{u}/{kind}/'+r'[a-f0-9]{32}\.[a-z0-9]+',text))
         if on_multimodal_metadata_persisted(u,c+key,text): return dict(type='support')
+        if transcript and on_multimodal_metadata_persisted(u,c+key+':transcript',transcript):
+            return dict(type='support')
         due=d.get('scheduled_deliver_at')
         if due is not None: check(kind=='capsule' and type(due)==int and t<due<=t+259200)
         source=d.get('source','chat')
@@ -64,8 +98,8 @@ def shared(path,u,c,d,key,emit,params):
         if reply is not None:
             check(one('select 1 from messages where id=? and couple_id=? and delivered_at is not null and recalled_at is null',reply,c),404)
         mid=f'{time.time_ns():020d}'+uid()
-        run('''insert into messages(id,couple_id,sender_id,content,message_type,metadata_json,idempotency_key,created_at,scheduled_deliver_at,delivered_at)
-            values(?,?,?,?,?,?,?,?,?,?)''',mid,c,u,text,kind,json.dumps(dict(source=source)),key,t,due,None if due else t)
+        run('''insert into messages(id,couple_id,sender_id,content,message_type,metadata_json,idempotency_key,created_at,scheduled_deliver_at,delivered_at,capsule_emotion,capsule_audio_object_key,capsule_audio_duration_sec,capsule_transcript)
+            values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',mid,c,u,text,kind,json.dumps(dict(source=source)),key,t,due,None if due else t,emotion,audio,duration,transcript)
         if reply: run('update messages set reply_to_id=? where id=?',reply,mid)
         m=visible(one('select * from messages where id=?',mid))
         if due: return m
@@ -105,7 +139,8 @@ def shared(path,u,c,d,key,emit,params):
                     # delivered capsule: never recallable (spec §7); undelivered
                     # scheduled capsule: sender may cancel any time pre-delivery (§10)
                     check(not m['delivered_at'],409)
-                    run("update messages set recalled_at=?,content='' where id=?",t,mid)
+                    run("""update messages set recalled_at=?,content='',capsule_transcript=null,
+                           capsule_audio_object_key=null,capsule_emotion=null where id=?""",t,mid)
                     # never delivered: partner must not learn it existed
                     return visible(one('select * from messages where id=?',mid))
                 check(t-m['created_at']<=120,409)
@@ -127,15 +162,21 @@ def shared(path,u,c,d,key,emit,params):
                 and superseded_at is null and removed_at is null''',t,u)
             return send('relationship.state_card',{'user_id':u,'removed':True})
         check(isinstance(d['note'],str) and len(d['note'])<=120)
+        emotion=d.get('emotion')
+        check(emotion is None or emotion in EMOTIONS)
+        photo=d.get('photo_object_key')
+        if photo is not None:
+            check(re.fullmatch(f'{c}/{u}/image/'+r'[a-f0-9]{32}\.(jpg|jpeg|png|webp)',photo))
         if on_multimodal_metadata_persisted(u,key or uid(),d['note']): return dict(type='support')
         # History is append-only: supersede the previous snapshot, never delete it.
         run('''update status_cards set superseded_at=? where user_id=?
             and superseded_at is null and removed_at is null''',t,u)
         card_id=f'{time.time_ns():020d}'+uid()
-        run('''insert into status_cards(id,couple_id,user_id,note,created_at,expires_at)
-            values(?,?,?,?,?,?)''',card_id,c,u,d['note'],t,t+172800)
+        run('''insert into status_cards(id,couple_id,user_id,note,created_at,expires_at,emotion,photo_object_key)
+            values(?,?,?,?,?,?,?,?)''',card_id,c,u,d['note'],t,t+172800,emotion,photo)
         return send('relationship.state_card',
-                    {'id':card_id,'user_id':u,'note':d['note'],'created_at':t,'expires_at':t+172800})
+                    {'id':card_id,'user_id':u,'note':d['note'],'emotion':emotion,
+                     'photo_object_key':photo,'created_at':t,'expires_at':t+172800})
     if path=='review':
         e=evidence(c)
         if e['sufficient_evidence']:
@@ -162,24 +203,40 @@ def shared(path,u,c,d,key,emit,params):
         run('insert into couple_room_states(couple_id) values(?) on conflict do nothing',c)
         if path=='room/lamp':
             run('update couple_room_states set lamp_lit_by_user_id=?,lamp_lit_at=? where couple_id=?',u,t,c)
-            event='room.lamp_resonance'
-        else:
-            run('update couple_room_states set atmosphere=? where couple_id=?',d['atmosphere'][:40],c)
-            event='room.atmosphere_updated'
-        return send(event,one('select * from couple_room_states where couple_id=?',c))
+            state=one('select * from couple_room_states where couple_id=?',c)
+            # Frontend reducer reads byUserId/at (by_user_id/at pre-conversion);
+            # keep the room-state row fields alongside (#62).
+            return send('room.lamp_resonance',
+                        dict(state,by_user_id=u,at=t))
+        run('update couple_room_states set atmosphere=? where couple_id=?',d['atmosphere'][:40],c)
+        return send('room.atmosphere_updated',one('select * from couple_room_states where couple_id=?',c))
     if path=='room/prints':
         slot=d['wall_slot_index']
         check(type(slot)==int and 1<=slot<=30)
         if d.get('remove') is True:
             run('delete from room_darkroom_prints where couple_id=? and wall_slot_index=?',c,slot)
-            return send('room.print_removed',dict(wall_slot_index=slot))
+            # Frontend reads slotIndex; wall_slot_index kept for compatibility.
+            return send('room.print_removed',dict(slot_index=slot,wall_slot_index=slot))
         photo=d['photo_object_key']
         check(re.fullmatch(f'{c}/{u}/image/'+r'[a-f0-9]{32}\.(jpg|jpeg|png|webp)',photo))
+        note=d.get('note') or ''
+        check(isinstance(note,str) and len(note)<=120)
+        source=d.get('source_type','upload')
+        check(source in ('upload','status_card','memory'))
         if not d.get('replace') is True:
             check(not one('select 1 from room_darkroom_prints where couple_id=? and wall_slot_index=?',c,slot),409)
-        run("""insert into room_darkroom_prints values(?,'upload',?,null,?)
-            on conflict(couple_id,wall_slot_index) do update set photo_object_key=excluded.photo_object_key""",c,photo,slot)
-        return send('room.print_added',dict(wall_slot_index=slot,photo_object_key=photo))
+        run("""insert into room_darkroom_prints(couple_id,source_type,photo_object_key,negative_object_key,wall_slot_index,author_id,note,created_at)
+            values(?,?,?,null,?,?,?,?)
+            on conflict(couple_id,wall_slot_index) do update set
+              source_type=excluded.source_type,photo_object_key=excluded.photo_object_key,
+              author_id=excluded.author_id,note=excluded.note,created_at=excluded.created_at""",
+            c,source,photo,slot,u,note,t)
+        # Frontend reads payload.print (RoomPrintDto); legacy flat fields kept.
+        print_dto=dict(id=f'{c}:{slot}',slot_index=slot,source_type=source,source_id=None,
+                       photo_object_key=photo,photo_url=None,thumbnail_width=512,
+                       thumbnail_height=384,note=note,author_id=u,created_at=t)
+        return send('room.print_added',dict(wall_slot_index=slot,photo_object_key=photo,
+                                            print=print_dto))
     if path=='doll/light':
         check(d['state'] in ('miss','out','bedtime','sleep','home','offline','waiting','night'))
         b=d.get('brightness_percent',50)

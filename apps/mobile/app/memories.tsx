@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../src/assets/emotionAssets';
-import { GlassSurface, Screen } from '../src/components';
+import { GlassSurface, LocalDemoBanner, Screen } from '../src/components';
 import { useCommonMemories } from '../src/providers';
 import { formatCapsuleTimestamp } from '../src/state/capsule';
 import {
@@ -37,7 +37,7 @@ export default function CommonMemoriesScreen() {
           <View style={styles.headerText}>
             <Text style={[styles.heading, { color: tokens.textPrimary }]}>共同回忆</Text>
             <Text style={[styles.subheading, { color: tokens.textSecondary }]}>
-              只读纪念时间流 · 仅收录已投递且已拆封的胶囊
+              只读纪念时间流（本机演示聚合）
             </Text>
           </View>
           <View style={[styles.totalBadge, { backgroundColor: tokens.tabBarActiveBg }]}>
@@ -46,6 +46,8 @@ export default function CommonMemoriesScreen() {
             </Text>
           </View>
         </View>
+
+        <LocalDemoBanner subject="共同回忆" />
 
         {/* Filter Chips */}
         <ScrollView
@@ -89,7 +91,7 @@ export default function CommonMemoriesScreen() {
               暂时还没有这类珍藏
             </Text>
             <Text style={[styles.emptySub, { color: tokens.textSecondary }]}>
-              发布状态卡片、拆封对方寄来的情感胶囊，或在聊天中收藏一句话，都会在这里沉淀
+              本机演示期间，保存状态卡片、拆封胶囊或收藏的话只会沉淀在这台设备上
             </Text>
           </GlassSurface>
         ) : (
@@ -175,7 +177,7 @@ export default function CommonMemoriesScreen() {
                 onPress={() => {
                   if (confirmRemoveItem) {
                     removeFromMemories(confirmRemoveItem);
-                    setNotice('已从共同回忆中隐藏（原聊天消息未删除）');
+                    setNotice('本机演示：已在本机隐藏这条回忆，不会同步给对方（原聊天消息未删除）');
                   }
                   setConfirmRemoveItem(null);
                 }}

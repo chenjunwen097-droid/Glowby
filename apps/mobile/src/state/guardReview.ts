@@ -32,6 +32,8 @@ export const GUARD_STATUS_LABELS: Record<GuardStatus, string> = {
   unpaired: '需先配对',
   off: '未开启',
   waiting_partner: '待伴侣同意',
+  // AUDIT-02 (#61): consent is server-backed (setMonitoringConsent + partner
+  // consent in the relationship payload), so mutual consent really is in effect.
   active: '已生效',
 };
 
