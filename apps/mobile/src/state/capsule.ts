@@ -243,7 +243,7 @@ export function createWelcomeDemoCapsule(nowMs: number = Date.now()): CapsuleRec
     recipientId: 'current-viewer',
     direction: 'received',
     senderLabel: 'TimeMate 欢迎信',
-    emotion: 'cozy',
+    emotion: null,
     content:
       '欢迎来到情感胶囊。你可以把当下不好意思立刻开口、或想留给几天后的心意轻轻封存起来，支持纯文字或可选原声，等 TA 亲手拆封才可见内容。',
     audioUrl: null,
@@ -261,7 +261,7 @@ export function createWelcomeDemoCapsule(nowMs: number = Date.now()): CapsuleRec
 
 export function createEmptyCapsuleDraft(): CapsuleDraft {
   return {
-    emotion: 'missing',
+    emotion: null,
     content: '',
     audioUrl: null,
     audioDurationSec: null,
@@ -292,7 +292,8 @@ export function createCapsuleFromDraft(
     recipientId: context.recipientId,
     direction: 'sent',
     senderLabel: '我',
-    emotion: draft.emotion,
+    // #69 胶囊去掉心情选择：后端 emotion 字段留空不回收契约，存量 draft 心情丢弃。
+    emotion: null,
     content: trimmed.length > 0 ? trimmed : null,
     audioUrl: draft.audioUrl,
     audioDurationSec: draft.audioUrl ? draft.audioDurationSec : null,
@@ -334,4 +335,50 @@ export function partitionCapsules(
   }
 
   return result;
+}
+
+export type CapsuleScheduleField = 'year' | 'month' | 'day' | 'hour' | 'minute';
+
+export interface CapsuleScheduleParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+/** 本地时区年月日时分拆解（分钟精度），供自绘选择器展示。 */
+export function getCapsuleScheduleParts(ms: number): CapsuleScheduleParts {
+  const d = new Date(floorToMinuteMs(ms));
+  return {
+    year: d.getFullYear(),
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+    hour: d.getHours(),
+    minute: d.getMinutes(),
+  };
+}
+
+/**
+ * 年月日时分单字段步进（#69 自绘选择器，无新增依赖）：
+ * 目标落在过去或超过 +72h 时不改值并返回拦截文案，恰好 +72h 可选。
+ */
+export function stepCapsuleScheduleField(
+  currentMs: number,
+  field: CapsuleScheduleField,
+  delta: 1 | -1,
+  nowMs: number = Date.now(),
+): { ms: number; error: string | null } {
+  const d = new Date(floorToMinuteMs(currentMs));
+  if (field === 'year') d.setFullYear(d.getFullYear() + delta);
+  else if (field === 'month') d.setMonth(d.getMonth() + delta);
+  else if (field === 'day') d.setDate(d.getDate() + delta);
+  else if (field === 'hour') d.setHours(d.getHours() + delta);
+  else d.setMinutes(d.getMinutes() + delta);
+  const targetMs = floorToMinuteMs(d.getTime());
+  const check = validateCapsuleSchedule(new Date(targetMs).toISOString(), nowMs);
+  if (!check.valid) {
+    return { ms: floorToMinuteMs(currentMs), error: check.error };
+  }
+  return { ms: targetMs, error: null };
 }
