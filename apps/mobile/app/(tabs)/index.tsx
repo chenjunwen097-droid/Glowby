@@ -124,7 +124,12 @@ export default function HomeScreen() {
               <Text style={[styles.heroTitle, { color: tokens.textPrimary }]}>
                 今天过得怎么样？
               </Text>
-              <Text style={[styles.heroSub, { color: tokens.textSecondary }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={[styles.heroSub, { color: tokens.textSecondary }]}
+              >
                 选一张照片和心情，分享你的状态
               </Text>
             </View>
