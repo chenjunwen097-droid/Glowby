@@ -133,7 +133,7 @@ export default function ImmersiveRoomScreen() {
   }, [requestAccess]);
 
   const handleNodeAction = useCallback(
-    (action: RoomActionKind, slotIndex?: number) => {
+    (action: RoomActionKind, slotIndex?: number, nextStationId?: RoomStationId) => {
       switch (action) {
         case 'warm_lamp':
           triggerWarmLamp();
@@ -161,6 +161,13 @@ export default function ImmersiveRoomScreen() {
         }
         case 'cycle_atmosphere':
           setAtmoSheetOpen(true);
+          break;
+        case 'focus_station':
+          if (nextStationId) {
+            setStationId(nextStationId);
+            const target = ROOM_CAMERA_STATIONS.find((s) => s.id === nextStationId);
+            if (target) showToast(`已切换至「${target.label}」机位`);
+          }
           break;
         case 'exit_room':
           router.back();

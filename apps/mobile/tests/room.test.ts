@@ -1,8 +1,11 @@
+import { statSync } from 'fs';
+import { join } from 'path';
 import { describe, expect, test } from '@jest/globals';
 import {
   ChunkedGlbAssembler,
   GLB_BRIDGE_BASE64_CHUNK_CHARS,
   GLB_BRIDGE_RAW_BYTE_CHUNK,
+  MAX_GLB_BYTES,
   encodeBytesToGlbChunks,
   estimateRoomVramBudget,
   readFileInBase64Chunks,
@@ -89,6 +92,86 @@ describe('room bridgeProtocol', () => {
       readFileInBase64Chunks(handle, 't-err', encodeBase64, () => {}),
     ).rejects.toThrow('disk boom');
     expect(closed).toBe(true);
+  });
+
+  test('allows lossless 15-20 MiB GLBs and rejects payloads over MAX_GLB_BYTES', () => {
+    expect(MAX_GLB_BYTES).toBe(20 * 1024 * 1024);
+    const glbPath = join(__dirname, '..', 'assets', 'room', 'immersive-room.glb');
+    const glbSize = statSync(glbPath).size;
+    expect(glbSize).toBeGreaterThan(0);
+    expect(glbSize).toBeLessThanOrEqual(MAX_GLB_BYTES);
+
+    const assembler = new ChunkedGlbAssembler();
+    expect(() =>
+      assembler.accept(
+        {
+          type: 'ROOM_GLB_INIT',
+          transferId: 'ok-18m',
+          totalBytes: 18 * 1024 * 1024,
+          totalChunks: 32,
+          chunkRawBytes: GLB_BRIDGE_RAW_BYTE_CHUNK,
+          chunkBase64MaxChars: GLB_BRIDGE_BASE64_CHUNK_CHARS,
+          fnv1a32Hex: '00000000',
+        },
+        decodeBase64,
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      assembler.accept(
+        {
+          type: 'ROOM_GLB_INIT',
+          transferId: 'too-big',
+          totalBytes: MAX_GLB_BYTES + 1,
+          totalChunks: 36,
+          chunkRawBytes: GLB_BRIDGE_RAW_BYTE_CHUNK,
+          chunkBase64MaxChars: GLB_BRIDGE_BASE64_CHUNK_CHARS,
+          fnv1a32Hex: '00000000',
+        },
+        decodeBase64,
+      ),
+    ).toThrow(/Invalid GLB size/i);
+  });
+
+  test('maps every TM_Hit_01..08 proxy and R2 node alias to room actions', () => {
+    expect(resolveRoomNodeAction(['TM_Hit_01'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'sofa_cat',
+    });
+    expect(resolveRoomNodeAction(['TM_Hit_02'])?.action).toBe('warm_lamp');
+    expect(resolveRoomNodeAction(['TM_Hit_03'])?.action).toBe('cycle_atmosphere');
+    expect(resolveRoomNodeAction(['TM_Hit_04'])?.action).toBe('open_mamai');
+    expect(resolveRoomNodeAction(['TM_Hit_05'])?.action).toBe('open_darkroom');
+    expect(resolveRoomNodeAction(['TM_Hit_06'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'lamp_desk',
+    });
+    expect(resolveRoomNodeAction(['TM_Hit_07'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'sofa_cat',
+    });
+    expect(resolveRoomNodeAction(['TM_Hit_08'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'overview',
+    });
+    expect(resolveRoomNodeAction(['Hero_AI01_SleepingCat'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'sofa_cat',
+    });
+    expect(resolveRoomNodeAction(['Diary_Cover'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'lamp_desk',
+    });
+    expect(resolveRoomNodeAction(['LIB01_FabricSofaBlanket'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'sofa_cat',
+    });
+    expect(resolveRoomNodeAction(['LIB02_AI_NeutralBed'])).toMatchObject({
+      action: 'focus_station',
+      stationId: 'overview',
+    });
+    expect(resolveRoomNodeAction(['WinGlass'])?.action).toBe('cycle_atmosphere');
+    expect(resolveRoomNodeAction(['Door_HandleLever'])?.action).toBe('exit_room');
   });
 
   test('maps every spec §1.1 node prefix and polaroid slot 01..30 to room actions', () => {

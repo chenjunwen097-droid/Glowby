@@ -40,7 +40,7 @@ export interface RoomScene3DDomProps {
   warmPulseToken: number;
   prints: RoomPrintDto[];
   activeSlotIndex: number | null;
-  onNodeAction: (action: RoomActionKind, slotIndex?: number) => void;
+  onNodeAction: (action: RoomActionKind, slotIndex?: number, stationId?: RoomStationId) => void;
   onReady: () => void;
   onError: (message: string) => void;
 }
@@ -823,7 +823,7 @@ export default function RoomScene3DDom({
           flipEntry(entry, !entry.flipped, dto.note);
         }
       }
-      stateRef.current.onNodeAction(act.action, act.slotIndex);
+      stateRef.current.onNodeAction(act.action, act.slotIndex, act.stationId);
     };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
