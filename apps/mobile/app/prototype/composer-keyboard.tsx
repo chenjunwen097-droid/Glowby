@@ -41,6 +41,7 @@ import {
   KEYBOARD_HEIGHT_STORAGE_KEY,
   PROTOTYPE_PARAMS,
   classifyVoiceGesture,
+  finalizeVoiceGesture,
   panelHeightFor,
   parsePersistedKeyboardHeight,
   shouldDispatchKeyboardShow,
@@ -250,19 +251,26 @@ function PrototypeScreen() {
         absoluteX: event.absoluteX,
       }));
     },
-    onFinalize: () => {
+    onFinalize: (event) => {
+      const success = !event.canceled;
       const durationMs = Date.now() - voiceStartRef.current;
-      const outcome = classifyVoiceGesture({
-        variant: variantRef.current,
-        ...voicePosRef.current,
-        screenWidth,
-        durationMs,
-      });
+      const pos = voicePosRef.current;
+      const outcome = finalizeVoiceGesture(
+        {
+          variant: variantRef.current,
+          ...pos,
+          screenWidth,
+          durationMs,
+        },
+        success,
+      );
+      voiceStartRef.current = 0;
+      voicePosRef.current = { dx: 0, dy: 0, absoluteX: 0 };
       setVoice((prev) => ({ ...prev, active: false, lastOutcome: outcome }));
       pushLog(
-        `voice end outcome=${outcome} durationMs=${durationMs} ` +
-          `dx=${Math.round(voicePosRef.current.dx)} dy=${Math.round(voicePosRef.current.dy)} ` +
-          `absoluteX=${Math.round(voicePosRef.current.absoluteX)}`,
+        `voice end outcome=${outcome} success=${String(success)} durationMs=${durationMs} ` +
+          `dx=${Math.round(pos.dx)} dy=${Math.round(pos.dy)} ` +
+          `absoluteX=${Math.round(pos.absoluteX)}`,
       );
     },
   });

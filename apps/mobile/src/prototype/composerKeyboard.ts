@@ -53,7 +53,8 @@ export function slotHeightFor(
     return panelHeight;
   }
   if (state.mode === 'keyboard' && state.holdSlot !== null) {
-    return Math.max(0, panelHeight - Math.max(0, imeHeight));
+    const safeIme = Number.isFinite(imeHeight) ? Math.max(0, imeHeight) : 0;
+    return Math.max(0, panelHeight - safeIme);
   }
   return 0;
 }
@@ -69,8 +70,8 @@ export function shouldDispatchKeyboardShow(state: ComposerState, imeProgress: nu
 
 /** Parse a SecureStore value into a plausible keyboard height, else null. */
 export function parsePersistedKeyboardHeight(raw: string | null): number | null {
-  if (raw === null || raw.trim() === '') return null;
-  const value = Number(raw);
+  if (raw === null || !/^\d+(\.\d+)?$/.test(raw.trim())) return null;
+  const value = Number(raw.trim());
   if (!Number.isFinite(value)) return null;
   const rounded = Math.round(value);
   if (rounded < PROTOTYPE_PARAMS.minKeyboardHeight || rounded > PROTOTYPE_PARAMS.maxKeyboardHeight) {
@@ -88,6 +89,7 @@ export function shouldPersistKeyboardHeight(
   imeProgress: number,
   persistedKeyboardHeight: number | null,
 ): boolean {
+  if (!Number.isFinite(imeHeight) || !Number.isFinite(imeProgress)) return false;
   if (imeProgress < PROTOTYPE_PARAMS.imeShowProgressThreshold) return false;
   const rounded = Math.round(imeHeight);
   if (rounded < PROTOTYPE_PARAMS.minKeyboardHeight || rounded > PROTOTYPE_PARAMS.maxKeyboardHeight) {
@@ -118,8 +120,17 @@ export interface VoiceGestureInput {
  * the debug readout so device testing can settle which seam feels right.
  */
 export function classifyVoiceGesture(input: VoiceGestureInput): VoiceGestureOutcome {
-  if (input.durationMs < PROTOTYPE_PARAMS.voiceMinDurationMs) {
+  if (!Number.isFinite(input.durationMs) || input.durationMs < PROTOTYPE_PARAMS.voiceMinDurationMs) {
     return 'too_short';
+  }
+  if (
+    !Number.isFinite(input.dx) ||
+    !Number.isFinite(input.dy) ||
+    !Number.isFinite(input.absoluteX) ||
+    !Number.isFinite(input.screenWidth) ||
+    input.screenWidth <= 0
+  ) {
+    return 'cancel';
   }
   const slidUp = input.dy <= -PROTOTYPE_PARAMS.voiceSlideUpThreshold;
   if (!slidUp) {
@@ -129,4 +140,17 @@ export function classifyVoiceGesture(input: VoiceGestureInput): VoiceGestureOutc
     return 'cancel';
   }
   return input.absoluteX < input.screenWidth / 2 ? 'cancel' : 'transcribe';
+}
+
+/**
+ * Gesture finalize seam: an interrupted gesture (second finger, system
+ * takeover, backgrounding — gesture-handler reports success=false) must
+ * cancel, never send/transcribe as if the finger had released in place.
+ */
+export function finalizeVoiceGesture(
+  input: VoiceGestureInput,
+  success: boolean,
+): VoiceGestureOutcome {
+  if (!success) return 'cancel';
+  return classifyVoiceGesture(input);
 }
