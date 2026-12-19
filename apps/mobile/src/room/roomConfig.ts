@@ -6,8 +6,18 @@ import type { RoomAtmosphere } from '../contracts/api';
 
 export const ROOM_CAMERA_FOV_DEG = 52;
 
+export type RoomStationId =
+  | 'overview'
+  | 'lamp_desk'
+  | 'darkroom'
+  | 'photo_wall'
+  | 'mamai'
+  | 'window_vinyl'
+  | 'sofa_cat'
+  | 'door';
+
 export interface CameraStation {
-  id: string;
+  id: RoomStationId;
   label: string;
   position: readonly [number, number, number];
   target: readonly [number, number, number];
@@ -77,6 +87,10 @@ export interface AtmosphereLightingPreset {
   lampIntensity: number;
   lampColorHex: number;
   lampDistance: number;
+  deskPoolIntensity: number;
+  wallGrazingIntensity: number;
+  shelfAccentIntensity: number;
+  bulbEmissiveIntensity: number;
   windowFillHex: number;
   windowFillIntensity: number;
   bloomStrength: number;
@@ -107,6 +121,10 @@ export const ROOM_ATMOSPHERES: Record<RoomAtmosphere, AtmosphereLightingPreset> 
     lampIntensity: 2.8,
     lampColorHex: 0xffb363,
     lampDistance: 5.0,
+    deskPoolIntensity: 1.6,
+    wallGrazingIntensity: 1.6,
+    shelfAccentIntensity: 1.3,
+    bulbEmissiveIntensity: 1.2,
     windowFillHex: 0xffdfba,
     windowFillIntensity: 3.1,
     bloomStrength: 0.18,
@@ -127,6 +145,10 @@ export const ROOM_ATMOSPHERES: Record<RoomAtmosphere, AtmosphereLightingPreset> 
     lampIntensity: 1.9,
     lampColorHex: 0xffbb72,
     lampDistance: 4.5,
+    deskPoolIntensity: 1.2,
+    wallGrazingIntensity: 1.0,
+    shelfAccentIntensity: 0.9,
+    bulbEmissiveIntensity: 0.65,
     windowFillHex: 0xfff0d4,
     windowFillIntensity: 3.8,
     bloomStrength: 0.16,
@@ -147,6 +169,10 @@ export const ROOM_ATMOSPHERES: Record<RoomAtmosphere, AtmosphereLightingPreset> 
     lampIntensity: 3.6,
     lampColorHex: 0xffa64a,
     lampDistance: 5.6,
+    deskPoolIntensity: 1.9,
+    wallGrazingIntensity: 2.0,
+    shelfAccentIntensity: 1.6,
+    bulbEmissiveIntensity: 1.5,
     windowFillHex: 0xe68452,
     windowFillIntensity: 2.6,
     bloomStrength: 0.22,
@@ -167,6 +193,10 @@ export const ROOM_ATMOSPHERES: Record<RoomAtmosphere, AtmosphereLightingPreset> 
     lampIntensity: 4.4,
     lampColorHex: 0xff9e40,
     lampDistance: 6.2,
+    deskPoolIntensity: 2.1,
+    wallGrazingIntensity: 2.2,
+    shelfAccentIntensity: 1.9,
+    bulbEmissiveIntensity: 1.75,
     windowFillHex: 0x233f75,
     windowFillIntensity: 1.35,
     bloomStrength: 0.24,
@@ -187,6 +217,10 @@ export const ROOM_ATMOSPHERES: Record<RoomAtmosphere, AtmosphereLightingPreset> 
     lampIntensity: 4.6,
     lampColorHex: 0xff9536,
     lampDistance: 5.8,
+    deskPoolIntensity: 2.1,
+    wallGrazingIntensity: 2.2,
+    shelfAccentIntensity: 1.9,
+    bulbEmissiveIntensity: 1.85,
     windowFillHex: 0x3c6ec4,
     windowFillIntensity: 2.3,
     bloomStrength: 0.26,

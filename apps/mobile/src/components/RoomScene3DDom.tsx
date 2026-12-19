@@ -20,10 +20,12 @@ import {
   ROOM_ATMOSPHERES,
   ROOM_CAMERA_FOV_DEG,
   ROOM_CAMERA_STATIONS,
+  type RoomStationId,
 } from '../room/roomConfig';
 import {
   POLAROID_TARGET_HEIGHT,
   POLAROID_TARGET_WIDTH,
+  formatSlotTag,
   type RoomPrintDto,
 } from '../state/room';
 
@@ -33,11 +35,11 @@ export interface RoomScene3DDomProps {
   skyBokehUri: string | null;
   treesDofUri: string | null;
   atmosphere: RoomAtmosphere;
-  stationId: string;
+  stationId: RoomStationId;
   paused: boolean;
-  vinylPlaying: boolean;
   warmPulseToken: number;
   prints: RoomPrintDto[];
+  activeSlotIndex: number | null;
   onNodeAction: (action: RoomActionKind, slotIndex?: number) => void;
   onReady: () => void;
   onError: (message: string) => void;
@@ -52,8 +54,18 @@ interface PolaroidSlotEntry {
   currentFlip: number;
   targetFlip: number;
   flipped: boolean;
+  frontSignature: string;
+  backNoteRendered: string | null;
   frontTex: THREE.Texture | null;
   backTex: THREE.CanvasTexture | null;
+}
+
+interface ContactAoFootprint {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  y: number;
 }
 
 function base64ToUint8(b64: string): Uint8Array {
@@ -82,42 +94,79 @@ function createContactAoTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createPolaroidFrontPlaceholder(slotIdx: number, occupied: boolean): THREE.CanvasTexture {
+function drawPolaroidFrontBase(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  slotIdx: number,
+  occupied: boolean,
+) {
+  ctx.fillStyle = '#F4EEE2';
+  ctx.fillRect(0, 0, w, h);
+  const tag = formatSlotTag(slotIdx);
+  if (occupied) {
+    const hues = [28, 36, 18, 212, 342, 44, 152, 24];
+    const hue = hues[slotIdx % hues.length];
+    const g = ctx.createLinearGradient(0, 24, 0, 300);
+    g.addColorStop(0, `hsl(${hue}, 34%, ${26 + (slotIdx % 4) * 6}%)`);
+    g.addColorStop(1, `hsl(${(hue + 18) % 360}, 42%, ${46 + (slotIdx % 3) * 8}%)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(28, 24, 456, 286);
+    ctx.fillStyle = '#6C533C';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`记忆 #${tag}`, 32, 352);
+  } else {
+    ctx.strokeStyle = 'rgba(140, 108, 78, 0.35)';
+    ctx.setLineDash([8, 8]);
+    ctx.strokeRect(28, 24, 456, 286);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(110, 82, 58, 0.55)';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`空夹 #${tag}`, 32, 352);
+  }
+}
+
+function createPolaroidFrontTexture(
+  slotIdx: number,
+  dto: RoomPrintDto | null,
+  onPhotoPainted?: () => void,
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = POLAROID_TARGET_WIDTH;
   c.height = POLAROID_TARGET_HEIGHT;
   const ctx = c.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#F4EEE2';
-    ctx.fillRect(0, 0, c.width, c.height);
-    if (occupied) {
-      const hues = [28, 36, 18, 212, 342, 44, 152, 24];
-      const h = hues[slotIdx % hues.length];
-      const g = ctx.createLinearGradient(0, 24, 0, 300);
-      g.addColorStop(0, `hsl(${h}, 34%, ${26 + (slotIdx % 4) * 6}%)`);
-      g.addColorStop(1, `hsl(${(h + 18) % 360}, 42%, ${46 + (slotIdx % 3) * 8}%)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(28, 24, 456, 286);
-      ctx.fillStyle = '#6C533C';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(`记忆 #${String(slotIdx).padStart(2, '0')}`, 32, 352);
-    } else {
-      ctx.strokeStyle = 'rgba(140, 108, 78, 0.35)';
-      ctx.setLineDash([8, 8]);
-      ctx.strokeRect(28, 24, 456, 286);
-      ctx.fillStyle = 'rgba(110, 82, 58, 0.55)';
-      ctx.font = '20px sans-serif';
-      ctx.fillText(`空夹 #${String(slotIdx).padStart(2, '0')}`, 32, 352);
-    }
+    drawPolaroidFrontBase(ctx, c.width, c.height, slotIdx, Boolean(dto));
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
+
+  if (dto?.photoUrl && ctx) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      // Center-crop cover into the polaroid inner frame (456x286)
+      const frameX = 28;
+      const frameY = 24;
+      const frameW = 456;
+      const frameH = 286;
+      const scale = Math.max(frameW / img.width, frameH / img.height);
+      const sw = frameW / scale;
+      const sh = frameH / scale;
+      const sx = (img.width - sw) * 0.5;
+      const sy = (img.height - sh) * 0.5;
+      ctx.drawImage(img, sx, sy, sw, sh, frameX, frameY, frameW, frameH);
+      tex.needsUpdate = true;
+      onPhotoPainted?.();
+    };
+    img.src = dto.photoUrl;
+  }
   return tex;
 }
 
-/** Lazy back-note texture allocated ONLY while flipped; disposed immediately when flipped back. */
+/** Wraps full up-to-120-char note onto the polaroid back canvas (no 54-char truncation). */
 function createPolaroidBackNoteTexture(slotIdx: number, note: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = POLAROID_TARGET_WIDTH;
@@ -126,30 +175,57 @@ function createPolaroidBackNoteTexture(slotIdx: number, note: string): THREE.Can
   if (ctx) {
     ctx.fillStyle = '#EFE5D6';
     ctx.fillRect(0, 0, c.width, c.height);
-    ctx.strokeStyle = 'rgba(120,90,62,0.22)';
+    ctx.strokeStyle = 'rgba(120,90,62,0.20)';
     ctx.lineWidth = 2;
-    for (let y = 96; y < 320; y += 44) {
+    for (let y = 104; y <= 316; y += 34) {
       ctx.beginPath();
-      ctx.moveTo(42, y);
-      ctx.lineTo(470, y);
+      ctx.moveTo(40, y);
+      ctx.lineTo(472, y);
       ctx.stroke();
     }
     ctx.fillStyle = '#5C4028';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText(`#${String(slotIdx).padStart(2, '0')} 背面手记`, 42, 68);
-    ctx.font = '22px sans-serif';
-    const text = note || '还未写下手记，点进卡片可以补充。';
-    const lines = [text.slice(0, 18), text.slice(18, 36), text.slice(36, 54)].filter(Boolean);
-    lines.forEach((line, idx) => ctx.fillText(line, 42, 132 + idx * 44));
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(`#${formatSlotTag(slotIdx)} 背面手记`, 40, 62);
+
+    ctx.font = '20px sans-serif';
+    const text = (note || '还未写下手记，点进卡片可以补充。').slice(0, 120);
+    const maxW = 428;
+    const lines: string[] = [];
+    let current = '';
+    for (const ch of text) {
+      const next = current + ch;
+      if (ctx.measureText(next).width > maxW && current.length > 0) {
+        lines.push(current);
+        current = ch;
+        if (lines.length === 7) break;
+      } else {
+        current = next;
+      }
+    }
+    if (lines.length < 7 && current) lines.push(current);
+    lines.forEach((line, idx) => ctx.fillText(line, 40, 98 + idx * 34));
+
     ctx.fillStyle = '#9B744F';
-    ctx.font = '18px sans-serif';
-    ctx.fillText('2400K · 暗房冲印', 42, 344);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('2400K · 暗房冲印', 40, 356);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
   return tex;
+}
+
+function disposeMaterialMaps(mat: THREE.Material) {
+  const keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'] as const;
+  const record = mat as unknown as Record<string, unknown>;
+  for (const k of keys) {
+    const val = record[k];
+    if (val instanceof THREE.Texture) {
+      val.dispose();
+    }
+  }
+  mat.dispose();
 }
 
 function createAmberShadeMaterial(): THREE.ShaderMaterial {
@@ -239,9 +315,9 @@ export default function RoomScene3DDom({
   atmosphere,
   stationId,
   paused,
-  vinylPlaying,
   warmPulseToken,
   prints,
+  activeSlotIndex,
   onNodeAction,
   onReady,
   onError,
@@ -250,20 +326,20 @@ export default function RoomScene3DDom({
   const stateRef = useRef({
     atmosphere,
     paused,
-    vinylPlaying,
     prints,
     onNodeAction,
     onReady,
     onError,
   });
-  stateRef.current = { atmosphere, paused, vinylPlaying, prints, onNodeAction, onReady, onError };
+  stateRef.current = { atmosphere, paused, prints, onNodeAction, onReady, onError };
 
   const runtimeRef = useRef<{
     applyAtmosphere: (id: RoomAtmosphere) => void;
-    applyStation: (id: string) => void;
+    applyStation: (id: RoomStationId) => void;
     triggerPulse: () => void;
     setPaused: (next: boolean) => void;
     syncPrints: (nextPrints: RoomPrintDto[]) => void;
+    syncActiveSlot: (slotIndex: number | null) => void;
   } | null>(null);
 
   useEffect(() => {
@@ -374,19 +450,19 @@ export default function RoomScene3DDom({
     // Contact AO radial decals
     const aoTex = createContactAoTexture();
     const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.92 });
-    const aoFootprints: Array<[number, number, number, number, number]> = [
-      [-1.82, 0.02, 1.18, 2.08, 0.02],
-      [-1.42, 1.62, 1.98, 1.24, 0.008],
-      [-0.74, 0.02, 0.94, 0.94, 0.02],
-      [-0.66, -1.76, 2.18, 0.98, 0.008],
-      [-0.62, -1.04, 0.62, 0.62, 0.02],
-      [0.76, -1.96, 0.88, 0.56, 0.008],
+    const aoFootprints: ContactAoFootprint[] = [
+      { x: -1.82, z: 0.02, w: 1.18, d: 2.08, y: 0.02 },
+      { x: -1.42, z: 1.62, w: 1.98, d: 1.24, y: 0.008 },
+      { x: -0.74, z: 0.02, w: 0.94, d: 0.94, y: 0.02 },
+      { x: -0.66, z: -1.76, w: 2.18, d: 0.98, y: 0.008 },
+      { x: -0.62, z: -1.04, w: 0.62, d: 0.62, y: 0.02 },
+      { x: 0.76, z: -1.96, w: 0.88, d: 0.56, y: 0.008 },
     ];
-    for (const [x, z, w, d, y] of aoFootprints) {
-      const g = new THREE.PlaneGeometry(w, d);
+    for (const fp of aoFootprints) {
+      const g = new THREE.PlaneGeometry(fp.w, fp.d);
       const m = new THREE.Mesh(g, aoMat);
       m.rotation.x = -Math.PI / 2;
-      m.position.set(x, y, z);
+      m.position.set(fp.x, fp.y, fp.z);
       scene.add(m);
       disposables.push(g);
     }
@@ -441,9 +517,9 @@ export default function RoomScene3DDom({
       deskLampLight.color.setHex(a.lampColorHex);
       deskLampLight.intensity = a.lampIntensity;
       deskLampLight.distance = a.lampDistance;
-      deskPoolFill.intensity = id === 'sunny_afternoon' ? 1.2 : id === 'morning_glow' ? 1.6 : 2.1;
-      wallGrazingLight.intensity = id === 'sunny_afternoon' ? 1.0 : 2.2;
-      shelfAccent.intensity = id === 'sunny_afternoon' ? 0.9 : 1.9;
+      deskPoolFill.intensity = a.deskPoolIntensity;
+      wallGrazingLight.intensity = a.wallGrazingIntensity;
+      shelfAccent.intensity = a.shelfAccentIntensity;
       windowLight.color.setHex(a.windowFillHex);
       windowLight.intensity = a.windowFillIntensity;
       bloomPass.strength = a.bloomStrength;
@@ -456,31 +532,77 @@ export default function RoomScene3DDom({
         amberShadeMat.uniforms.uIntensity.value = a.lampIntensity / 4.4;
       }
       if (bulbCoreMat) {
-        bulbCoreMat.emissiveIntensity = id === 'sunny_afternoon' ? 0.65 : 1.75;
+        bulbCoreMat.emissiveIntensity = a.bulbEmissiveIntensity;
       }
       renderer.shadowMap.needsUpdate = true;
     };
 
-    const applyStation = (id: string) => {
+    const applyStation = (id: RoomStationId) => {
       const st = ROOM_CAMERA_STATIONS.find((s) => s.id === id) ?? ROOM_CAMERA_STATIONS[0];
       camera.position.set(...st.position);
       controls.target.set(...st.target);
       controls.update();
     };
 
+    const releaseBackTexture = (entry: PolaroidSlotEntry) => {
+      if (entry.backTex) {
+        if (entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
+          entry.backMesh.material.map = null;
+          entry.backMesh.material.needsUpdate = true;
+        }
+        entry.backTex.dispose();
+        entry.backTex = null;
+        entry.backNoteRendered = null;
+      }
+    };
+
+    const flipEntry = (entry: PolaroidSlotEntry, shouldFlip: boolean, noteText: string) => {
+      entry.flipped = shouldFlip;
+      entry.targetFlip = shouldFlip ? Math.PI : 0;
+      if (shouldFlip) {
+        if (entry.backNoteRendered !== noteText) {
+          releaseBackTexture(entry);
+          entry.backTex = createPolaroidBackNoteTexture(entry.slotIndex, noteText);
+          entry.backNoteRendered = noteText;
+          if (entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
+            entry.backMesh.material.map = entry.backTex;
+            entry.backMesh.material.needsUpdate = true;
+          }
+        }
+      } else {
+        releaseBackTexture(entry);
+      }
+    };
+
     const syncPrints = (nextPrints: RoomPrintDto[]) => {
       const bySlot = new Map(nextPrints.map((p) => [p.slotIndex, p]));
       for (const [slotIndex, entry] of polaroidEntries.entries()) {
         const dto = bySlot.get(slotIndex) ?? null;
-        if (entry.frontTex) {
-          entry.frontTex.dispose();
-          entry.frontTex = null;
+        const signature = dto ? `${dto.id}|${dto.photoUrl ?? ''}` : 'empty';
+        if (signature !== entry.frontSignature) {
+          entry.frontTex?.dispose();
+          entry.frontTex = createPolaroidFrontTexture(slotIndex, dto);
+          entry.frontSignature = signature;
+          if (entry.frontMesh.material instanceof THREE.MeshStandardMaterial) {
+            entry.frontMesh.material.map = entry.frontTex;
+            entry.frontMesh.material.needsUpdate = true;
+          }
+          // Replaced or removed print resets flip and frees any stale back texture.
+          flipEntry(entry, false, '');
+        } else if (entry.flipped && dto && entry.backNoteRendered !== dto.note) {
+          flipEntry(entry, true, dto.note);
         }
-        const tex = createPolaroidFrontPlaceholder(slotIndex, Boolean(dto));
-        entry.frontTex = tex;
-        if (entry.frontMesh.material instanceof THREE.MeshStandardMaterial) {
-          entry.frontMesh.material.map = tex;
-          entry.frontMesh.material.needsUpdate = true;
+      }
+    };
+
+    const syncActiveSlot = (slot: number | null) => {
+      const bySlot = new Map(stateRef.current.prints.map((p) => [p.slotIndex, p]));
+      for (const [slotIndex, entry] of polaroidEntries.entries()) {
+        const dto = bySlot.get(slotIndex);
+        if (slot !== null && slotIndex === slot && dto) {
+          flipEntry(entry, true, dto.note);
+        } else if (entry.flipped) {
+          flipEntry(entry, false, '');
         }
       }
     };
@@ -498,10 +620,8 @@ export default function RoomScene3DDom({
         deskLampLight.intensity =
           ROOM_ATMOSPHERES[stateRef.current.atmosphere].lampIntensity * (1 + warmPulse * 0.45);
       }
-      if (stateRef.current.vinylPlaying) {
-        if (vinylPlatter) vinylPlatter.rotation.y += dt * 1.25;
-        if (vinylLabel) vinylLabel.rotation.y += dt * 1.25;
-      }
+      if (vinylPlatter) vinylPlatter.rotation.y += dt * 1.1;
+      if (vinylLabel) vinylLabel.rotation.y += dt * 1.1;
       if (treesMesh) {
         treesMesh.position.x = -0.65 + Math.sin(t * 0.45) * 0.032;
         treesMesh.rotation.z = Math.sin(t * 0.35) * 0.008;
@@ -643,6 +763,8 @@ export default function RoomScene3DDom({
                 currentFlip: 0,
                 targetFlip: 0,
                 flipped: false,
+                frontSignature: '',
+                backNoteRendered: null,
                 frontTex: null,
                 backTex: null,
               });
@@ -695,25 +817,10 @@ export default function RoomScene3DDom({
       if (act.action === 'warm_lamp') {
         warmPulse = 1.0;
       } else if (act.action === 'flip_polaroid' && act.slotIndex) {
+        const dto = stateRef.current.prints.find((p) => p.slotIndex === act.slotIndex);
         const entry = polaroidEntries.get(act.slotIndex);
-        if (entry) {
-          entry.flipped = !entry.flipped;
-          entry.targetFlip = entry.flipped ? Math.PI : 0;
-          if (entry.flipped && entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
-            const note =
-              stateRef.current.prints.find((p) => p.slotIndex === act.slotIndex)?.note ?? '';
-            entry.backTex?.dispose();
-            entry.backTex = createPolaroidBackNoteTexture(act.slotIndex, note);
-            entry.backMesh.material.map = entry.backTex;
-            entry.backMesh.material.needsUpdate = true;
-          } else if (!entry.flipped && entry.backTex) {
-            if (entry.backMesh.material instanceof THREE.MeshStandardMaterial) {
-              entry.backMesh.material.map = null;
-              entry.backMesh.material.needsUpdate = true;
-            }
-            entry.backTex.dispose();
-            entry.backTex = null;
-          }
+        if (entry && dto) {
+          flipEntry(entry, !entry.flipped, dto.note);
         }
       }
       stateRef.current.onNodeAction(act.action, act.slotIndex);
@@ -733,6 +840,12 @@ export default function RoomScene3DDom({
     };
     window.addEventListener('resize', onResize);
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      stateRef.current.onError('WebGL2 上下文已中断，请返回重试');
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+
     runtimeRef.current = {
       applyAtmosphere,
       applyStation,
@@ -741,6 +854,7 @@ export default function RoomScene3DDom({
       },
       setPaused,
       syncPrints,
+      syncActiveSlot,
     };
 
     return () => {
@@ -749,11 +863,8 @@ export default function RoomScene3DDom({
       cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('resize', onResize);
-      for (const entry of polaroidEntries.values()) {
-        entry.frontTex?.dispose();
-        entry.backTex?.dispose();
-      }
       polaroidEntries.clear();
       if (roomRoot) {
         roomRoot.traverse((obj) => {
@@ -761,8 +872,7 @@ export default function RoomScene3DDom({
             obj.geometry?.dispose();
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             for (const mat of mats) {
-              if ('map' in mat && mat.map) (mat.map as THREE.Texture).dispose();
-              mat.dispose();
+              disposeMaterialMaps(mat);
             }
           }
         });
@@ -795,6 +905,10 @@ export default function RoomScene3DDom({
   useEffect(() => {
     runtimeRef.current?.syncPrints(prints);
   }, [prints]);
+
+  useEffect(() => {
+    runtimeRef.current?.syncActiveSlot(activeSlotIndex);
+  }, [activeSlotIndex]);
 
   return (
     <div

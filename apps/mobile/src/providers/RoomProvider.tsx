@@ -27,13 +27,11 @@ import { useGlobalRealtime } from './GlobalRealtimeProvider';
 export interface RoomContextValue {
   snapshot: RoomSnapshot;
   selfInRoom: boolean;
-  vinylPlaying: boolean;
   warmPulseToken: number;
   enterRoom: () => void;
   leaveRoom: () => void;
   setAtmosphere: (atmosphere: RoomAtmosphere) => void;
   triggerWarmLamp: () => void;
-  toggleVinyl: () => void;
   addDarkroomPrint: (input: Omit<PlanPhotoWallAddInput, 'authorId' | 'id'>) => PlanPhotoWallAddResult;
   removeWallPrint: (slotIndex: number) => RoomPrintDto | null;
   updatePrintNote: (slotIndex: number, note: string) => void;
@@ -57,7 +55,6 @@ export function RoomProvider({ children }: RoomProviderProps) {
     }),
   );
   const [selfInRoom, setSelfInRoom] = useState(false);
-  const [vinylPlaying, setVinylPlaying] = useState(true);
   const [warmPulseToken, setWarmPulseToken] = useState(0);
 
   // Reset room state on identity change so guest sandbox data never migrates on login.
@@ -69,7 +66,6 @@ export function RoomProvider({ children }: RoomProviderProps) {
       }),
     );
     setSelfInRoom(false);
-    setVinylPlaying(true);
   }, [user?.id, tier]);
 
   // Subscribe to `/room/live` compatible events on the shared realtime bus.
@@ -105,10 +101,6 @@ export function RoomProvider({ children }: RoomProviderProps) {
       lastLampLitAt: nowIso,
     }));
   }, [user?.id]);
-
-  const toggleVinyl = useCallback(() => {
-    setVinylPlaying((prev) => !prev);
-  }, []);
 
   const addDarkroomPrint = useCallback(
     (input: Omit<PlanPhotoWallAddInput, 'authorId' | 'id'>): PlanPhotoWallAddResult => {
@@ -149,13 +141,11 @@ export function RoomProvider({ children }: RoomProviderProps) {
     () => ({
       snapshot,
       selfInRoom,
-      vinylPlaying,
       warmPulseToken,
       enterRoom,
       leaveRoom,
       setAtmosphere,
       triggerWarmLamp,
-      toggleVinyl,
       addDarkroomPrint,
       removeWallPrint,
       updatePrintNote,
@@ -163,13 +153,11 @@ export function RoomProvider({ children }: RoomProviderProps) {
     [
       snapshot,
       selfInRoom,
-      vinylPlaying,
       warmPulseToken,
       enterRoom,
       leaveRoom,
       setAtmosphere,
       triggerWarmLamp,
-      toggleVinyl,
       addDarkroomPrint,
       removeWallPrint,
       updatePrintNote,

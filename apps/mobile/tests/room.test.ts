@@ -105,7 +105,7 @@ describe('room bridgeProtocol', () => {
     });
     expect(resolveRoomNodeAction(['PolaroidPhoto_31'])).toBeNull();
     expect(resolveRoomNodeAction(['Hero_MaMai_Head'])?.action).toBe('open_mamai');
-    expect(resolveRoomNodeAction(['Hero_VinylPlayer_Platter'])?.action).toBe('toggle_vinyl');
+    expect(resolveRoomNodeAction(['Hero_VinylPlayer_Platter'])?.action).toBe('cycle_atmosphere');
     expect(resolveRoomNodeAction(['WinGlass_Main'])?.action).toBe('cycle_atmosphere');
     expect(resolveRoomNodeAction(['Door_Entry'])?.action).toBe('exit_room');
     expect(resolveRoomNodeAction(['Struct_Floor'])).toBeNull();

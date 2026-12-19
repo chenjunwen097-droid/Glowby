@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { POLAROID_NOTE_MAX_CHARS, type RoomPrintDto } from '../state/room';
+import { POLAROID_NOTE_MAX_CHARS, formatSlotTag, type RoomPrintDto } from '../state/room';
 import { useThemeTokens } from '../theme';
 import { GlassSurface } from './GlassSurface';
 
@@ -25,11 +25,11 @@ export function PolaroidDetailSheet({
   useEffect(() => {
     setFlipped(false);
     setDraftNote(print?.note ?? '');
-  }, [print?.id, print?.note]);
+  }, [print?.id, print?.slotIndex, print?.note]);
 
   if (!print) return null;
 
-  const slotTag = String(print.slotIndex).padStart(2, '0');
+  const slotTag = formatSlotTag(print.slotIndex);
   const sourceLabel =
     print.sourceType === 'upload'
       ? '手机相册冲印'
@@ -104,7 +104,7 @@ export function PolaroidDetailSheet({
                 </Text>
               </Pressable>
               <Text style={[styles.dimMeta, { color: tokens.textSecondary }]}>
-                {print.thumbnailWidth}×{print.thumbnailHeight} WebP
+                {print.thumbnailWidth}×{print.thumbnailHeight} 槽位
               </Text>
             </View>
 
@@ -112,7 +112,6 @@ export function PolaroidDetailSheet({
               <Pressable
                 onPress={() => {
                   onRemove(print.slotIndex);
-                  onClose();
                 }}
                 style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
               >
@@ -123,7 +122,6 @@ export function PolaroidDetailSheet({
               <Pressable
                 onPress={() => {
                   onSaveNote(print.slotIndex, draftNote);
-                  onClose();
                 }}
                 style={styles.primaryWrap}
               >

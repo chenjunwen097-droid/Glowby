@@ -21,11 +21,15 @@ import { useAuth, useRoom } from '../src/providers';
 import type { BridgeGlbMessage, RoomActionKind } from '../src/room/bridgeProtocol';
 import { loadRoomAssetsForBridge } from '../src/room/loadRoomAssets';
 import { ROOM_BACKDROP_SOURCES } from '../src/room/roomAssets';
-import { ROOM_ATMOSPHERES, ROOM_CAMERA_STATIONS } from '../src/room/roomConfig';
+import {
+  ROOM_ATMOSPHERES,
+  ROOM_CAMERA_STATIONS,
+  type RoomStationId,
+} from '../src/room/roomConfig';
 import {
   ROOM_PHOTO_WALL_LIMIT,
   createRoomLifecycleController,
-  type RoomPrintDto,
+  formatSlotTag,
 } from '../src/state/room';
 
 export default function ImmersiveRoomScreen() {
@@ -34,19 +38,17 @@ export default function ImmersiveRoomScreen() {
   const { tier, requestAccess } = useAuth();
   const {
     snapshot,
-    vinylPlaying,
     warmPulseToken,
     enterRoom,
     leaveRoom,
     setAtmosphere,
     triggerWarmLamp,
-    toggleVinyl,
     addDarkroomPrint,
     removeWallPrint,
     updatePrintNote,
   } = useRoom();
 
-  const [stationId, setStationId] = useState('overview');
+  const [stationId, setStationId] = useState<RoomStationId>('overview');
   const [glbMessages, setGlbMessages] = useState<BridgeGlbMessage[]>([]);
   const [skyBokehUri, setSkyBokehUri] = useState<string | null>(null);
   const [treesDofUri, setTreesDofUri] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function ImmersiveRoomScreen() {
   const [paused, setPaused] = useState(false);
   const [atmoSheetOpen, setAtmoSheetOpen] = useState(false);
   const [darkroomOpen, setDarkroomOpen] = useState(false);
-  const [activePrint, setActivePrint] = useState<RoomPrintDto | null>(null);
+  const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,6 +91,7 @@ export default function ImmersiveRoomScreen() {
   const lifecycleRef = useRef<ReturnType<typeof createRoomLifecycleController> | null>(null);
   if (!lifecycleRef.current) {
     lifecycleRef.current = createRoomLifecycleController({
+      initialAppState: AppState.currentState ?? 'active',
       onPause: () => setPaused(true),
       onResume: () => {
         setPaused(false);
@@ -96,7 +99,7 @@ export default function ImmersiveRoomScreen() {
       },
       onLeaveRoom: () => leaveRoom(),
       onDispose: () => {
-        setGlbMessages([]);
+        // RoomScene3DDom disposes WebGL resources directly inside its unmount cleanup.
       },
     });
   }
@@ -140,42 +143,34 @@ export default function ImmersiveRoomScreen() {
           if (!slotIndex) break;
           const found = snapshot.prints.find((p) => p.slotIndex === slotIndex) ?? null;
           if (found) {
-            setActivePrint(found);
+            setActiveSlotIndex(found.slotIndex);
           } else {
-            showToast(`#${String(slotIndex).padStart(2, '0')} 空夹位，点「暗房冲印」挂上新照片`);
+            showToast(`#${formatSlotTag(slotIndex)} 空夹位，点「暗房冲印」挂上新照片`);
           }
           break;
         }
         case 'open_mamai': {
           const decision = requestAccess('mamai_chat', '/mamai');
           if (decision.outcome === 'allow') {
-            showToast('麦麦私聊将在 FE-06/07 接入');
+            showToast('麦麦私聊暂未开放，稍后再来试试');
           }
           break;
         }
         case 'cycle_atmosphere':
           setAtmoSheetOpen(true);
           break;
-        case 'toggle_vinyl':
-          toggleVinyl();
-          showToast(vinylPlaying ? '黑胶唱机已暂停' : '黑胶唱机继续轻转');
-          break;
         case 'exit_room':
           router.back();
           break;
       }
     },
-    [
-      triggerWarmLamp,
-      handleOpenDarkroom,
-      snapshot.prints,
-      requestAccess,
-      toggleVinyl,
-      vinylPlaying,
-      router,
-      showToast,
-    ],
+    [triggerWarmLamp, handleOpenDarkroom, snapshot.prints, requestAccess, router, showToast],
   );
+
+  const activePrint =
+    activeSlotIndex !== null
+      ? snapshot.prints.find((p) => p.slotIndex === activeSlotIndex) ?? null
+      : null;
 
   const currentAtmo = ROOM_ATMOSPHERES[snapshot.atmosphere];
   const copresenceLabel =
@@ -208,9 +203,9 @@ export default function ImmersiveRoomScreen() {
             atmosphere={snapshot.atmosphere}
             stationId={stationId}
             paused={paused}
-            vinylPlaying={vinylPlaying}
             warmPulseToken={warmPulseToken}
             prints={snapshot.prints}
+            activeSlotIndex={activeSlotIndex}
             onNodeAction={handleNodeAction}
             onReady={() => setSceneReady(true)}
             onError={(msg) => setSceneError(msg)}
@@ -314,28 +309,34 @@ export default function ImmersiveRoomScreen() {
         onSubmit={(input) => {
           const res = addDarkroomPrint(input);
           if (res.status === 'added') {
-            showToast(`已冲印上墙 · 槽位 #${String(res.print.slotIndex).padStart(2, '0')}`);
+            showToast(`已冲印上墙 · 槽位 #${formatSlotTag(res.print.slotIndex)}`);
           } else if (res.status === 'replaced') {
-            showToast(`已替换槽位 #${String(res.print.slotIndex).padStart(2, '0')}，原回忆未删`);
+            showToast(`已替换槽位 #${formatSlotTag(res.print.slotIndex)}，原回忆未删`);
           }
           return res;
         }}
         onRemoveSlot={(slotIndex) => {
           removeWallPrint(slotIndex);
-          showToast(`已取下 #${String(slotIndex).padStart(2, '0')}，原回忆/聊天照片保留`);
+          showToast(`已取下 #${formatSlotTag(slotIndex)}，原回忆/聊天照片保留`);
         }}
       />
 
       <PolaroidDetailSheet
         print={activePrint}
-        onClose={() => setActivePrint(null)}
+        onClose={() => setActiveSlotIndex(null)}
         onSaveNote={(slotIndex, note) => {
+          const decision = requestAccess('room_darkroom_print', '/room');
+          if (decision.outcome !== 'allow') return;
           updatePrintNote(slotIndex, note);
-          showToast(`已更新 #${String(slotIndex).padStart(2, '0')} 背面手记`);
+          setActiveSlotIndex(null);
+          showToast(`已更新 #${formatSlotTag(slotIndex)} 背面手记`);
         }}
         onRemove={(slotIndex) => {
+          const decision = requestAccess('room_darkroom_print', '/room');
+          if (decision.outcome !== 'allow') return;
           removeWallPrint(slotIndex);
-          showToast(`已从照片墙取下 #${String(slotIndex).padStart(2, '0')}，原照片保留`);
+          setActiveSlotIndex(null);
+          showToast(`已从照片墙取下 #${formatSlotTag(slotIndex)}，原照片保留`);
         }}
       />
     </View>

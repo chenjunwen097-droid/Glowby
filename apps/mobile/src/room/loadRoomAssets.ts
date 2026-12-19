@@ -51,6 +51,8 @@ export async function loadRoomAssetsForBridge(transferId: string): Promise<Loade
 
   const glbMessages: BridgeGlbMessage[] = [];
   const glbUri = glbAsset.localUri ?? glbAsset.uri;
+  let skyBokehUri: string | null = skyAsset.localUri ?? skyAsset.uri ?? null;
+  let treesDofUri: string | null = treesAsset.localUri ?? treesAsset.uri ?? null;
 
   if (Platform.OS === 'web') {
     const resp = await fetch(glbUri);
@@ -62,11 +64,20 @@ export async function loadRoomAssetsForBridge(transferId: string): Promise<Loade
     await readFileInBase64Chunks(handle, transferId, encodeUint8ToBase64, (msg) =>
       glbMessages.push(msg),
     );
+    // Avoid blocked `fetch('file://')` inside Android WebView by inlining small DoF WebPs as data URIs.
+    if (skyBokehUri) {
+      const skyB64 = await new File(skyBokehUri).base64();
+      skyBokehUri = `data:image/webp;base64,${skyB64}`;
+    }
+    if (treesDofUri) {
+      const treesB64 = await new File(treesDofUri).base64();
+      treesDofUri = `data:image/webp;base64,${treesB64}`;
+    }
   }
 
   return {
     glbMessages,
-    skyBokehUri: skyAsset.localUri ?? skyAsset.uri ?? null,
-    treesDofUri: treesAsset.localUri ?? treesAsset.uri ?? null,
+    skyBokehUri,
+    treesDofUri,
   };
 }

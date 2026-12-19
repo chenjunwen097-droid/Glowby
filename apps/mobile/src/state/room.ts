@@ -10,11 +10,16 @@
  */
 
 import type { RealtimeEventEnvelope, RoomAtmosphere } from '../contracts/api';
+import { ROOM_ATMOSPHERE_ORDER } from '../room/roomConfig';
 
 export const ROOM_PHOTO_WALL_LIMIT = 30;
 export const POLAROID_TARGET_WIDTH = 512;
 export const POLAROID_TARGET_HEIGHT = 384;
 export const POLAROID_NOTE_MAX_CHARS = 120;
+
+export function formatSlotTag(slotIndex: number): string {
+  return String(slotIndex).padStart(2, '0');
+}
 
 export type DarkroomPrintSourceType = 'upload' | 'status_card' | 'memory';
 
@@ -155,6 +160,27 @@ function findLowestFreeSlot(prints: readonly RoomPrintDto[]): number | null {
   return null;
 }
 
+function buildPrintDto(
+  slotIndex: number,
+  input: PlanPhotoWallAddInput,
+  dims: { width: number; height: number },
+  note: string,
+  createdAt: string,
+): RoomPrintDto {
+  return {
+    id: input.id,
+    slotIndex,
+    sourceType: input.sourceType,
+    sourceId: input.sourceId,
+    photoUrl: input.photoUrl,
+    thumbnailWidth: dims.width,
+    thumbnailHeight: dims.height,
+    note,
+    authorId: input.authorId,
+    createdAt,
+  };
+}
+
 export function planPhotoWallAdd(
   prints: readonly RoomPrintDto[],
   input: PlanPhotoWallAddInput,
@@ -173,18 +199,7 @@ export function planPhotoWallAdd(
       return { status: 'full_requires_choice', existingPrints: sortBySlot(prints) };
     }
     const replacedPrint = prints[targetIdx];
-    const print: RoomPrintDto = {
-      id: input.id,
-      slotIndex: input.replaceSlotIndex,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId,
-      photoUrl: input.photoUrl,
-      thumbnailWidth: dims.width,
-      thumbnailHeight: dims.height,
-      note,
-      authorId: input.authorId,
-      createdAt,
-    };
+    const print = buildPrintDto(input.replaceSlotIndex, input, dims, note, createdAt);
     const nextPrints = prints.map((p, idx) => (idx === targetIdx ? print : p));
     return { status: 'replaced', replacedPrint, print, nextPrints: sortBySlot(nextPrints) };
   }
@@ -198,18 +213,7 @@ export function planPhotoWallAdd(
     return { status: 'full_requires_choice', existingPrints: sortBySlot(prints) };
   }
 
-  const print: RoomPrintDto = {
-    id: input.id,
-    slotIndex,
-    sourceType: input.sourceType,
-    sourceId: input.sourceId,
-    photoUrl: input.photoUrl,
-    thumbnailWidth: dims.width,
-    thumbnailHeight: dims.height,
-    note,
-    authorId: input.authorId,
-    createdAt,
-  };
+  const print = buildPrintDto(slotIndex, input, dims, note, createdAt);
   return { status: 'added', print, nextPrints: sortBySlot([...prints, print]) };
 }
 
@@ -245,13 +249,10 @@ export function applyRoomRealtimeEvent(
     case 'room.atmosphere_updated': {
       const atmosphere = payload.atmosphere;
       if (
-        atmosphere === 'morning_glow' ||
-        atmosphere === 'sunny_afternoon' ||
-        atmosphere === 'sunset_blush' ||
-        atmosphere === 'warm_lamp' ||
-        atmosphere === 'rainy_night'
+        typeof atmosphere === 'string' &&
+        (ROOM_ATMOSPHERE_ORDER as readonly string[]).includes(atmosphere)
       ) {
-        return { ...snapshot, atmosphere };
+        return { ...snapshot, atmosphere: atmosphere as RoomAtmosphere };
       }
       return snapshot;
     }
@@ -281,6 +282,7 @@ export function applyRoomRealtimeEvent(
 }
 
 export interface RoomLifecycleHooks {
+  initialAppState?: string;
   onPause: () => void;
   onResume: () => void;
   onLeaveRoom: () => void;
@@ -293,7 +295,7 @@ export interface RoomLifecycleHooks {
  */
 export function createRoomLifecycleController(hooks: RoomLifecycleHooks) {
   let focused = false;
-  let appActive = true;
+  let appActive = (hooks.initialAppState ?? 'active') === 'active';
   let running = false;
   let disposed = false;
 
@@ -332,12 +334,6 @@ export function createRoomLifecycleController(hooks: RoomLifecycleHooks) {
       }
       disposed = true;
       hooks.onDispose();
-    },
-    isRunning() {
-      return running && !disposed;
-    },
-    isDisposed() {
-      return disposed;
     },
   };
 }

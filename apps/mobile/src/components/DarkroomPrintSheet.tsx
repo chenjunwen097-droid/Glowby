@@ -14,6 +14,7 @@ import {
   POLAROID_NOTE_MAX_CHARS,
   ROOM_PHOTO_WALL_LIMIT,
   clampPolaroidDimensions,
+  formatSlotTag,
   type DarkroomPrintSourceType,
   type PlanPhotoWallAddInput,
   type PlanPhotoWallAddResult,
@@ -74,11 +75,13 @@ export function DarkroomPrintSheet({
     try {
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.85,
+        quality: 0.72,
+        base64: true,
       });
       if (!res.canceled && res.assets[0]) {
         const asset = res.assets[0];
-        setPhotoUrl(asset.uri);
+        const mime = asset.mimeType || 'image/jpeg';
+        setPhotoUrl(asset.base64 ? `data:${mime};base64,${asset.base64}` : asset.uri);
         setSelectedSourceId(null);
         setRawDims({ width: asset.width || 1600, height: asset.height || 1200 });
       }
@@ -99,6 +102,16 @@ export function DarkroomPrintSheet({
 
   const handleCommit = (replaceSlotIndex?: number) => {
     setErrorHint(null);
+    if (replaceSlotIndex === undefined) {
+      if (sourceType === 'upload' && !photoUrl) {
+        setErrorHint('请先从手机相册选择一张照片');
+        return;
+      }
+      if ((sourceType === 'memory' || sourceType === 'status_card') && !selectedSourceId) {
+        setErrorHint(sourceType === 'memory' ? '请先选择一条共同回忆' : '请先选择一张状态卡片');
+        return;
+      }
+    }
     const result = onSubmit(buildPayload(replaceSlotIndex));
     if (result.status === 'full_requires_choice') {
       setFullWallChoice(result.existingPrints);
@@ -141,7 +154,7 @@ export function DarkroomPrintSheet({
                     >
                       <View style={styles.fullMeta}>
                         <Text style={[styles.fullSlot, { color: tokens.textPrimary }]}>
-                          #{String(item.slotIndex).padStart(2, '0')}
+                          #{formatSlotTag(item.slotIndex)}
                         </Text>
                         <Text
                           numberOfLines={1}
@@ -200,6 +213,9 @@ export function DarkroomPrintSheet({
                         onPress={() => {
                           setSourceType(key);
                           setSelectedSourceId(null);
+                          setPhotoUrl(null);
+                          setRawDims({ width: 1600, height: 1200 });
+                          setErrorHint(null);
                         }}
                         style={[
                           styles.tabChip,
@@ -231,7 +247,7 @@ export function DarkroomPrintSheet({
                       {photoUrl ? '已选定照片 · 点此更换' : '从手机相册选择一张照片'}
                     </Text>
                     <Text style={[styles.pickerHint, { color: tokens.textSecondary }]}>
-                      将自动等比压缩至 {clamped.width}×{clamped.height}（关闭 mipmap，严守显存预算）
+                      墙面渲染缩放至 {clamped.width}×{clamped.height}（关 mipmap，严守显存预算）
                     </Text>
                   </Pressable>
                 ) : null}

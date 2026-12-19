@@ -46,7 +46,6 @@ export type RoomActionKind =
   | 'flip_polaroid'
   | 'open_mamai'
   | 'cycle_atmosphere'
-  | 'toggle_vinyl'
   | 'exit_room';
 
 export interface RoomNodeAction {
@@ -62,13 +61,23 @@ export interface BinaryReadHandle {
   close(): void;
 }
 
-export function fnv1a32Hex(bytes: Uint8Array): string {
-  let hash = 0x811c9dc5;
+const FNV1A_OFFSET_BASIS = 0x811c9dc5;
+
+function fnv1a32Update(hash: number, bytes: Uint8Array): number {
+  let h = hash;
   for (let i = 0; i < bytes.length; i += 1) {
-    hash ^= bytes[i];
-    hash = Math.imul(hash, 0x01000193);
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193);
   }
+  return h;
+}
+
+function finalizeFnv1a32Hex(hash: number): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function fnv1a32Hex(bytes: Uint8Array): string {
+  return finalizeFnv1a32Hex(fnv1a32Update(FNV1A_OFFSET_BASIS, bytes));
 }
 
 export function encodeBytesToGlbChunks(
@@ -129,7 +138,7 @@ export async function readFileInBase64Chunks(
       throw new Error(`Invalid GLB size: ${totalBytes} bytes`);
     }
     const totalChunks = Math.ceil(totalBytes / GLB_BRIDGE_RAW_BYTE_CHUNK);
-    const hashRef = { value: 0x811c9dc5 };
+    let hash = FNV1A_OFFSET_BASIS;
     const chunks: Array<{ index: number; byteLength: number; base64: string }> = [];
     let index = 0;
 
@@ -138,10 +147,7 @@ export async function readFileInBase64Chunks(
       if (slice.byteLength === 0) {
         break;
       }
-      for (let i = 0; i < slice.byteLength; i += 1) {
-        hashRef.value ^= slice[i];
-        hashRef.value = Math.imul(hashRef.value, 0x01000193);
-      }
+      hash = fnv1a32Update(hash, slice);
       chunks.push({
         index,
         byteLength: slice.byteLength,
@@ -157,7 +163,7 @@ export async function readFileInBase64Chunks(
       totalChunks,
       chunkRawBytes: GLB_BRIDGE_RAW_BYTE_CHUNK,
       chunkBase64MaxChars: GLB_BRIDGE_BASE64_CHUNK_CHARS,
-      fnv1a32Hex: (hashRef.value >>> 0).toString(16).padStart(8, '0'),
+      fnv1a32Hex: finalizeFnv1a32Hex(hash),
     });
     for (const chunk of chunks) {
       emit({ type: 'ROOM_GLB_CHUNK', transferId, ...chunk });
@@ -168,20 +174,41 @@ export async function readFileInBase64Chunks(
   }
 }
 
+const SIMPLE_PREFIX_ACTIONS: ReadonlyArray<{
+  prefixes: readonly string[];
+  action: RoomActionKind;
+  label: string;
+}> = [
+  {
+    prefixes: ['Hero_GooseneckLamp', 'Lamp_GlowingBulbCore'],
+    action: 'warm_lamp',
+    label: '书桌暖灯 · 触碰传暖',
+  },
+  {
+    prefixes: ['Hero_FilmCanister', 'Darkroom_Tray'],
+    action: 'open_darkroom',
+    label: '胶片暗盒 · 暗房冲印',
+  },
+  {
+    prefixes: ['Hero_MaMai'],
+    action: 'open_mamai',
+    label: '麦麦摆件 · 跳转麦麦对话',
+  },
+  {
+    prefixes: ['WinGlass', 'WinFrame_', 'Hero_VinylPlayer'],
+    action: 'cycle_atmosphere',
+    label: '窗户与唱片机 · 昼夜氛围切换',
+  },
+  {
+    prefixes: ['Door_'],
+    action: 'exit_room',
+    label: '玄关房门 · 退出沉浸房间',
+  },
+];
+
 export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNodeAction | null {
   for (const rawName of nodeNamesChain) {
     if (!rawName) continue;
-
-    if (
-      rawName.startsWith('Hero_GooseneckLamp') ||
-      rawName.startsWith('Lamp_GlowingBulbCore')
-    ) {
-      return { nodeName: rawName, action: 'warm_lamp', label: '书桌暖灯 · 触碰传暖' };
-    }
-
-    if (rawName.startsWith('Hero_FilmCanister') || rawName.startsWith('Darkroom_Tray')) {
-      return { nodeName: rawName, action: 'open_darkroom', label: '胶片暗盒 · 暗房冲印' };
-    }
 
     const polaroidMatch = /^(?:PolaroidPhoto|Socket_Wall_Clip)_(\d{2})$/.exec(rawName);
     if (polaroidMatch) {
@@ -196,20 +223,10 @@ export function resolveRoomNodeAction(nodeNamesChain: readonly string[]): RoomNo
       }
     }
 
-    if (rawName.startsWith('Hero_MaMai')) {
-      return { nodeName: rawName, action: 'open_mamai', label: '麦麦摆件 · 跳转麦麦私聊' };
-    }
-
-    if (rawName.startsWith('Hero_VinylPlayer')) {
-      return { nodeName: rawName, action: 'toggle_vinyl', label: '黑胶唱机 · 氛围切换' };
-    }
-
-    if (rawName.startsWith('WinGlass') || rawName.startsWith('WinFrame_')) {
-      return { nodeName: rawName, action: 'cycle_atmosphere', label: '北向高窗 · 昼夜氛围切换' };
-    }
-
-    if (rawName.startsWith('Door_')) {
-      return { nodeName: rawName, action: 'exit_room', label: '玄关房门 · 退出沉浸房间' };
+    for (const rule of SIMPLE_PREFIX_ACTIONS) {
+      if (rule.prefixes.some((p) => rawName.startsWith(p))) {
+        return { nodeName: rawName, action: rule.action, label: rule.label };
+      }
     }
   }
   return null;
