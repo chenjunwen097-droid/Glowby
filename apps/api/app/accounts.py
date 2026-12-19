@@ -120,6 +120,9 @@ def auth(action,data,ip,after_commit):
     return issue(user)
 
 def membership(u):
+    # partner_monitoring_consent_at lets each side see whether mutual guard
+    # consent is actually in effect; without it the client can never show
+    # the guard as active.
     return one('''select couples.id,couples.unlinked_at,couples.purge_after_at,
         couple_members.couple_id,couple_members.user_id,
         couple_members.monitoring_consent_at,couple_members.undo,

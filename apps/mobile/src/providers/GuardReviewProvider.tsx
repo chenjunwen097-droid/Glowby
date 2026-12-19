@@ -9,19 +9,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  getConfiguredAuthClient,
+  relationshipToCoupleInfo,
+  type AuthClient,
+} from '../auth/authClient';
 import type {
   ConflictReviewDetailDto,
   ReviewFeedbackRating,
 } from '../contracts/conflictReview';
+import { createPreferenceClient, type PreferenceClient } from '../services/preferenceClient';
+import { createReviewClient, type ReviewClient } from '../services/reviewClient';
 import {
   buildNeutralGuardPauseNotice,
   createInitialConflictOverlayState,
   createInitialConflictReviewDetails,
   createInitialGuardReviewSeed,
   deriveGuardStatus,
-  evaluateEvidenceGate,
+  detailToReviewCard,
   reduceConflictOverlay,
-  reducePreferences,
+  validatePreferenceInput,
+  PREFERENCE_MAX_COUNT,
   type ConflictOverlayState,
   type ConflictReviewCard,
   type GuardStatus,
@@ -30,6 +38,7 @@ import {
   type RelationshipDiscreteState,
   type RelationshipEvaluation,
 } from '../state/guardReview';
+import { ApiError } from '../transport/apiClient';
 import { useAuth } from './AuthProvider';
 import { useCouple } from './CoupleProvider';
 import { useGlobalRealtime } from './GlobalRealtimeProvider';
@@ -42,10 +51,16 @@ export interface GuardReviewContextValue {
   guardNotice: string | null;
   toggleMyGuard: () => void;
   toggleVocalEmotion: () => void;
+  /** True when the lists below are guest-sandbox examples, not real data. */
+  isGuestExample: boolean;
   preferences: PersonalPreference[];
   preferenceError: string | null;
-  addPreference: (category: PreferenceCategory, summary: string) => boolean;
-  updatePreference: (id: string, category: PreferenceCategory, summary: string) => boolean;
+  addPreference: (category: PreferenceCategory, summary: string) => Promise<boolean>;
+  updatePreference: (
+    id: string,
+    category: PreferenceCategory,
+    summary: string,
+  ) => Promise<boolean>;
   deletePreference: (id: string) => void;
   clearAllPreferences: () => void;
   evaluations: RelationshipEvaluation[];
@@ -53,14 +68,19 @@ export interface GuardReviewContextValue {
   reviewDetails: ConflictReviewDetailDto[];
   pendingShareInviteId: string | null;
   getReviewDetail: (id: string) => ConflictReviewDetailDto | null;
+  /** Pulls the full detail (incl. curve series) for a list-loaded review. */
+  refreshReviewDetail: (id: string) => void;
   voteReviewFeedback: (id: string, rating: ReviewFeedbackRating) => void;
-  inviteReviewShare: (id: string) => { ok: boolean; message: string };
-  acceptReviewShare: (id: string) => { ok: boolean; message: string };
-  declineReviewShare: (id: string) => { ok: boolean; message: string };
-  revokeReviewShare: (id: string) => { ok: boolean; message: string };
-  archiveReviewRecord: (id: string, target: 'capsule' | 'memory') => { ok: boolean; message: string };
-  deleteReviewRecord: (id: string) => void;
-  generateReview: () => { ok: boolean; message: string };
+  inviteReviewShare: (id: string) => Promise<{ ok: boolean; message: string }>;
+  acceptReviewShare: (id: string) => Promise<{ ok: boolean; message: string }>;
+  declineReviewShare: (id: string) => Promise<{ ok: boolean; message: string }>;
+  revokeReviewShare: (id: string) => Promise<{ ok: boolean; message: string }>;
+  archiveReviewRecord: (
+    id: string,
+    target: 'capsule' | 'memory',
+  ) => Promise<{ ok: boolean; message: string }>;
+  deleteReviewRecord: (id: string) => Promise<{ ok: boolean; message: string }>;
+  generateReview: () => Promise<{ ok: boolean; message: string }>;
   overlayState: ConflictOverlayState;
   dismissConflictOverlay: () => void;
   enterMediationFromOverlay: () => void;
@@ -79,18 +99,28 @@ interface RealtimeBilateralInvitePayload {
   evaluationId?: string;
 }
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+function reviewErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 403) return '需双方同时开启沟通守护后，才能生成新的矛盾复盘。';
+    if (err.status === 429) return '操作太频繁，请稍后再试。';
+    if (err.status === 409) return '当前状态下不能这样操作，请刷新后再试。';
+    if (err.status === 404) return '这条复盘记录已不存在或已被移除。';
+  }
+  return fallback;
+}
 
 export function GuardReviewProvider({ children }: { children: ReactNode }) {
-  const { user, tier } = useAuth();
+  const { user, tier, setCouple } = useAuth();
   const { couple, isPaired } = useCouple();
   const { subscribe } = useGlobalRealtime();
-  const { messages, viewerId, partnerName } = usePartnerChat();
+  const { partnerName } = usePartnerChat();
 
-  const seed = useMemo(() => createInitialGuardReviewSeed(), []);
-  const detailSeed = useMemo(() => createInitialConflictReviewDetails(), []);
+  const isGuestExample = tier === 'guest';
+  // Guest-sandbox examples only; signed-in users get backend data or an
+  // honest empty state (AUDIT-02). Seeds never enter account-scoped state.
+  const guestSeed = useMemo(() => createInitialGuardReviewSeed(), []);
+  const guestDetailSeed = useMemo(() => createInitialConflictReviewDetails(), []);
 
-  // Local optimistic consent state initialized from couple metadata (synced once BE handshake lands).
   const [myConsentAt, setMyConsentAt] = useState<string | null>(
     () => couple?.myMonitoringConsentAt ?? null,
   );
@@ -102,11 +132,9 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   );
   const [guardNotice, setGuardNotice] = useState<string | null>(null);
 
-  const [preferences, setPreferences] = useState<PersonalPreference[]>(seed.preferences);
+  const [realPreferences, setRealPreferences] = useState<PersonalPreference[]>([]);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
-  const [evaluations, setEvaluations] = useState<RelationshipEvaluation[]>(seed.evaluations);
-  const [reviews, setReviews] = useState<ConflictReviewCard[]>(seed.reviews);
-  const [reviewDetails, setReviewDetails] = useState<ConflictReviewDetailDto[]>(detailSeed);
+  const [realReviewDetails, setRealReviewDetails] = useState<ConflictReviewDetailDto[]>([]);
   const [pendingShareInviteId, setPendingShareInviteId] = useState<string | null>(null);
 
   const [overlayState, dispatchOverlay] = useReducer(
@@ -118,14 +146,31 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const prevPartnerConsentRef = useRef<string | null>(
     couple?.partnerMonitoringConsentAt ?? null,
   );
-  // Bumped on every auth identity change so realtime envelopes captured under
-  // a previous account are dropped instead of surfacing in the next account.
+  // Bumped on every auth identity change so realtime envelopes and async
+  // loads captured under a previous account are dropped instead of surfacing
+  // in the next account.
   const accountGenerationRef = useRef(0);
+  const guardTogglePendingRef = useRef(false);
+  const vocalTogglePendingRef = useRef(false);
   const idSeqRef = useRef(0);
   const nextId = (prefix: string) => {
     idSeqRef.current += 1;
     return `${prefix}-${Date.now().toString(36)}-${idSeqRef.current}`;
   };
+
+  const clients = useCallback((): {
+    auth: AuthClient;
+    preferences: PreferenceClient;
+    reviews: ReviewClient;
+  } | null => {
+    const auth = getConfiguredAuthClient();
+    if (!auth) return null;
+    return {
+      auth,
+      preferences: createPreferenceClient(auth.apiClient),
+      reviews: createReviewClient(auth.apiClient),
+    };
+  }, []);
 
   // Sync consent when couple changes (e.g. login / unpair / partner toggle from server).
   useEffect(() => {
@@ -155,11 +200,8 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   // Consent/vocal values are re-derived from the incoming account, not kept.
   useEffect(() => {
     accountGenerationRef.current += 1;
-    const freshSeed = createInitialGuardReviewSeed();
-    setPreferences(freshSeed.preferences);
-    setEvaluations(freshSeed.evaluations);
-    setReviews(freshSeed.reviews);
-    setReviewDetails(createInitialConflictReviewDetails());
+    setRealPreferences([]);
+    setRealReviewDetails([]);
     setPendingShareInviteId(null);
     setPreferenceError(null);
     setGuardNotice(null);
@@ -172,6 +214,50 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     // commit in which the identity changed (signIn/signOut set them together).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  // Load the signed-in user's real preferences. A fresh account honestly
+  // starts empty; a load failure is surfaced, never masked with seed data.
+  useEffect(() => {
+    if (!user) return;
+    const generation = accountGenerationRef.current;
+    const bundle = clients();
+    if (!bundle) {
+      setPreferenceError('后端地址未配置，暂时无法加载你的个人沟通偏好。');
+      return;
+    }
+    bundle.preferences
+      .listPreferences()
+      .then((items) => {
+        if (generation !== accountGenerationRef.current) return;
+        setRealPreferences(items);
+        setPreferenceError(null);
+      })
+      .catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setPreferenceError('个人沟通偏好加载失败，请检查网络后重新打开本页。');
+      });
+  }, [user?.id, clients]);
+
+  // Load real conflict reviews once paired (list rows carry no curve series;
+  // the detail screen refreshes its row on open).
+  useEffect(() => {
+    if (!user || tier !== 'paired') return;
+    const generation = accountGenerationRef.current;
+    const bundle = clients();
+    if (!bundle) return;
+    bundle.reviews
+      .listReviews()
+      .then((items) => {
+        if (generation !== accountGenerationRef.current) return;
+        setRealReviewDetails(items);
+      })
+      .catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setGuardNotice('矛盾复盘加载失败，请检查网络后重新打开本页。');
+      });
+    // tier is read for the paired gate; reloads key on identity + pairing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, tier === 'paired', clients]);
 
   const guardStatus = useMemo(
     () =>
@@ -231,7 +317,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
         const payload = (envelope.payload ?? {}) as { review_id?: string };
         if (payload.review_id) {
           setPendingShareInviteId(null);
-          setReviewDetails((prev) =>
+          setRealReviewDetails((prev) =>
             prev.map((item) =>
               item.id === payload.review_id
                 ? {
@@ -250,7 +336,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       } else if (envelope.type === 'review.visibility_changed') {
         const payload = (envelope.payload ?? {}) as { review_id?: string; visibility?: string };
         if (payload.review_id && payload.visibility === 'private') {
-          setReviewDetails((prev) =>
+          setRealReviewDetails((prev) =>
             prev.map((item) =>
               item.id === payload.review_id
                 ? {
@@ -267,316 +353,412 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   }, [subscribe, guardStatus, partnerName, user?.id]);
 
   const toggleMyGuard = useCallback(() => {
-    if (!isPaired || tier !== 'paired') {
+    if (!isPaired || tier !== 'paired' || guardTogglePendingRef.current) {
       return;
     }
-    if (myConsentAt) {
-      setMyConsentAt(null);
-      setGuardNotice(buildNeutralGuardPauseNotice());
-      dispatchOverlay({ type: 'GUARD_PAUSED' });
-    } else {
-      setMyConsentAt(new Date().toISOString());
-      setGuardNotice(
-        partnerConsentAt
-          ? '本机演示：守护开关只保存在这台设备，不会同步给对方，也不会真正生效。'
-          : '本机演示：已在本机打开守护开关，不会同步给对方，也不会真正生效。',
-      );
+    const bundle = clients();
+    if (!bundle) {
+      setGuardNotice('后端地址未配置，守护开关暂时无法同步。');
+      return;
     }
-  }, [isPaired, tier, myConsentAt, partnerConsentAt]);
+    const generation = accountGenerationRef.current;
+    const previousConsentAt = myConsentAt;
+    const nextEnabled = !myConsentAt;
+    guardTogglePendingRef.current = true;
+    // Optimistic flip; rolled back below if the server does not confirm, so
+    // the switch never claims consent the backend does not hold.
+    setMyConsentAt(nextEnabled ? new Date().toISOString() : null);
+    bundle.auth
+      .setMonitoringConsent(nextEnabled)
+      .then((relationship) => {
+        if (generation !== accountGenerationRef.current) return;
+        setMyConsentAt(relationship.monitoringConsentAt);
+        setCouple(relationshipToCoupleInfo(relationship, couple));
+        if (nextEnabled) {
+          setGuardNotice(
+            partnerConsentAt
+              ? '沟通守护已生效，仅针对开启后的授权对话轻度感知。'
+              : '已开启你的守护授权，等待伴侣同步开启后生效。',
+          );
+        } else {
+          setGuardNotice(buildNeutralGuardPauseNotice());
+          dispatchOverlay({ type: 'GUARD_PAUSED' });
+        }
+      })
+      .catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setMyConsentAt(previousConsentAt);
+        setGuardNotice('守护开关同步失败，已恢复原状态，请检查网络后重试。');
+      })
+      .finally(() => {
+        guardTogglePendingRef.current = false;
+      });
+  }, [isPaired, tier, myConsentAt, partnerConsentAt, clients, couple, setCouple]);
 
   const toggleVocalEmotion = useCallback(() => {
-    setVocalEmotionEnabled((prev) => !prev);
-  }, []);
-
-  const addPreference = useCallback((category: PreferenceCategory, summary: string) => {
-    const result = reducePreferences(preferences, {
-      type: 'ADD',
-      id: nextId('pref'),
-      category,
-      summary,
-      nowMs: Date.now(),
-    });
-    setPreferenceError(result.error);
-    if (!result.error) {
-      setPreferences(result.items);
-      return true;
+    if (vocalTogglePendingRef.current) return;
+    const bundle = clients();
+    if (!bundle || !user) {
+      setGuardNotice('后端地址未配置，语音语气开关暂时无法同步。');
+      return;
     }
-    return false;
-  }, [preferences]);
-
-  const updatePreference = useCallback(
-    (id: string, category: PreferenceCategory, summary: string) => {
-      const result = reducePreferences(preferences, {
-        type: 'UPDATE',
-        id,
-        category,
-        summary,
+    const generation = accountGenerationRef.current;
+    const previous = vocalEmotionEnabled;
+    const next = !previous;
+    vocalTogglePendingRef.current = true;
+    setVocalEmotionEnabled(next);
+    bundle.auth
+      .updateProfile({ vocalEmotionEnabled: next })
+      .then((me) => {
+        if (generation !== accountGenerationRef.current) return;
+        setVocalEmotionEnabled(me.user.vocalEmotionEnabled);
+      })
+      .catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setVocalEmotionEnabled(previous);
+        setGuardNotice('语音语气开关同步失败，已恢复原状态，请检查网络后重试。');
+      })
+      .finally(() => {
+        vocalTogglePendingRef.current = false;
       });
-      setPreferenceError(result.error);
-      if (!result.error) {
-        setPreferences(result.items);
-        return true;
+  }, [clients, user, vocalEmotionEnabled]);
+
+  const addPreference = useCallback(
+    async (category: PreferenceCategory, summary: string): Promise<boolean> => {
+      const checked = validatePreferenceInput(summary);
+      if (!checked.ok) {
+        setPreferenceError(checked.error);
+        return false;
       }
-      return false;
+      if (realPreferences.length >= PREFERENCE_MAX_COUNT) {
+        setPreferenceError(
+          `个人沟通偏好最多保留 ${PREFERENCE_MAX_COUNT} 条，可先精简旧条目。`,
+        );
+        return false;
+      }
+      const bundle = clients();
+      if (!bundle || !user) {
+        setPreferenceError('后端地址未配置，偏好暂时无法保存。');
+        return false;
+      }
+      const generation = accountGenerationRef.current;
+      try {
+        const created = await bundle.preferences.createPreference(category, checked.summary);
+        if (generation !== accountGenerationRef.current) return false;
+        setRealPreferences((prev) => [created, ...prev.filter((i) => i.id !== created.id)]);
+        setPreferenceError(null);
+        return true;
+      } catch (err) {
+        if (generation !== accountGenerationRef.current) return false;
+        setPreferenceError(
+          err instanceof ApiError && err.status === 409
+            ? '这条偏好已经保存过了，或已达到 15 条上限。'
+            : '偏好保存失败，请检查网络后重试。',
+        );
+        return false;
+      }
     },
-    [preferences],
+    [clients, user, realPreferences.length],
   );
 
-  const deletePreference = useCallback((id: string) => {
-    setPreferenceError(null);
-    setPreferences((prev) => reducePreferences(prev, { type: 'DELETE', id }).items);
-  }, []);
+  const updatePreference = useCallback(
+    async (
+      id: string,
+      category: PreferenceCategory,
+      summary: string,
+    ): Promise<boolean> => {
+      const checked = validatePreferenceInput(summary);
+      if (!checked.ok) {
+        setPreferenceError(checked.error);
+        return false;
+      }
+      const bundle = clients();
+      if (!bundle || !user) {
+        setPreferenceError('后端地址未配置，偏好暂时无法保存。');
+        return false;
+      }
+      const generation = accountGenerationRef.current;
+      try {
+        const updated = await bundle.preferences.updatePreference(id, category, checked.summary);
+        if (generation !== accountGenerationRef.current) return false;
+        setRealPreferences((prev) => prev.map((i) => (i.id === id ? updated : i)));
+        setPreferenceError(null);
+        return true;
+      } catch (err) {
+        if (generation !== accountGenerationRef.current) return false;
+        setPreferenceError(
+          err instanceof ApiError && err.status === 409
+            ? '已有一条相同内容的偏好。'
+            : '偏好保存失败，请检查网络后重试。',
+        );
+        return false;
+      }
+    },
+    [clients, user],
+  );
+
+  const deletePreference = useCallback(
+    (id: string) => {
+      const bundle = clients();
+      if (!bundle || !user) {
+        setPreferenceError('后端地址未配置，偏好暂时无法删除。');
+        return;
+      }
+      const generation = accountGenerationRef.current;
+      bundle.preferences
+        .deletePreference(id)
+        .then(() => {
+          if (generation !== accountGenerationRef.current) return;
+          setRealPreferences((prev) => prev.filter((i) => i.id !== id));
+          setPreferenceError(null);
+        })
+        .catch(() => {
+          if (generation !== accountGenerationRef.current) return;
+          setPreferenceError('偏好删除失败，请检查网络后重试。');
+        });
+    },
+    [clients, user],
+  );
 
   const clearAllPreferences = useCallback(() => {
-    setPreferenceError(null);
-    setPreferences((prev) => reducePreferences(prev, { type: 'CLEAR_ALL' }).items);
-  }, []);
+    const bundle = clients();
+    if (!bundle || !user) {
+      setPreferenceError('后端地址未配置，偏好暂时无法清空。');
+      return;
+    }
+    const generation = accountGenerationRef.current;
+    bundle.preferences
+      .clearPreferences()
+      .then(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setRealPreferences([]);
+        setPreferenceError(null);
+      })
+      .catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setPreferenceError('偏好清空失败，请检查网络后重试。');
+      });
+  }, [clients, user]);
 
-  const generateReview = useCallback(() => {
+  const generateReview = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
     if (guardStatus !== 'active') {
       return {
         ok: false,
         message: '需双方同时开启沟通守护后，才能生成新的矛盾复盘。',
       };
     }
-
-    const nowMs = Date.now();
-    // Spec §2.3.6 & §3.3.5 / ADR-0005: never backfill pre-consent messages.
-    const consentCutoffMs = Math.max(
-      Date.parse(myConsentAt ?? '') || 0,
-      Date.parse(partnerConsentAt ?? '') || 0,
-    );
-    const windowStartMs = Math.max(nowMs - SEVEN_DAYS_MS, consentCutoffMs);
-    const recent = messages.filter((m) => {
-      if (m.recalledAt) return false;
-      if (m.messageType !== 'text' && m.messageType !== 'voice') return false;
-      const ts = Date.parse(m.createdAt);
-      return Number.isFinite(ts) && ts >= windowStartMs;
-    });
-
-    const myContributions = recent.filter((m) => m.senderId === viewerId).length;
-    const partnerContributions = recent.filter((m) => m.senderId !== viewerId).length;
-    let bidirectionalTurns = 0;
-    for (let i = 1; i < recent.length; i += 1) {
-      if (recent[i].senderId !== recent[i - 1].senderId) {
-        bidirectionalTurns += 1;
-      }
+    const bundle = clients();
+    if (!bundle) {
+      return { ok: false, message: '后端地址未配置，暂时无法生成复盘。' };
     }
-    const substantiveContributions = recent.filter(
-      (m) => (m.content?.trim().length ?? 0) >= 6,
-    ).length;
-
-    const gate = evaluateEvidenceGate({
-      windowDays: 7,
-      bidirectionalTurns,
-      myContributions,
-      partnerContributions,
-      substantiveContributions,
-    });
-
-    const reviewId = nextId('rev');
-    const createdIso = new Date(nowMs).toISOString();
-    const expiresIso = new Date(nowMs + 30 * 24 * 60 * 60 * 1000).toISOString();
-    const evidenceCounts = {
-      rounds: Math.floor(bidirectionalTurns / 2),
-      myCount: myContributions,
-      partnerCount: partnerContributions,
-      substantial: substantiveContributions,
-    };
-    if (!gate.sufficient) {
-      const gapCard: ConflictReviewCard = {
-        id: reviewId,
-        evaluationId: evaluations[0]?.id ?? 'eval-latest',
-        createdAt: createdIso,
-        sufficientEvidence: false,
-        evidenceGapReasons: gate.gapReasons,
-      };
-      const gapDetail: ConflictReviewDetailDto = {
-        id: reviewId,
-        evaluationId: gapCard.evaluationId,
-        createdAt: createdIso,
-        expiresAt: expiresIso,
-        windowStartAt: new Date(windowStartMs).toISOString(),
-        windowEndAt: createdIso,
-        durationSec: 0,
-        triggerSource: 'manual',
-        visibility: 'private',
-        share: { status: 'none', role: 'owner', canViewDualSeries: false },
-        sufficientEvidence: false,
-        evidenceCounts,
-        evidenceGapReasons: gate.gapReasons,
-        tensionMode: 'band',
-        peakBand: null,
-        summaryText: '当前授权窗口内的有效互动尚不足以生成曲线与双视角分析。',
-        series: null,
-        effectiveness: null,
-        reviewCard: null,
-        myFeedback: null,
-        archivedMemoryId: null,
-      };
-      setReviews((prev) => [gapCard, ...prev]);
-      setReviewDetails((prev) => [gapDetail, ...prev]);
+    const generation = accountGenerationRef.current;
+    try {
+      const detail = await bundle.reviews.generateReview(
+        { triggerSource: 'manual' },
+        nextId('review-generate'),
+      );
+      if (generation !== accountGenerationRef.current) {
+        return { ok: false, message: '账号已切换，本次生成结果未载入。' };
+      }
+      setRealReviewDetails((prev) => [detail, ...prev.filter((i) => i.id !== detail.id)]);
       return {
         ok: true,
-        message: '当前证据不足以生成可靠双视角结论，已为你诚实列出信息缺口。',
+        message: detail.sufficientEvidence
+          ? '已生成一条基于已授权对话的双视角复盘（仅你本人私密可见）。'
+          : '当前证据不足以生成可靠双视角结论，已为你诚实列出信息缺口。',
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: reviewErrorMessage(err, '复盘生成失败，请检查网络后重试。'),
       };
     }
+  }, [guardStatus, clients]);
 
-    const card: ConflictReviewCard = {
-      id: reviewId,
-      evaluationId: evaluations[0]?.id ?? 'eval-latest',
-      createdAt: createdIso,
-      sufficientEvidence: true,
-      evidenceGapReasons: [],
-      myPerspective: {
-        feeling: '希望彼此放慢一点节奏，先接住真实感受。',
-        need: '被听见与被回应的安全感。',
-      },
-      partnerPerspective: {
-        possibleView: '也许正忙于处理眼前的事，或一时不知道怎么用更柔和的语气开口。',
-        uncertaintyNote: '仅基于近 7 天已授权对话的温和推测，不作为定论。',
-      },
-      misunderstandingPoint: '双方都在表达关心，只是切入点和节奏暂时错位。',
-      icebreakers: [
-        '刚才我只是有点想确认你的想法，没有要责怪你的意思。',
-        '如果我们各自先歇十分钟，再慢慢把心里话说明白好吗？',
-      ],
-    };
-    const detailTemplate = createInitialConflictReviewDetails(nowMs)[0];
-    const generatedDetail: ConflictReviewDetailDto = {
-      ...detailTemplate,
-      id: reviewId,
-      evaluationId: card.evaluationId,
-      createdAt: createdIso,
-      expiresAt: expiresIso,
-      triggerSource: 'manual',
-      visibility: 'private',
-      share: { status: 'none', role: 'owner', canViewDualSeries: false },
-      evidenceCounts,
-      evidenceGapReasons: [],
-      myFeedback: null,
-      archivedMemoryId: null,
-    };
-    setReviews((prev) => [card, ...prev]);
-    setReviewDetails((prev) => [generatedDetail, ...prev]);
-    return {
-      ok: true,
-      message: '已生成一条基于已授权对话的双视角复盘（仅你本人私密可见）。',
-    };
-  }, [guardStatus, myConsentAt, partnerConsentAt, messages, viewerId, evaluations]);
+  const preferences = isGuestExample ? guestSeed.preferences : realPreferences;
+  // The backend has no stage-evaluation read endpoint yet, so signed-in users
+  // honestly see none until one exists; guests see the labeled example.
+  const evaluations = isGuestExample ? guestSeed.evaluations : [];
+  const reviewDetails = isGuestExample ? guestDetailSeed : realReviewDetails;
+  const reviews = useMemo(
+    () => (isGuestExample ? guestSeed.reviews : realReviewDetails.map(detailToReviewCard)),
+    [isGuestExample, guestSeed, realReviewDetails],
+  );
 
   const getReviewDetail = useCallback(
     (id: string) => reviewDetails.find((item) => item.id === id) ?? null,
     [reviewDetails],
   );
 
-  const voteReviewFeedback = useCallback((id: string, rating: ReviewFeedbackRating) => {
-    setReviewDetails((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, myFeedback: rating } : item)),
-    );
-  }, []);
+  const refreshReviewDetail = useCallback(
+    (id: string) => {
+      if (isGuestExample) return;
+      const bundle = clients();
+      if (!bundle) return;
+      const generation = accountGenerationRef.current;
+      bundle.reviews
+        .getReviewDetail(id)
+        .then((detail) => {
+          if (generation !== accountGenerationRef.current) return;
+          setRealReviewDetails((prev) => {
+            const exists = prev.some((i) => i.id === id);
+            return exists
+              ? prev.map((i) => (i.id === id ? detail : i))
+              : [detail, ...prev];
+          });
+        })
+        .catch(() => {
+          // Keep the list-loaded row; the detail screen stays honest about
+          // what it could load instead of fabricating a curve.
+        });
+    },
+    [isGuestExample, clients],
+  );
 
-  const inviteReviewShare = useCallback((id: string) => {
-    setReviewDetails((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              share: {
-                ...item.share,
-                status: 'pending',
-                role: 'owner',
-                canViewDualSeries: false,
-              },
-            }
-          : item,
-      ),
-    );
-    return { ok: true, message: '已向对方发出共同查看邀请，对方同意后将解锁各自视角曲线。' };
-  }, []);
+  const voteReviewFeedback = useCallback(
+    (id: string, rating: ReviewFeedbackRating) => {
+      const bundle = clients();
+      if (!bundle || isGuestExample) return;
+      const generation = accountGenerationRef.current;
+      const previous = realReviewDetails.find((i) => i.id === id)?.myFeedback ?? null;
+      setRealReviewDetails((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, myFeedback: rating } : item)),
+      );
+      bundle.reviews.submitFeedback(id, rating).catch(() => {
+        if (generation !== accountGenerationRef.current) return;
+        setRealReviewDetails((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, myFeedback: previous } : item)),
+        );
+        setGuardNotice('反馈同步失败，已恢复原选择，请检查网络后重试。');
+      });
+    },
+    [clients, isGuestExample, realReviewDetails],
+  );
 
-  const acceptReviewShare = useCallback((id: string) => {
-    setPendingShareInviteId((cur) => (cur === id ? null : cur));
-    setReviewDetails((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              visibility: 'shared',
-              share: {
-                ...item.share,
-                status: 'accepted',
-                canViewDualSeries: item.sufficientEvidence,
-              },
-            }
-          : item,
-      ),
-    );
-    return { ok: true, message: '双方已同意共享，现可切换查看各自视角温差。' };
-  }, []);
+  const shareAction = useCallback(
+    async (
+      id: string,
+      action: 'invite' | 'accept' | 'decline' | 'revoke',
+      successMessage: string,
+    ): Promise<{ ok: boolean; message: string }> => {
+      const bundle = clients();
+      if (!bundle || isGuestExample) {
+        return { ok: false, message: '后端地址未配置，暂时无法操作共享。' };
+      }
+      const generation = accountGenerationRef.current;
+      try {
+        const result = await bundle.reviews.updateShare(id, action);
+        if (generation !== accountGenerationRef.current) {
+          return { ok: false, message: '账号已切换，本次操作结果未载入。' };
+        }
+        if (action === 'accept' || action === 'decline') {
+          setPendingShareInviteId((cur) => (cur === id ? null : cur));
+        }
+        setRealReviewDetails((prev) =>
+          prev.map((item) =>
+            item.id === id
+              ? { ...item, visibility: result.visibility, share: result.share }
+              : item,
+          ),
+        );
+        if (action === 'accept') {
+          // Unlocking dual series needs the full detail payload.
+          refreshReviewDetail(id);
+        }
+        return { ok: true, message: successMessage };
+      } catch (err) {
+        return {
+          ok: false,
+          message: reviewErrorMessage(err, '共享操作失败，请检查网络后重试。'),
+        };
+      }
+    },
+    [clients, isGuestExample, refreshReviewDetail],
+  );
 
-  const declineReviewShare = useCallback((id: string) => {
-    setPendingShareInviteId((cur) => (cur === id ? null : cur));
-    setReviewDetails((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              visibility: 'private',
-              share: {
-                ...item.share,
-                status: 'declined',
-                canViewDualSeries: false,
-              },
-            }
-          : item,
-      ),
-    );
-    return { ok: true, message: '已暂不查看本次共享邀请。' };
-  }, []);
+  const inviteReviewShare = useCallback(
+    (id: string) =>
+      shareAction(id, 'invite', '已向对方发出共同查看邀请，对方同意后将解锁各自视角曲线。'),
+    [shareAction],
+  );
 
-  const revokeReviewShare = useCallback((id: string) => {
-    setReviewDetails((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              visibility: 'private',
-              share: {
-                ...item.share,
-                status: 'revoked',
-                canViewDualSeries: false,
-              },
-            }
-          : item,
-      ),
-    );
-    return { ok: true, message: '已切回仅自己私密可见。' };
-  }, []);
+  const acceptReviewShare = useCallback(
+    (id: string) => shareAction(id, 'accept', '双方已同意共享，现可切换查看各自视角温差。'),
+    [shareAction],
+  );
+
+  const declineReviewShare = useCallback(
+    (id: string) => shareAction(id, 'decline', '已暂不查看本次共享邀请。'),
+    [shareAction],
+  );
+
+  const revokeReviewShare = useCallback(
+    (id: string) => shareAction(id, 'revoke', '已切回仅自己私密可见。'),
+    [shareAction],
+  );
 
   const archiveReviewRecord = useCallback(
-    (id: string, target: 'capsule' | 'memory') => {
-      const found = reviewDetails.find((item) => item.id === id);
+    async (
+      id: string,
+      target: 'capsule' | 'memory',
+    ): Promise<{ ok: boolean; message: string }> => {
+      const found = realReviewDetails.find((item) => item.id === id);
       if (!found) return { ok: false, message: '未找到该条复盘记录。' };
       if (target === 'memory' && found.visibility !== 'shared') {
         return { ok: false, message: '需双方同意共同查看后，才能存入共同记忆。' };
       }
-      const archivedId = found.archivedMemoryId ?? `${target}-${Date.now().toString(36)}`;
-      setReviewDetails((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, archivedMemoryId: archivedId } : item)),
-      );
-      return {
-        ok: true,
-        message: target === 'capsule' ? '已整理至情绪胶囊草稿。' : '已留入双方共同记忆。',
-      };
+      const bundle = clients();
+      if (!bundle || isGuestExample) {
+        return { ok: false, message: '后端地址未配置，暂时无法归档。' };
+      }
+      const generation = accountGenerationRef.current;
+      try {
+        const result = await bundle.reviews.archiveReview(id, target, nextId('review-archive'));
+        if (generation !== accountGenerationRef.current) {
+          return { ok: false, message: '账号已切换，本次操作结果未载入。' };
+        }
+        setRealReviewDetails((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, archivedMemoryId: result.archivedMemoryId } : item,
+          ),
+        );
+        return {
+          ok: true,
+          message: target === 'capsule' ? '已整理至情绪胶囊草稿。' : '已留入双方共同记忆。',
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          message: reviewErrorMessage(err, '归档失败，请检查网络后重试。'),
+        };
+      }
     },
-    [reviewDetails],
+    [clients, isGuestExample, realReviewDetails],
   );
 
-  const deleteReviewRecord = useCallback((id: string) => {
-    setReviewDetails((prev) => prev.filter((item) => item.id !== id));
-    setReviews((prev) => prev.filter((item) => item.id !== id));
-  }, []);
+  const deleteReviewRecord = useCallback(
+    async (id: string): Promise<{ ok: boolean; message: string }> => {
+      const bundle = clients();
+      if (!bundle || isGuestExample) {
+        return { ok: false, message: '后端地址未配置，暂时无法删除。' };
+      }
+      const generation = accountGenerationRef.current;
+      try {
+        await bundle.reviews.deleteReview(id);
+        if (generation !== accountGenerationRef.current) {
+          return { ok: false, message: '账号已切换，本次操作结果未载入。' };
+        }
+        setRealReviewDetails((prev) => prev.filter((item) => item.id !== id));
+        return { ok: true, message: '已删除这条复盘记录。' };
+      } catch (err) {
+        return {
+          ok: false,
+          message: reviewErrorMessage(err, '删除失败，请检查网络后重试。'),
+        };
+      }
+    },
+    [clients, isGuestExample],
+  );
 
   const dismissConflictOverlay = useCallback(() => {
     dispatchOverlay({ type: 'DISMISS' });
@@ -594,6 +776,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       guardNotice,
       toggleMyGuard,
       toggleVocalEmotion,
+      isGuestExample,
       preferences,
       preferenceError,
       addPreference,
@@ -605,6 +788,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       reviewDetails,
       pendingShareInviteId,
       getReviewDetail,
+      refreshReviewDetail,
       voteReviewFeedback,
       inviteReviewShare,
       acceptReviewShare,
@@ -624,6 +808,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       guardNotice,
       toggleMyGuard,
       toggleVocalEmotion,
+      isGuestExample,
       preferences,
       preferenceError,
       addPreference,
@@ -635,6 +820,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       reviewDetails,
       pendingShareInviteId,
       getReviewDetail,
+      refreshReviewDetail,
       voteReviewFeedback,
       inviteReviewShare,
       acceptReviewShare,

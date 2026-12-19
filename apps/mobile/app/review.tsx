@@ -69,9 +69,16 @@ export default function ConflictReviewScreen() {
     );
   }
 
-  const handleGenerate = () => {
-    const result = generateReview();
-    setInlineNotice(result.message);
+  const [generating, setGenerating] = useState(false);
+  const handleGenerate = async () => {
+    if (generating) return;
+    setGenerating(true);
+    try {
+      const result = await generateReview();
+      setInlineNotice(result.message);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
@@ -128,8 +135,8 @@ export default function ConflictReviewScreen() {
               <View style={styles.inviteActions}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    const res = declineReviewShare(pendingShareInviteId);
+                  onPress={async () => {
+                    const res = await declineReviewShare(pendingShareInviteId);
                     setInlineNotice(res.message);
                   }}
                   style={[styles.inviteBtn, { borderColor: tokens.l1Border }]}
@@ -140,10 +147,12 @@ export default function ConflictReviewScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    const res = acceptReviewShare(pendingShareInviteId);
+                  onPress={async () => {
+                    const res = await acceptReviewShare(pendingShareInviteId);
                     setInlineNotice(res.message);
-                    router.push(`/review/${encodeURIComponent(pendingShareInviteId)}` as never);
+                    if (res.ok) {
+                      router.push(`/review/${encodeURIComponent(pendingShareInviteId)}` as never);
+                    }
                   }}
                   style={[
                     styles.inviteBtn,
@@ -170,7 +179,7 @@ export default function ConflictReviewScreen() {
             ]}
           >
             <Text style={[styles.generateBtnText, { color: tokens.textAccent }]}>
-              生成一次复盘
+              {generating ? '正在生成…' : '生成一次复盘'}
             </Text>
           </Pressable>
 
@@ -195,6 +204,16 @@ export default function ConflictReviewScreen() {
             </GlassSurface>
           ) : (
             <>
+              {evaluations.length === 0 ? (
+                <GlassSurface level="L1" contentStyle={styles.gapCard}>
+                  <Text style={[styles.gapTitle, { color: tokens.textPrimary }]}>
+                    阶段评估尚未生成
+                  </Text>
+                  <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
+                    沟通守护已生效。阶段评估会在授权对话积累到足够证据后出现，在此之前不会用示例数据冒充你们的记录。
+                  </Text>
+                </GlassSurface>
+              ) : null}
               <View style={styles.list}>
                 {evaluations.map((ev) => (
                   <GlassSurface key={ev.id} level="L1" contentStyle={styles.timelineCard}>
@@ -219,6 +238,16 @@ export default function ConflictReviewScreen() {
               <Text style={[styles.sectionLabel, { color: tokens.textSecondary }]}>
                 双视角复盘卡片（仅自己可见）
               </Text>
+              {reviews.length === 0 ? (
+                <GlassSurface level="L1" contentStyle={styles.gapCard}>
+                  <Text style={[styles.gapTitle, { color: tokens.textPrimary }]}>
+                    还没有生成过复盘
+                  </Text>
+                  <Text style={[styles.gapIntro, { color: tokens.textSecondary }]}>
+                    点上方「生成一次复盘」，麦麦会只基于守护开启后的授权对话整理；证据不足时会诚实说明缺口，不会编造结论。
+                  </Text>
+                </GlassSurface>
+              ) : null}
               <View style={styles.list}>
                 {reviews.map((rev) =>
                   rev.sufficientEvidence ? (

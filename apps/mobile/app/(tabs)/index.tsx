@@ -173,7 +173,7 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="写状态卡，48 小时后下线"
+              accessibilityLabel="写状态卡，本机演示不会同步，48 小时后下线"
               onPress={() => router.push('/emotion/card' as never)}
             >
               <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>

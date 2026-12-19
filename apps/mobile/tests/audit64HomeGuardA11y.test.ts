@@ -91,7 +91,8 @@ describe('accessibility labels (#64)', () => {
     expect(source).toContain('accessibilityState={');
     expect(source).toContain('{ selected, disabled: !pressable }');
     expect(source).toContain('accessibilityLabel="守夜模式开关"');
-    expect(source).toContain('accessibilityLabel="本机演示状态"');
+    // Label keeps #64's a11y intent with #60's honest local-demo wording.
+    expect(source).toContain('accessibilityLabel="本机演示状态，不会同步给 TA"');
     expect(source).toContain('accessibilityLabel="返回"');
     expect(source).toContain('accessibilityLabel="连接玩偶"');
   });

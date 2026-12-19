@@ -32,8 +32,9 @@ export const GUARD_STATUS_LABELS: Record<GuardStatus, string> = {
   unpaired: '需先配对',
   off: '未开启',
   waiting_partner: '待伴侣同意',
-  // AUDIT-01 (#60): consent is local-only until wired; do not claim it took effect.
-  active: '本机演示中',
+  // AUDIT-02 (#61): consent is server-backed (setMonitoringConsent + partner
+  // consent in the relationship payload), so mutual consent really is in effect.
+  active: '已生效',
 };
 
 export type PreferenceCategory =
@@ -425,6 +426,26 @@ export function formatDurationLabel(durationSec: number): string {
   return rem === 0 ? `约 ${hours} 小时` : `约 ${hours} 小时 ${rem} 分钟`;
 }
 
+/** Derives the list card shown on `/review` from a backend review detail DTO. */
+export function detailToReviewCard(detail: ConflictReviewDetailDto): ConflictReviewCard {
+  return {
+    id: detail.id,
+    evaluationId: detail.evaluationId ?? '',
+    createdAt: detail.createdAt,
+    sufficientEvidence: detail.sufficientEvidence,
+    evidenceGapReasons: detail.evidenceGapReasons,
+    myPerspective: detail.reviewCard?.myPerspective ?? undefined,
+    partnerPerspective: detail.reviewCard?.partnerPerspective ?? undefined,
+    misunderstandingPoint: detail.reviewCard?.misunderstandingPoint ?? undefined,
+    icebreakers: detail.reviewCard?.icebreakers,
+  };
+}
+
+/**
+ * Guest-sandbox example data ONLY (AUDIT-02): signed-in users must see their
+ * real backend data or an honest empty state, never these seeds. Surfaces
+ * that can render them for guests label them as 示例.
+ */
 export function createInitialConflictReviewDetails(nowMs: number = Date.now()): ConflictReviewDetailDto[] {
   const iso = (offsetMs: number) => new Date(nowMs + offsetMs).toISOString();
   const day = 24 * 60 * 60 * 1000;

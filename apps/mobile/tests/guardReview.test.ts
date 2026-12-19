@@ -309,10 +309,11 @@ describe('FE-13 wiring & redline contracts', () => {
     const provider = readApp('src/providers/GuardReviewProvider.tsx');
     // Reset is keyed on the auth identity (user id), covering logout (id -> undefined).
     expect(provider).toContain('}, [user?.id]);');
-    // Every account-scoped slice returns to a fresh seed / neutral default.
-    expect(provider).toContain('setPreferences(freshSeed.preferences)');
-    expect(provider).toContain('setEvaluations(freshSeed.evaluations)');
-    expect(provider).toContain('setReviews(freshSeed.reviews)');
+    // Every account-scoped slice returns to an empty / neutral default;
+    // seed data is guest-example only and never re-enters account state.
+    expect(provider).toContain('setRealPreferences([])');
+    expect(provider).toContain('setRealReviewDetails([])');
+    expect(provider).not.toContain('freshSeed');
     expect(provider).toContain('setPreferenceError(null)');
     expect(provider).toContain('setGuardNotice(null)');
     expect(provider).toContain("dispatchOverlay({ type: 'RESET' })");

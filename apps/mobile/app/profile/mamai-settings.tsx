@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { GlassSurface, LocalDemoBanner, Screen } from '../../src/components';
+import { GlassSurface, Screen } from '../../src/components';
 import { useAuth, useGuardReview } from '../../src/providers';
 import {
   GUARD_STATUS_LABELS,
@@ -30,6 +30,7 @@ export default function MaMaiSettingsScreen() {
     toggleMyGuard,
     toggleVocalEmotion,
     preferences,
+    preferenceError,
     deletePreference,
     clearAllPreferences,
   } = useGuardReview();
@@ -77,8 +78,6 @@ export default function MaMaiSettingsScreen() {
           克制光效、清晰边界，决定权始终在你手里
         </Text>
 
-        <LocalDemoBanner subject="守护开关" />
-
         {/* 1. 麦麦沟通守护 */}
         <GlassSurface level="L2" contentStyle={styles.card}>
           <View style={styles.cardHeader}>
@@ -124,7 +123,7 @@ export default function MaMaiSettingsScreen() {
           </View>
           <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
             {isPaired
-              ? '本机演示期间开关只保存在这台设备，不会同步给对方、也不会真正激活守护；后端接入后需双方同时开启才会激活。'
+              ? '需双方同时开启才会激活情绪升温提醒与矛盾复盘；任一方关闭后立即暂停双方评估与悬浮提醒，并仅展示中性变更提示。'
               : '完成伴侣配对后，可与 TA 共同授权开启沟通守护。'}
           </Text>
           {guardNotice ? (
@@ -228,6 +227,12 @@ export default function MaMaiSettingsScreen() {
           <Text style={[styles.metaHint, { color: tokens.textSecondary }]}>
             仅归属你本人，伴侣永远无法查看。
           </Text>
+
+          {preferenceError ? (
+            <Text style={[styles.emptyText, { color: tokens.textAccent }]}>
+              {preferenceError}
+            </Text>
+          ) : null}
 
           {preferences.length === 0 ? (
             <Text style={[styles.emptyText, { color: tokens.textSecondary }]}>

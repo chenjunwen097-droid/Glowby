@@ -14,7 +14,8 @@
 | POST me/password | current_password、new_password（8–256 字符） | 新 access_token/refresh_token/user_id。当前密码错误 403；成功后旧会话全部失效 |
 | POST couples/invite | 空对象 | code 六位字符串、expires_at（Unix 整秒，24 小时） |
 | POST couples/invite/active | 空对象 | active 布尔、expires_at（无有效邀请码时为 null）。邀请码本身只存摘要、不可回查明文，客户端本地保存生成时的 code |
-| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at、undo（0/1），另含 partner（id、nickname、avatar_key、monitoring_consent_at；无伴侣时 null，头像 URL 需 media/presign download_avatar） |
+| GET me/preferences；POST me/preferences、me/preferences/{id}、me/preferences/{id}/delete、me/preferences/clear | 个人沟通偏好（仅本人、未配对可用）：category 三选一 communication_preference/emotional_trigger/soothing_style，summary 1–240 字；上限 15 条、60 天过期，重复 summary 返回 409 | 列表/单条含 id、category、summary、expires_at；delete 返回 deleted，clear 返回 cleared 条数 |
+| POST couples/join、unlink、restore、consent | join 传 code，可选 confirm_release 为旧关系 ID；consent 传 enabled 布尔值 | 统一顶层 couple_id、unlinked_at、purge_after_at、monitoring_consent_at（本人守护同意）、partner_monitoring_consent_at（伴侣守护同意）、undo（0/1），另含 partner（id、nickname、avatar_key、monitoring_consent_at；无伴侣时 null，头像 URL 需 media/presign download_avatar） |
 
 ## 消息与媒体
 

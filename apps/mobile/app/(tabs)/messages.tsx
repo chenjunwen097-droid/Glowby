@@ -16,7 +16,7 @@ export default function MessagesScreen() {
   const router = useRouter();
   const { tier, requestAccess } = useAuth();
   const { couple } = useCouple();
-  const { guardStatus, preferences, evaluations } = useGuardReview();
+  const { guardStatus, preferences, evaluations, isGuestExample } = useGuardReview();
   const latestEval = guardStatus === 'active' ? (evaluations[0] ?? null) : null;
 
   const showPartner = shouldShowPartnerConversation(tier);
@@ -146,7 +146,9 @@ export default function MessagesScreen() {
                 <Text style={[styles.insightTitle, { color: tokens.textPrimary }]}>相处档案</Text>
                 <View style={[styles.pill, { borderColor: tokens.l1Border }]}>
                   <Text style={[styles.pillText, { color: tokens.textAccent }]}>
-                    个人偏好 · {preferences.length} 条
+                    {isGuestExample
+                      ? `个人偏好示例 · ${preferences.length} 条`
+                      : `个人偏好 · ${preferences.length} 条`}
                   </Text>
                 </View>
               </View>

@@ -1,8 +1,75 @@
 import hmac
 
-from .accounts import check, digest, issue, limit, now, password
+from .accounts import check, digest, issue, limit, now, password, uid
 from .db import one, rows, run
 from .shared import visible
+
+PREFERENCE_CATEGORIES = ("communication_preference", "emotional_trigger", "soothing_style")
+PREFERENCE_MAX_COUNT = 15
+PREFERENCE_MAX_LENGTH = 240
+PREFERENCE_TTL_SECONDS = 60 * 86400
+
+
+def _preference_row(row):
+    return dict(id=row["id"], category=row["category"], summary=row["summary"],
+                expires_at=row["expires_at"])
+
+
+def _checked_preference_input(data):
+    category = data.get("category")
+    check(category in PREFERENCE_CATEGORIES, 422, "Invalid preference category")
+    summary = data.get("summary")
+    check(isinstance(summary, str), 422, "Invalid preference summary")
+    summary = summary.strip()
+    check(1 <= len(summary) <= PREFERENCE_MAX_LENGTH, 422, "Invalid preference summary")
+    return category, summary
+
+
+def preferences(u, path, data=None):
+    """Private per-user communication preferences (user_private_memories).
+
+    Personal data: available to any signed-in user, paired or not, and only
+    ever visible to its owner. Rows the backend auto-extracts (jobs.sweep)
+    share the same table, cap and 60-day TTL.
+    """
+    t = now()
+    if path == "me/preferences" and data is None:
+        return [_preference_row(r) for r in rows(
+            """select id,category,summary,expires_at from user_private_memories
+               where user_id=? and expires_at>? order by expires_at desc,id""", u, t)]
+    if path == "me/preferences" and data is not None:
+        category, summary = _checked_preference_input(data)
+        check(not one("select 1 from user_private_memories where user_id=? and summary=?",
+                      u, summary), 409, "Preference already saved")
+        live = one("""select count(*) as n from user_private_memories
+                      where user_id=? and expires_at>?""", u, t)["n"]
+        check(live < PREFERENCE_MAX_COUNT, 409, "Preference limit reached")
+        pref_id = uid()
+        run("insert into user_private_memories values(?,?,?,?,1.0,?)",
+            pref_id, u, category, summary, t + PREFERENCE_TTL_SECONDS)
+        return _preference_row(one(
+            "select id,category,summary,expires_at from user_private_memories where id=?",
+            pref_id))
+    if path == "me/preferences/clear" and data is not None:
+        cleared = run("delete from user_private_memories where user_id=?", u).rowcount
+        return {"cleared": cleared}
+    parts = path.split("/")
+    if len(parts) == 3 and data is not None:
+        category, summary = _checked_preference_input(data)
+        check(not one("""select 1 from user_private_memories
+                         where user_id=? and summary=? and id<>?""",
+                      u, summary, parts[2]), 409, "Preference already saved")
+        check(run("""update user_private_memories set category=?,summary=?
+                     where id=? and user_id=?""",
+                  category, summary, parts[2], u).rowcount, 404)
+        return _preference_row(one(
+            "select id,category,summary,expires_at from user_private_memories where id=?",
+            parts[2]))
+    if len(parts) == 4 and parts[3] == "delete" and data is not None:
+        check(run("delete from user_private_memories where id=? and user_id=?",
+                  parts[2], u).rowcount, 404)
+        return {"deleted": True}
+    check(False, 404)
 
 
 def profile(u, data=None):

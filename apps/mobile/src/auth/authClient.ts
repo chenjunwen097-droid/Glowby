@@ -27,6 +27,7 @@ export interface RelationshipState {
   unlinkedAt: string | null;
   purgeAfterAt: string | null;
   monitoringConsentAt: string | null;
+  partnerMonitoringConsentAt: string | null;
   undo: boolean;
 }
 
@@ -54,6 +55,7 @@ export interface AuthClient {
     nickname?: string;
     gender?: 'female' | 'male' | 'other' | null;
     avatarKey?: string | null;
+    vocalEmotionEnabled?: boolean;
   }) => Promise<MeResult>;
   /** Current-password change; returns the fresh session for this device. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthSession>;
@@ -112,6 +114,7 @@ function toRelationship(data: unknown): RelationshipState {
     unlinkedAt: number | null;
     purgeAfterAt: number | null;
     monitoringConsentAt: number | null;
+    partnerMonitoringConsentAt?: number | null;
     undo: number | boolean;
   }>(data);
   return {
@@ -119,6 +122,7 @@ function toRelationship(data: unknown): RelationshipState {
     unlinkedAt: unixSecondsToIso(rel.unlinkedAt),
     purgeAfterAt: unixSecondsToIso(rel.purgeAfterAt),
     monitoringConsentAt: unixSecondsToIso(rel.monitoringConsentAt),
+    partnerMonitoringConsentAt: unixSecondsToIso(rel.partnerMonitoringConsentAt ?? null),
     undo: rel.undo === true || rel.undo === 1,
   };
 }
@@ -140,7 +144,7 @@ export function relationshipToCoupleInfo(
     partnerNickname: previous?.partnerNickname ?? 'TA',
     partnerAvatarUrl: previous?.partnerAvatarUrl ?? null,
     myMonitoringConsentAt: relationship.monitoringConsentAt,
-    partnerMonitoringConsentAt: previous?.partnerMonitoringConsentAt ?? null,
+    partnerMonitoringConsentAt: relationship.partnerMonitoringConsentAt,
     cooldown: {
       status: cooling ? 'cooling_down' : 'active',
       unlinkedAt: relationship.unlinkedAt,
@@ -290,6 +294,9 @@ export function createAuthClient(config: AuthClientConfig): AuthClient {
           ...(patch.nickname !== undefined ? { nickname: patch.nickname } : {}),
           ...(patch.gender !== undefined ? { gender: patch.gender } : {}),
           ...(patch.avatarKey !== undefined ? { avatar_key: patch.avatarKey } : {}),
+          ...(patch.vocalEmotionEnabled !== undefined
+            ? { vocal_emotion_enabled: patch.vocalEmotionEnabled }
+            : {}),
         }),
       ),
     changePassword: async (currentPassword, newPassword) =>

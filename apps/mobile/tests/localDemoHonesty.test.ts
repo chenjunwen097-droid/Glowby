@@ -55,9 +55,10 @@ test('home TA lamp shows 待同步/待配对 instead of constant 失联 grey', (
   });
 });
 
-test('guard status label never claims 已生效 while consent is local-only', () => {
-  expect(GUARD_STATUS_LABELS.active).not.toContain('已生效');
-  expect(GUARD_STATUS_LABELS.active).toContain('本机演示');
+test('guard status label claims 已生效 only now that consent is server-backed (#61)', () => {
+  // AUDIT-01 (#60) banned this claim while consent was local-only; AUDIT-02
+  // (#61) wired setMonitoringConsent + partner consent, so active is real.
+  expect(GUARD_STATUS_LABELS.active).toBe('已生效');
 });
 
 const APP_DIR = path.resolve(__dirname, '..');
@@ -76,7 +77,8 @@ const BANNER_PAGES = [
   'app/doll/light.tsx',
   'app/room.tsx',
   'app/memories.tsx',
-  'app/profile/mamai-settings.tsx',
+  // app/profile/mamai-settings.tsx left the list in #61: guard consent,
+  // vocal-emotion and preferences are server-backed there now.
 ];
 
 /** Fake-success claims that must not survive in the scoped files. */
@@ -89,7 +91,6 @@ const BANNED_CLAIMS: Record<string, string[]> = {
   'app/doll/light.tsx': ['已同步', '同步我的灯语'],
   'app/room.tsx': ['独自在房间'],
   'app/memories.tsx': ['发布状态卡片'],
-  'src/providers/GuardReviewProvider.tsx': ['已生效', '同步开启后生效'],
   'src/auth/permissions.ts': ['伴侣端显示「失联」'],
   'src/components/CapsuleUnsealSheet.tsx': ['已送达'],
 };
