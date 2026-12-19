@@ -211,6 +211,23 @@ export default function ConflictReviewScreen() {
                         </Text>
                       </View>
 
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="查看情绪温度曲线与 AI 效能报告"
+                        onPress={() => router.push(`/review/${encodeURIComponent(rev.id)}` as never)}
+                        style={[
+                          styles.detailLinkBtn,
+                          {
+                            borderColor: tokens.textAccent,
+                            backgroundColor: tokens.tabBarActiveBg,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.detailLinkText, { color: tokens.textAccent }]}>
+                          查看情绪温度曲线与 AI 效能报告 →
+                        </Text>
+                      </Pressable>
+
                       {rev.icebreakers && rev.icebreakers.length > 0 ? (
                         <View style={styles.block}>
                           <Text style={[styles.blockLabel, { color: tokens.textAccent }]}>
@@ -377,6 +394,15 @@ const styles = StyleSheet.create({
   },
   icebreakerUseBtn: { alignSelf: 'flex-end', paddingVertical: 2 },
   icebreakerUseText: { fontSize: 12, fontWeight: '600' },
+  detailLinkBtn: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailLinkText: { fontSize: 13, fontWeight: '700' },
   gapCard: { padding: 16, gap: 8 },
   gapTitle: { fontSize: 15, fontWeight: '700' },
   gapIntro: { fontSize: 13, lineHeight: 19 },

@@ -9,9 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import type {
+  ConflictReviewDetailDto,
+  ReviewFeedbackRating,
+} from '../contracts/conflictReview';
 import {
   buildNeutralGuardPauseNotice,
   createInitialConflictOverlayState,
+  createInitialConflictReviewDetails,
   createInitialGuardReviewSeed,
   deriveGuardStatus,
   evaluateEvidenceGate,
@@ -45,6 +50,14 @@ export interface GuardReviewContextValue {
   clearAllPreferences: () => void;
   evaluations: RelationshipEvaluation[];
   reviews: ConflictReviewCard[];
+  reviewDetails: ConflictReviewDetailDto[];
+  getReviewDetail: (id: string) => ConflictReviewDetailDto | null;
+  voteReviewFeedback: (id: string, rating: ReviewFeedbackRating) => void;
+  inviteReviewShare: (id: string) => { ok: boolean; message: string };
+  acceptReviewShare: (id: string) => { ok: boolean; message: string };
+  revokeReviewShare: (id: string) => { ok: boolean; message: string };
+  archiveReviewRecord: (id: string, target: 'capsule' | 'memory') => { ok: boolean; message: string };
+  deleteReviewRecord: (id: string) => void;
   generateReview: () => { ok: boolean; message: string };
   overlayState: ConflictOverlayState;
   dismissConflictOverlay: () => void;
@@ -73,6 +86,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const { messages, viewerId, partnerName } = usePartnerChat();
 
   const seed = useMemo(() => createInitialGuardReviewSeed(), []);
+  const detailSeed = useMemo(() => createInitialConflictReviewDetails(), []);
 
   // Local optimistic consent state initialized from couple metadata (synced once BE handshake lands).
   const [myConsentAt, setMyConsentAt] = useState<string | null>(
@@ -90,6 +104,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [evaluations, setEvaluations] = useState<RelationshipEvaluation[]>(seed.evaluations);
   const [reviews, setReviews] = useState<ConflictReviewCard[]>(seed.reviews);
+  const [reviewDetails, setReviewDetails] = useState<ConflictReviewDetailDto[]>(detailSeed);
 
   const [overlayState, dispatchOverlay] = useReducer(
     reduceConflictOverlay,
@@ -141,6 +156,7 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     setPreferences(freshSeed.preferences);
     setEvaluations(freshSeed.evaluations);
     setReviews(freshSeed.reviews);
+    setReviewDetails(createInitialConflictReviewDetails());
     setPreferenceError(null);
     setGuardNotice(null);
     setMyConsentAt(couple?.myMonitoringConsentAt ?? null);
@@ -357,6 +373,98 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
     };
   }, [guardStatus, myConsentAt, partnerConsentAt, messages, viewerId, evaluations]);
 
+  const getReviewDetail = useCallback(
+    (id: string) => reviewDetails.find((item) => item.id === id) ?? null,
+    [reviewDetails],
+  );
+
+  const voteReviewFeedback = useCallback((id: string, rating: ReviewFeedbackRating) => {
+    setReviewDetails((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, myFeedback: rating } : item)),
+    );
+  }, []);
+
+  const inviteReviewShare = useCallback((id: string) => {
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              share: {
+                ...item.share,
+                status: 'pending',
+                role: 'owner',
+                canViewDualSeries: false,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '已向对方发出共同查看邀请，对方同意后将解锁各自视角曲线。' };
+  }, []);
+
+  const acceptReviewShare = useCallback((id: string) => {
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              visibility: 'shared',
+              share: {
+                ...item.share,
+                status: 'accepted',
+                canViewDualSeries: item.sufficientEvidence,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '双方已同意共享，现可切换查看各自视角温差。' };
+  }, []);
+
+  const revokeReviewShare = useCallback((id: string) => {
+    setReviewDetails((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              visibility: 'private',
+              share: {
+                ...item.share,
+                status: 'revoked',
+                canViewDualSeries: false,
+              },
+            }
+          : item,
+      ),
+    );
+    return { ok: true, message: '已切回仅自己私密可见。' };
+  }, []);
+
+  const archiveReviewRecord = useCallback(
+    (id: string, target: 'capsule' | 'memory') => {
+      const found = reviewDetails.find((item) => item.id === id);
+      if (!found) return { ok: false, message: '未找到该条复盘记录。' };
+      if (target === 'memory' && found.visibility !== 'shared') {
+        return { ok: false, message: '需双方同意共同查看后，才能存入共同记忆。' };
+      }
+      const archivedId = found.archivedMemoryId ?? `${target}-${Date.now().toString(36)}`;
+      setReviewDetails((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, archivedMemoryId: archivedId } : item)),
+      );
+      return {
+        ok: true,
+        message: target === 'capsule' ? '已整理至情绪胶囊草稿。' : '已留入双方共同记忆。',
+      };
+    },
+    [reviewDetails],
+  );
+
+  const deleteReviewRecord = useCallback((id: string) => {
+    setReviewDetails((prev) => prev.filter((item) => item.id !== id));
+    setReviews((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const dismissConflictOverlay = useCallback(() => {
     dispatchOverlay({ type: 'DISMISS' });
   }, []);
@@ -381,6 +489,14 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       clearAllPreferences,
       evaluations,
       reviews,
+      reviewDetails,
+      getReviewDetail,
+      voteReviewFeedback,
+      inviteReviewShare,
+      acceptReviewShare,
+      revokeReviewShare,
+      archiveReviewRecord,
+      deleteReviewRecord,
       generateReview,
       overlayState,
       dismissConflictOverlay,
@@ -401,6 +517,14 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       clearAllPreferences,
       evaluations,
       reviews,
+      reviewDetails,
+      getReviewDetail,
+      voteReviewFeedback,
+      inviteReviewShare,
+      acceptReviewShare,
+      revokeReviewShare,
+      archiveReviewRecord,
+      deleteReviewRecord,
       generateReview,
       overlayState,
       dismissConflictOverlay,

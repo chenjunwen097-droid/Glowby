@@ -7,6 +7,14 @@
  * - Global ConflictFloatingOverlay state machine with strict Safety Event bypass (spec §2.4, ADR-0003)
  */
 
+import type {
+  ConflictReviewDetailDto,
+  ReviewBand,
+  ReviewFeedbackRating,
+  ReviewPinType,
+  ReviewTriggerSource,
+} from '../contracts/conflictReview';
+
 export type GuardStatus = 'unpaired' | 'off' | 'waiting_partner' | 'active';
 
 export type RelationshipDiscreteState = 'normal' | 'warning' | 'conflict' | 'high_risk';
@@ -334,6 +342,220 @@ export function reduceConflictOverlay(
       // (or suppress prompts for) the next account.
       return createInitialConflictOverlayState();
   }
+}
+
+export const REVIEW_BAND_LABELS: Record<ReviewBand, string> = {
+  calm: '平静',
+  fluctuating: '起伏',
+  heated: '高热',
+};
+
+export const REVIEW_TRIGGER_LABELS: Record<ReviewTriggerSource, string> = {
+  doll_tap_pause: '玩偶轻拍触发暂停',
+  guard_prompt: '沟通守护提醒',
+  manual: '手动发起复盘',
+};
+
+export const REVIEW_PIN_LABELS: Record<ReviewPinType, string> = {
+  peak: '情绪顶峰',
+  ai_intervention: 'AI 介入点',
+  turning_point: '关键转折点',
+};
+
+export const REVIEW_FEEDBACK_LABELS: Record<ReviewFeedbackRating, string> = {
+  helpful: '有帮助',
+  neutral: '一般',
+  intrusive: '反而被打扰',
+};
+
+/** Maps discrete ADR-0005 tension band to vertical ratio inside the chart (0 = top, 1 = bottom). */
+export function getBandYRatio(band: ReviewBand): number {
+  switch (band) {
+    case 'heated':
+      return 0.18;
+    case 'fluctuating':
+      return 0.5;
+    case 'calm':
+      return 0.82;
+  }
+}
+
+export function canUnlockDualPerspective(review: Pick<ConflictReviewDetailDto, 'sufficientEvidence' | 'share'>): boolean {
+  return review.sufficientEvidence && review.share.status === 'accepted' && review.share.canViewDualSeries;
+}
+
+export function formatOffsetLabel(offsetSec: number): string {
+  const safe = Math.max(0, Math.round(offsetSec));
+  const minutes = Math.floor(safe / 60);
+  if (minutes === 0) return '开始';
+  if (minutes < 60) return `+${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem === 0 ? `+${hours}h` : `+${hours}h${rem}m`;
+}
+
+export function formatDurationLabel(durationSec: number): string {
+  const safe = Math.max(0, Math.round(durationSec));
+  const minutes = Math.max(1, Math.round(safe / 60));
+  if (minutes < 60) return `约 ${minutes} 分钟`;
+  const hours = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem === 0 ? `约 ${hours} 小时` : `约 ${hours} 小时 ${rem} 分钟`;
+}
+
+export function createInitialConflictReviewDetails(nowMs: number = Date.now()): ConflictReviewDetailDto[] {
+  const iso = (offsetMs: number) => new Date(nowMs + offsetMs).toISOString();
+  const day = 24 * 60 * 60 * 1000;
+  const startMs = nowMs - day;
+
+  return [
+    {
+      id: 'rev-seed-1',
+      evaluationId: 'eval-seed-3',
+      createdAt: iso(-day),
+      expiresAt: iso(29 * day),
+      windowStartAt: new Date(startMs).toISOString(),
+      windowEndAt: new Date(startMs + 18 * 60 * 1000).toISOString(),
+      durationSec: 18 * 60,
+      triggerSource: 'doll_tap_pause',
+      visibility: 'private',
+      share: {
+        status: 'none',
+        role: 'owner',
+        canViewDualSeries: false,
+      },
+      sufficientEvidence: true,
+      evidenceCounts: {
+        rounds: 7,
+        myCount: 5,
+        partnerCount: 5,
+        substantial: 6,
+      },
+      evidenceGapReasons: [],
+      tensionMode: 'band',
+      peakBand: 'heated',
+      summaryText: '本次对话从高热紧绷逐渐回到平静，期间共出现 2 个关键转折点。',
+      series: {
+        combined: [
+          {
+            id: 'pt-seed-1',
+            seq: 0,
+            offsetSec: 0,
+            band: 'calm',
+            tensionDeg: null,
+            pinType: null,
+            pinLabel: null,
+            emotionTags: ['平静'],
+            summaryText: null,
+            aiActionText: null,
+            dollLightState: 'home',
+            durationHintSec: null,
+          },
+          {
+            id: 'pt-seed-2',
+            seq: 1,
+            offsetSec: 240,
+            band: 'fluctuating',
+            tensionDeg: null,
+            pinType: null,
+            pinLabel: null,
+            emotionTags: ['起伏'],
+            summaryText: null,
+            aiActionText: null,
+            dollLightState: 'home',
+            durationHintSec: null,
+          },
+          {
+            id: 'pt-seed-3',
+            seq: 2,
+            offsetSec: 420,
+            band: 'heated',
+            tensionDeg: null,
+            pinType: 'peak',
+            pinLabel: '情绪顶峰',
+            emotionTags: ['委屈', '焦急'],
+            summaryText: '双方回复节奏加快，容易把“想被看见”听成“在指责”。',
+            aiActionText: null,
+            dollLightState: 'miss',
+            durationHintSec: 180,
+          },
+          {
+            id: 'pt-seed-4',
+            seq: 3,
+            offsetSec: 600,
+            band: 'fluctuating',
+            tensionDeg: null,
+            pinType: 'ai_intervention',
+            pinLabel: '玩偶暂停提示',
+            emotionTags: ['缓冲', '暂停'],
+            summaryText: '通过玩偶轻拍触发暂停，双方暂缓回复并各自喘口气。',
+            aiActionText: '切换柔和暖黄灯语，并建议先休息 5 分钟再继续表达感受。',
+            dollLightState: 'sleep',
+            durationHintSec: null,
+          },
+          {
+            id: 'pt-seed-5',
+            seq: 4,
+            offsetSec: 900,
+            band: 'calm',
+            tensionDeg: null,
+            pinType: 'turning_point',
+            pinLabel: '表达方式转换',
+            emotionTags: ['缓和', '被听见'],
+            summaryText: '从猜测对方的动机，转为直接说出自己此刻的需要。',
+            aiActionText: '采纳了温和开场句建议，彼此确认仍站在同一边。',
+            dollLightState: 'presleep',
+            durationHintSec: null,
+          },
+          {
+            id: 'pt-seed-6',
+            seq: 5,
+            offsetSec: 1080,
+            band: 'calm',
+            tensionDeg: null,
+            pinType: null,
+            pinLabel: null,
+            emotionTags: ['安心'],
+            summaryText: null,
+            aiActionText: null,
+            dollLightState: 'out',
+            durationHintSec: null,
+          },
+        ],
+        myPerspective: null,
+        partnerPerspective: null,
+      },
+      effectiveness: {
+        cooldownLabel: '明显降温',
+        cooldownDeltaDeg: null,
+        recoveryMinutes: 12,
+        guidanceOfferedCount: 3,
+        guidanceAcceptedCount: 2,
+        whatWorked: [
+          '在情绪顶峰附近及时触发暂停提示，打断了持续升级。',
+          '用试探性提问帮一方理清“不是生气，而是担心被忽略”。',
+        ],
+        missedItems: ['第 1 次引导切入略显生硬，被跳过未采纳。'],
+      },
+      reviewCard: {
+        myPerspective: {
+          feeling: '有些委屈和焦急，担心自己的在意没有被接住。',
+          need: '需要被明确确认“我们站在同一边”，而不是立刻被讲道理打断。',
+        },
+        partnerPerspective: {
+          possibleView: '可能并不是不在意，而是在疲惫或匆忙时急着给出方案，想尽快让问题结束。',
+          uncertaintyNote: '基于已授权对话的温和推测，并非定论，建议直接和 TA 轻声确认。',
+        },
+        misunderstandingPoint: '一方在表达“想被看见”，另一方可能误解为“在催促立刻解决”。',
+        icebreakers: [
+          '刚才我其实不是想指责你，只是有点想确认我们还在同一边。',
+          '等你有空的时候，能不能先听我慢慢说完感受，我们再一起想办法？',
+        ],
+      },
+      myFeedback: null,
+      archivedMemoryId: null,
+    },
+  ];
 }
 
 export function createInitialGuardReviewSeed(nowMs: number = Date.now()): {
