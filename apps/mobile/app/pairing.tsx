@@ -10,7 +10,14 @@ import {
   relationshipToCoupleInfo,
 } from '../src/auth/authClient';
 import { isValidInviteCode } from '../src/auth/authValidation';
-import { GlassSurface, Screen } from '../src/components';
+import {
+  BackButton,
+  DangerButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { useAuth } from '../src/providers';
 import { canBindNewPartner, getCooldownRemainingDays } from '../src/state/pairing';
 import { useThemeTokens } from '../src/theme';
@@ -108,27 +115,16 @@ export default function PairingScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <GlassSurface level="L2" contentStyle={styles.card}>
             <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>登录后即可伴侣配对</Text>
             <Text style={[styles.hint, { color: tokens.textSecondary }]}>
               访客模式下暂不支持生成或绑定 6 位邀请码。
             </Text>
-            <Pressable
+            <PrimaryButton
+              label="去登录"
               onPress={() => router.replace('/(auth)/login?next=%2Fpairing' as never)}
-              style={styles.ctaWrap}
-            >
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.ctaBtn}
-              >
-                <Text style={styles.ctaText}>去登录</Text>
-              </LinearGradient>
-            </Pressable>
+            />
           </GlassSurface>
         </View>
       </Screen>
@@ -214,24 +210,18 @@ export default function PairingScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>伴侣配对与冷静期</Text>
 
         {!couple || cooldown?.status === 'released' ? (
           <GlassSurface level="L2" contentStyle={styles.card}>
             <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>邀请 TA 加入 TimeMate</Text>
-            <Pressable
+            <SecondaryButton
+              label="生成我的 6 位邀请码"
               onPress={() => void handleGenerateInvite()}
               disabled={busy}
-              style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
-                生成我的 6 位邀请码
-              </Text>
-            </Pressable>
+            />
             {myInviteCode ? (
               <View style={styles.codeBox}>
                 <Text style={[styles.generatedCode, { color: tokens.textPrimary }]}>
@@ -243,19 +233,15 @@ export default function PairingScreen() {
                     ? ` · 有效期至 ${new Date(myInviteExpiresAt).toLocaleString('zh-CN')}`
                     : ''}
                 </Text>
-                <Pressable
+                <SecondaryButton
+                  label="分享邀请码"
                   onPress={() =>
                     void Share.share({
                       title: 'TimeMate 邀请码',
                       message: `来 TimeMate 和我配对吧，我的 6 位邀请码是 ${myInviteCode}（24 小时内有效，单次使用）`,
                     }).catch(() => {})
                   }
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border, paddingHorizontal: 20 }]}
-                >
-                  <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
-                    分享邀请码
-                  </Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
@@ -269,18 +255,9 @@ export default function PairingScreen() {
               maxLength={6}
               style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
             />
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-            <Pressable onPress={() => handleConfirmPair()} disabled={busy} style={styles.ctaWrap}>
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.ctaBtn}
-              >
-                <Text style={styles.ctaText}>确认配对</Text>
-              </LinearGradient>
-            </Pressable>
+            <PrimaryButton label="确认配对" onPress={() => handleConfirmPair()} disabled={busy} />
           </GlassSurface>
         ) : cooldown?.status === 'cooling_down' ? (
           <GlassSurface level="L2" contentStyle={styles.card}>
@@ -291,18 +268,9 @@ export default function PairingScreen() {
               双人空间当前处于只读冻结宽限期。双方均同意可撤回恢复；若需提前与新人配对，必须先确认提前结束冷静期并释放原关系。
             </Text>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-            <Pressable onPress={handleRestoreRelation} disabled={busy} style={styles.ctaWrap}>
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.ctaBtn}
-              >
-                <Text style={styles.ctaText}>我同意撤回解绑</Text>
-              </LinearGradient>
-            </Pressable>
+            <PrimaryButton label="我同意撤回解绑" onPress={handleRestoreRelation} disabled={busy} />
 
             <Text style={[styles.label, { color: tokens.textSecondary }]}>
               与新人配对（将提前释放原关系）
@@ -316,20 +284,16 @@ export default function PairingScreen() {
               maxLength={6}
               style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
             />
-            <Pressable
+            <DangerButton
+              label="提前结束冷静期并与新人配对"
               onPress={handleOpenEarlyReleaseConfirm}
               disabled={busy}
-              style={[styles.dangerBtn, { borderColor: '#F28B82' }]}
-            >
-              <Text style={styles.dangerText}>提前结束冷静期并与新人配对</Text>
-            </Pressable>
-            <Pressable
+            />
+            <SecondaryButton
+              label="刷新状态"
               onPress={() => void refreshRelationship()}
               disabled={busy}
-              style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>刷新状态</Text>
-            </Pressable>
+            />
           </GlassSurface>
         ) : (
           <GlassSurface level="L2" contentStyle={styles.card}>
@@ -340,15 +304,13 @@ export default function PairingScreen() {
             <Text style={[styles.hint, { color: tokens.textSecondary }]}>
               发起解绑后将进入 30 天解绑冷静期，期间双人空间只读冻结，双方同意可撤回。
             </Text>
-            <Pressable
+            <DangerButton
+              label="解除伴侣绑定"
               onPress={() => {
                 setError(null);
                 setConfirmUnbindOpen(true);
               }}
-              style={[styles.dangerBtn, { borderColor: '#F28B82' }]}
-            >
-              <Text style={styles.dangerText}>解除伴侣绑定</Text>
-            </Pressable>
+            />
           </GlassSurface>
         )}
       </ScrollView>
@@ -366,22 +328,22 @@ export default function PairingScreen() {
             <Text style={[styles.hint, { color: tokens.textSecondary }]}>
               进入 30 天解绑冷静期后，双人空间将变为只读；满 30 天后共享数据将被清理。
             </Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setConfirmUnbindOpen(false)}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary }}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label={busy ? '处理中...' : '确认解绑'}
                 onPress={handleInitiateUnbind}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={styles.dangerText}>{busy ? '处理中...' : '确认解绑'}</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -402,22 +364,22 @@ export default function PairingScreen() {
             <Text style={[styles.hint, { color: tokens.textSecondary }]}>
               提前释放原关系后不可撤回，将使用你输入的新邀请码立即配对。
             </Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="再想想"
                 onPress={() => setConfirmEarlyReleaseOpen(false)}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary }}>再想想</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label={busy ? '处理中...' : '确认释放并配对'}
                 onPress={() => couple && handleConfirmPair(couple.id)}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={styles.dangerText}>{busy ? '处理中...' : '确认释放并配对'}</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -452,7 +414,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontSize: 15,
   },
-  error: { color: '#F28B82', fontSize: 13 },
+  error: { fontSize: 13 },
   notice: { fontSize: 13, fontWeight: '600' },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 4 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },

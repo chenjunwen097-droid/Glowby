@@ -423,7 +423,7 @@ export function CapsuleSealSheet({
               </View>
             ) : null}
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
             <Pressable onPress={handlePreview} style={styles.ctaWrap}>
               <LinearGradient
@@ -550,7 +550,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepChipText: { fontSize: 11, fontWeight: '600' },
-  error: { color: '#F28B82', fontSize: 12 },
+  error: { fontSize: 12 },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },

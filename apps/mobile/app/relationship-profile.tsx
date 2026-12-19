@@ -9,7 +9,15 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { GlassSurface, Screen } from '../src/components';
+import { Plus } from 'lucide-react-native';
+import {
+  BackButton,
+  GhostButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../src/components';
 import { useAuth, useGuardReview } from '../src/providers';
 import {
   GUARD_STATUS_LABELS,
@@ -99,19 +107,15 @@ export default function RelationshipProfileScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.gateWrap}>
-          <Pressable onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>相处档案</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>
             登录后可维护仅归属你本人的沟通偏好，并在配对且开启沟通守护后查看阶段小结。
           </Text>
-          <Pressable
+          <PrimaryButton
+            label="去登录"
             onPress={() => requestAccess('mamai_preferences', '/relationship-profile')}
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -125,22 +129,13 @@ export default function RelationshipProfileScreen() {
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
-          <Pressable
-            accessibilityLabel="返回"
-            onPress={() => router.back()}
-            style={styles.backRow}
-          >
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
-          <Pressable
+          <BackButton onPress={() => router.back()} />
+          <SecondaryButton
+            compact
+            label="麦麦守护与偏好"
             accessibilityLabel="打开麦麦守护与偏好"
             onPress={() => router.push('/profile/mamai-settings' as never)}
-            style={[styles.shortcutPill, { borderColor: tokens.l1Border }]}
-          >
-            <Text style={[styles.shortcutText, { color: tokens.textAccent }]}>
-              麦麦守护与偏好
-            </Text>
-          </Pressable>
+          />
         </View>
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>相处档案</Text>
@@ -189,13 +184,13 @@ export default function RelationshipProfileScreen() {
           <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>
             个人沟通偏好（{preferences.length}/{PREFERENCE_MAX_COUNT}）
           </Text>
-          <Pressable
+          <SecondaryButton
+            compact
+            label="新增"
+            icon={Plus}
             accessibilityLabel="新增偏好"
             onPress={openNewEditor}
-            style={[styles.addPill, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.addPillText, { color: tokens.textAccent }]}>+ 新增</Text>
-          </Pressable>
+          />
         </View>
 
         {preferenceError && !editorOpen ? (
@@ -319,27 +314,19 @@ export default function RelationshipProfileScreen() {
               ) : null}
             </View>
             <View style={styles.editorActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                label="取消"
                 onPress={() => {
                   setEditorOpen(false);
                   setEditingId(null);
                 }}
-                style={[styles.cancelBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.cancelBtnText, { color: tokens.textSecondary }]}>
-                  取消
-                </Text>
-              </Pressable>
-              <Pressable onPress={handleSave} style={styles.saveBtnWrap}>
-                <LinearGradient
-                  colors={tokens.ctaGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
-                >
-                  <Text style={styles.saveBtnText}>{saving ? '保存中…' : '保存'}</Text>
-                </LinearGradient>
-              </Pressable>
+              />
+              <PrimaryButton
+                flex
+                label={saving ? '保存中…' : '保存'}
+                onPress={handleSave}
+              />
             </View>
           </View>
         ) : null}
@@ -362,16 +349,17 @@ export default function RelationshipProfileScreen() {
                     </Text>
                   </View>
                   <View style={styles.prefActions}>
-                    <Pressable onPress={() => openEditEditor(item)} hitSlop={8}>
-                      <Text style={[styles.actionLink, { color: tokens.textAccent }]}>
-                        编辑
-                      </Text>
-                    </Pressable>
-                    <Pressable onPress={() => deletePreference(item.id)} hitSlop={8}>
-                      <Text style={[styles.actionLink, { color: tokens.textSecondary }]}>
-                        删除
-                      </Text>
-                    </Pressable>
+                    <GhostButton
+                      compact
+                      label="编辑"
+                      onPress={() => openEditEditor(item)}
+                    />
+                    <GhostButton
+                      compact
+                      label="删除"
+                      color={tokens.textSecondary}
+                      onPress={() => deletePreference(item.id)}
+                    />
                   </View>
                 </View>
                 <Text style={[styles.prefText, { color: tokens.textPrimary }]}>

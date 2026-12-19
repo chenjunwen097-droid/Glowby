@@ -254,7 +254,7 @@ export default function StatusCardEditorScreen() {
                 style={[styles.noteInput, { color: primaryInk }]}
               />
 
-              {error ? <Text style={styles.error}>{error}</Text> : null}
+              {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
               {/* Bottom Signature Line */}
               <View style={styles.authorRow}>
@@ -519,7 +519,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   error: {
-    color: '#D46854',
     fontSize: 12,
     paddingHorizontal: 4,
   },

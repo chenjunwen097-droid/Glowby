@@ -19,7 +19,7 @@ import {
   isValidPassword,
   isValidVerificationCode,
 } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { GhostButton, GlassSurface, PrimaryButton, Screen, SecondaryButton } from '../../src/components';
 import { useThemeTokens } from '../../src/theme';
 
 export default function ForgotPasswordScreen() {
@@ -142,15 +142,12 @@ export default function ForgotPasswordScreen() {
                 { color: tokens.textPrimary, borderColor: tokens.l1Border },
               ]}
             />
-            <Pressable
+            <SecondaryButton
+              compact
+              label={cooldownSec > 0 ? `${cooldownSec}s` : '发送验证码'}
               onPress={handleSendCode}
               disabled={cooldownSec > 0}
-              style={[styles.sendBtn, { borderColor: tokens.l1Border }]}
-            >
-              <Text style={[styles.sendBtnText, { color: tokens.textAccent }]}>
-                {cooldownSec > 0 ? `${cooldownSec}s` : '发送验证码'}
-              </Text>
-            </Pressable>
+            />
           </View>
 
           <Text style={[styles.label, { color: tokens.textSecondary }]}>新密码</Text>
@@ -163,26 +160,15 @@ export default function ForgotPasswordScreen() {
             style={[styles.input, { color: tokens.textPrimary, borderColor: tokens.l1Border }]}
           />
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
           {successMsg ? (
             <Text style={[styles.success, { color: tokens.textAccent }]}>{successMsg}</Text>
           ) : null}
 
-          <Pressable onPress={handleReset} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>重置密码</Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton label="重置密码" onPress={handleReset} />
         </GlassSurface>
 
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: tokens.textSecondary }]}>返回</Text>
-        </Pressable>
+        <GhostButton label="返回" color={tokens.textSecondary} onPress={() => router.back()} />
       </KeyboardAwareScrollView>
     </Screen>
   );
@@ -218,7 +204,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnText: { fontSize: 13, fontWeight: '600' },
-  error: { color: '#F28B82', fontSize: 13 },
+  error: { fontSize: 13 },
   success: { fontSize: 13 },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },

@@ -10,7 +10,13 @@ import {
 } from '../../src/auth/authClient';
 import { getProfileAvatarLetter, isValidNickname } from '../../src/auth/authValidation';
 import { evaluateRouteAccess } from '../../src/auth/permissions';
-import { GlassSurface, Screen } from '../../src/components';
+import {
+  BackButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
 
@@ -112,19 +118,13 @@ export default function ProfileEditScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.container}>
-          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>编辑个人资料</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>{guard.message}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="去登录"
+          <PrimaryButton
+            label="去登录"
             onPress={() => requestAccess('profile_edit', '/profile/edit')}
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -157,9 +157,7 @@ export default function ProfileEditScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>编辑个人资料</Text>
 
@@ -175,25 +173,19 @@ export default function ProfileEditScreen() {
               </View>
             )}
             <View style={styles.avatarActions}>
-              <Pressable
+              <SecondaryButton
+                compact
+                label={uploading ? '上传中...' : '上传头像'}
                 onPress={() => void handlePickAvatar()}
                 disabled={uploading}
-                style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.secondaryBtnText, { color: tokens.textAccent }]}>
-                  {uploading ? '上传中...' : '上传头像'}
-                </Text>
-              </Pressable>
+              />
               {avatarUrl || user?.avatarKey ? (
-                <Pressable
+                <SecondaryButton
+                  compact
+                  label="恢复默认"
                   onPress={() => void handleRemoveAvatar()}
                   disabled={uploading}
-                  style={[styles.secondaryBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={[styles.secondaryBtnText, { color: tokens.textSecondary }]}>
-                    恢复默认
-                  </Text>
-                </Pressable>
+                />
               ) : null}
             </View>
           </View>
@@ -238,18 +230,14 @@ export default function ProfileEditScreen() {
           </View>
 
           {notice ? <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-          <Pressable accessibilityRole="button" accessibilityLabel="保存修改" accessibilityState={{ disabled: saving }} onPress={() => void handleSave()} disabled={saving} style={styles.ctaWrap}>
-            <LinearGradient
-              colors={tokens.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
-            >
-              <Text style={styles.ctaText}>{saving ? '保存中...' : '保存修改'}</Text>
-            </LinearGradient>
-          </Pressable>
+          <PrimaryButton
+            label={saving ? '保存中...' : '保存修改'}
+            accessibilityLabel="保存修改"
+            onPress={() => void handleSave()}
+            disabled={saving}
+          />
         </GlassSurface>
       </ScrollView>
     </Screen>
@@ -301,7 +289,7 @@ const styles = StyleSheet.create({
   },
   genderChipText: { fontSize: 13, fontWeight: '600' },
   notice: { fontSize: 13, fontWeight: '600' },
-  error: { color: '#F28B82', fontSize: 13 },
+  error: { fontSize: 13 },
   ctaWrap: { height: 48, borderRadius: 24, overflow: 'hidden', marginTop: 6 },
   ctaBtn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#260F00', fontSize: 15, fontWeight: '700' },

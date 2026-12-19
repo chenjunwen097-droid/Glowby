@@ -12,7 +12,16 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
-import { DollGlowDot, GlassSurface, Screen } from '../../src/components';
+import { ChevronRight, Heart } from 'lucide-react-native';
+import {
+  DangerButton,
+  DollGlowDot,
+  GhostButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { AppIcon } from '../../src/components/AppIcon';
 import type { StatusCardDto } from '../../src/contracts/api';
 import { useAuth, useDoll, useStatusCards } from '../../src/providers';
@@ -133,28 +142,13 @@ export default function HomeScreen() {
                 选一张照片和心情，分享你的状态
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="写下此刻心情"
+            <PrimaryButton
+              compact
+              label="写下此刻心情"
+              trailingIcon={ChevronRight}
               onPress={() => router.push('/emotion/card' as never)}
-              style={[
-                styles.heroCtaWrap,
-                { shadowColor: tokens.ctaBloomColor },
-              ]}
-            >
-              <LinearGradient
-                colors={tokens.ctaGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.heroCta}
-              >
-                <View
-                  pointerEvents="none"
-                  style={[styles.heroCtaHighlight, { backgroundColor: tokens.ctaHighlight }]}
-                />
-                <Text style={styles.heroCtaText}>写下此刻心情 ›</Text>
-              </LinearGradient>
-            </Pressable>
+              style={styles.heroCtaWrap}
+            />
           </View>
           <View style={styles.heroArtWrap}>
             <Image
@@ -176,15 +170,14 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
-            <Pressable
-              accessibilityRole="button"
+            <GhostButton
+              compact
+              label="本机演示 · 不会同步 · 48 小时后下线"
+              trailingIcon={ChevronRight}
+              color={tokens.textSecondary}
               accessibilityLabel="写状态卡，本机演示不会同步，48 小时后下线"
               onPress={() => router.push('/emotion/card' as never)}
-            >
-              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-                本机演示 · 不会同步 · 48 小时后下线 ›
-              </Text>
-            </Pressable>
+            />
           </View>
 
           {layout === 'empty' ? (
@@ -291,9 +284,12 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>现在就做</Text>
-            <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
-              轻轻开始就好 <Text style={{ color: tokens.textAccent }}>♡</Text>
-            </Text>
+            <View style={styles.sectionMetaRow}>
+              <Text style={[styles.sectionMeta, { color: tokens.textSecondary }]}>
+                轻轻开始就好
+              </Text>
+              <Heart size={13} color={tokens.textAccent} strokeWidth={2} />
+            </View>
           </View>
 
           <View style={styles.pairRow}>
@@ -403,38 +399,33 @@ export default function HomeScreen() {
               <View style={styles.modalActions}>
                 {selectedCard.isOwn ? (
                   <>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="撤下状态卡"
+                    <DangerButton
+                      flex
+                      compact
+                      label="撤下状态卡"
                       onPress={() => {
                         removeMyCard();
                         setSelectedCard(null);
                       }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={{ color: '#F28B82', fontWeight: '600' }}>撤下状态卡</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="发新卡覆盖"
+                    />
+                    <SecondaryButton
+                      flex
+                      compact
+                      label="发新卡覆盖"
                       onPress={() => {
                         setSelectedCard(null);
                         router.push('/emotion/card' as never);
                       }}
-                      style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                    >
-                      <Text style={{ color: tokens.textAccent, fontWeight: '600' }}>发新卡覆盖</Text>
-                    </Pressable>
+                    />
                   </>
                 ) : null}
-                <Pressable
-                  accessibilityRole="button"
+                <SecondaryButton
+                  flex
+                  compact
+                  label="关闭"
                   accessibilityLabel="关闭状态卡详情"
                   onPress={() => setSelectedCard(null)}
-                  style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-                >
-                  <Text style={{ color: tokens.textSecondary }}>关闭</Text>
-                </Pressable>
+                />
               </View>
             </GlassSurface>
           ) : null}
@@ -538,6 +529,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   sectionMeta: { fontSize: 12 },
+  sectionMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   emptyStatusCard: {
     flexDirection: 'row',
     alignItems: 'center',

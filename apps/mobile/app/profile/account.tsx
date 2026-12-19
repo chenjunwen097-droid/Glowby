@@ -7,7 +7,16 @@ import {
   getConfiguredAuthClient,
 } from '../../src/auth/authClient';
 import { isValidPassword } from '../../src/auth/authValidation';
-import { GlassSurface, Screen } from '../../src/components';
+import { ChevronRight } from 'lucide-react-native';
+import {
+  BackButton,
+  DangerButton,
+  GhostButton,
+  GlassSurface,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+} from '../../src/components';
 import { evaluateRouteAccess } from '../../src/auth/permissions';
 import { useAuth } from '../../src/providers';
 import { useThemeTokens } from '../../src/theme';
@@ -23,19 +32,13 @@ export default function AccountSecurityScreen() {
     return (
       <Screen safeAreaBottom>
         <View style={styles.container}>
-          <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
-            <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <Text style={[styles.heading, { color: tokens.textPrimary }]}>账号与安全</Text>
           <Text style={[styles.gateSub, { color: tokens.textSecondary }]}>{guard.message}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="去登录"
+          <PrimaryButton
+            label="去登录"
             onPress={() => requestAccess('profile_edit', '/profile/account')}
-            style={[styles.gateBtn, { backgroundColor: tokens.tabBarActiveBg }]}
-          >
-            <Text style={[styles.gateBtnText, { color: tokens.textAccent }]}>去登录</Text>
-          </Pressable>
+          />
         </View>
       </Screen>
     );
@@ -129,9 +132,7 @@ export default function AccountSecurityScreen() {
   return (
     <Screen safeAreaBottom>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => router.back()} style={styles.backRow}>
-          <Text style={[styles.backText, { color: tokens.textAccent }]}>‹ 返回</Text>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
 
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>账号与安全</Text>
 
@@ -175,20 +176,18 @@ export default function AccountSecurityScreen() {
                 autoComplete="new-password"
                 style={inputStyle}
               />
-              <Pressable
+              <SecondaryButton
+                label={busy ? '处理中...' : '确认修改密码'}
                 onPress={() => void handleChangePassword()}
                 disabled={busy}
-                style={[styles.actionBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.actionText, { color: tokens.textAccent }]}>
-                  {busy ? '处理中...' : '确认修改密码'}
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => router.push('/(auth)/forgot-password' as never)}>
-                <Text style={[styles.linkText, { color: tokens.textSecondary }]}>
-                  忘了当前密码？用邮箱验证码重置 ›
-                </Text>
-              </Pressable>
+              />
+              <GhostButton
+                align="flex-start"
+                label="忘了当前密码？用邮箱验证码重置"
+                trailingIcon={ChevronRight}
+                color={tokens.textSecondary}
+                onPress={() => router.push('/(auth)/forgot-password' as never)}
+              />
             </GlassSurface>
 
             <GlassSurface level="L1" contentStyle={styles.section}>
@@ -196,19 +195,15 @@ export default function AccountSecurityScreen() {
               <Text style={[styles.hint, { color: tokens.textSecondary }]}>
                 导出你的账号资料、消息、麦麦对话与状态卡记录（JSON）。
               </Text>
-              <Pressable
+              <SecondaryButton
+                label={busy ? '处理中...' : '导出我的数据'}
                 onPress={() => void handleExport()}
                 disabled={busy}
-                style={[styles.actionBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={[styles.actionText, { color: tokens.textAccent }]}>
-                  {busy ? '处理中...' : '导出我的数据'}
-                </Text>
-              </Pressable>
+              />
             </GlassSurface>
 
             <GlassSurface level="L1" contentStyle={styles.section}>
-              <Text style={[styles.sectionTitle, styles.dangerText]}>注销账号</Text>
+              <Text style={[styles.sectionTitle, { color: tokens.danger }]}>注销账号</Text>
               <Text style={[styles.hint, { color: tokens.textSecondary }]}>
                 注销后账号资料将被清除且不可恢复。配对中或解绑冷静期内不能注销。
               </Text>
@@ -221,7 +216,8 @@ export default function AccountSecurityScreen() {
                 autoComplete="current-password"
                 style={inputStyle}
               />
-              <Pressable
+              <DangerButton
+                label="注销账号"
                 onPress={() => {
                   if (!deletePassword) {
                     setError('请先输入当前密码');
@@ -231,28 +227,21 @@ export default function AccountSecurityScreen() {
                   setConfirmDeleteOpen(true);
                 }}
                 disabled={busy}
-                style={[styles.actionBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={styles.dangerText}>注销账号</Text>
-              </Pressable>
+              />
             </GlassSurface>
           </>
         ) : null}
 
         {notice ? <Text style={[styles.notice, { color: tokens.textAccent }]}>{notice}</Text> : null}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={[styles.error, { color: tokens.danger }]}>{error}</Text> : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="退出登录"
+        <SecondaryButton
+          label="退出登录"
           onPress={async () => {
             await signOut();
             router.replace('/(tabs)/profile' as never);
           }}
-          style={[styles.signOutBtn, { borderColor: tokens.l1Border }]}
-        >
-          <Text style={[styles.signOutText, { color: tokens.textPrimary }]}>退出登录</Text>
-        </Pressable>
+        />
       </ScrollView>
 
       <Modal
@@ -276,20 +265,20 @@ export default function AccountSecurityScreen() {
               这是不可恢复的操作：账号将被注销，登录状态立即失效。如需保留数据，请先导出。
             </Text>
             <View style={styles.modalActions}>
-              <Pressable
+              <SecondaryButton
+                flex
+                compact
+                label="取消"
                 onPress={() => setConfirmDeleteOpen(false)}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: tokens.l1Border }]}
-              >
-                <Text style={{ color: tokens.textSecondary }}>取消</Text>
-              </Pressable>
-              <Pressable
+              />
+              <DangerButton
+                flex
+                compact
+                label={busy ? '注销中...' : '确认注销'}
                 onPress={() => void handleDeleteAccount()}
                 disabled={busy}
-                style={[styles.modalBtn, { borderColor: '#F28B82' }]}
-              >
-                <Text style={styles.dangerText}>{busy ? '注销中...' : '确认注销'}</Text>
-              </Pressable>
+              />
             </View>
           </GlassSurface>
         </View>
@@ -332,7 +321,7 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 14, fontWeight: '600' },
   linkText: { fontSize: 13, fontWeight: '500' },
   notice: { fontSize: 13, fontWeight: '600' },
-  error: { color: '#F28B82', fontSize: 13, lineHeight: 19 },
+  error: { fontSize: 13, lineHeight: 19 },
   dangerText: { color: '#F28B82', fontSize: 14, fontWeight: '600' },
   signOutBtn: {
     height: 46,
