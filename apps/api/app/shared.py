@@ -98,6 +98,10 @@ def shared(path,u,c,d,key,emit,params):
         reply=d.get('reply_to_id')
         if reply is not None:
             check(one('select 1 from messages where id=? and couple_id=? and delivered_at is not null and recalled_at is null',reply,c),404)
+        # Core-write rate limit: generous for real chat (600/h/user),
+        # bounds spam + per-message push volume. Idempotent replays above
+        # return before counting.
+        limit('messages:'+u,600)
         mid=f'{time.time_ns():020d}'+uid()
         run('''insert into messages(id,couple_id,sender_id,content,message_type,metadata_json,idempotency_key,created_at,scheduled_deliver_at,delivered_at,capsule_emotion,capsule_audio_object_key,capsule_audio_duration_sec,capsule_transcript)
             values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',mid,c,u,text,kind,json.dumps(dict(source=source)),key,t,due,None if due else t,emotion,audio,duration,transcript)
@@ -169,6 +173,7 @@ def shared(path,u,c,d,key,emit,params):
         if photo is not None:
             check(re.fullmatch(f'{c}/{u}/image/'+r'[a-f0-9]{32}\.(jpg|jpeg|png|webp)',photo))
         if on_multimodal_metadata_persisted(u,key or uid(),d['note']): return dict(type='support')
+        limit('status-cards:'+u,30)  # publish only; removal stays free
         # History is append-only: supersede the previous snapshot, never delete it.
         run('''update status_cards set superseded_at=? where user_id=?
             and superseded_at is null and removed_at is null''',t,u)
@@ -283,6 +288,8 @@ def shared(path,u,c,d,key,emit,params):
         check(d['state'] in ('miss','out','bedtime','presleep','sleep','home','offline','lost','waiting','idle','night','dnd'))
         b=d.get('brightness_percent',50)
         check(type(b)==int and 10<=b<=100)
+        limit('doll-light:'+u,180)
+        if d['state']=='miss': limit('doll-miss:'+u,60)
         prev=one('select state from doll_light_states where user_id=?',u)
         run('''insert into doll_light_states values(?,?,?,?,?,1,?) on conflict(user_id) do update set
           state=excluded.state,dnd_enabled=excluded.dnd_enabled,brightness_percent=excluded.brightness_percent,

@@ -17,8 +17,10 @@ import time
 import urllib.error
 import urllib.request
 
-from .accounts import check
-from .db import one, rows, run, session
+from starlette.exceptions import HTTPException
+
+from .accounts import check, limit
+from .db import db, one, rows, run, session
 
 # kind -> (title, body, in-app route). Routes are whitelisted again
 # client-side before navigation.
@@ -39,6 +41,10 @@ LIGHT_STATE_NAMES = {
     'sleep': '睡了', 'offline': '失联', 'lost': '失联',
     'waiting': '待配对', 'idle': '待配对', 'night': '守夜', 'dnd': '守夜',
 }
+
+# Per-sender push cooldown (seconds) for high-frequency light events:
+# repeated miss / rapid state flips merge into one lock-screen push.
+PUSH_COOLDOWN_SEC = {'miss': 300, 'light': 60}
 
 # transport(url, body_bytes, headers) -> HTTP status; tests inject a fake.
 transport = None
@@ -119,11 +125,21 @@ def _notify(couple_id, sender_id, kind, online, body=None):
     partner_id = partner['user_id']
     if online is not None and online(couple_id, partner_id):
         return  # already looking at the app; WS delivered it
-    light = one('select dnd_enabled from doll_light_states where user_id=?', partner_id)
-    if light and light['dnd_enabled']:
-        return  # 守夜： never light up the phone
+    light = one('select state,dnd_enabled from doll_light_states where user_id=?',
+                partner_id)
+    if light and (light['dnd_enabled'] or light['state'] in ('night', 'dnd')):
+        return  # 守夜： flag or state, either one means never light the phone
     devices = rows('''select registration_id from push_devices
                       where user_id=? and enabled=1''', partner_id)
+    if not devices:
+        return
+    cooldown = PUSH_COOLDOWN_SEC.get(kind)
+    if cooldown:
+        try:
+            limit(f'push-{kind}:{sender_id}', 1, cooldown)
+        except HTTPException:
+            return  # merged into the push already sent in this window
+        db.commit()  # dispatch runs post-transaction; persist the cooldown
     send([d['registration_id'] for d in devices], kind, body)
 
 
