@@ -242,7 +242,7 @@ export function createWelcomeDemoCapsule(nowMs: number = Date.now()): CapsuleRec
     senderId: 'timemate-system',
     recipientId: 'current-viewer',
     direction: 'received',
-    senderLabel: 'TimeMate 欢迎信',
+    senderLabel: 'Glowby 欢迎信',
     emotion: null,
     content:
       '欢迎来到情感胶囊。你可以把当下不好意思立刻开口、或想留给几天后的心意轻轻封存起来，支持纯文字或可选原声，等 TA 亲手拆封才可见内容。',
