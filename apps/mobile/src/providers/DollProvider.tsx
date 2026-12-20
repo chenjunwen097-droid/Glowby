@@ -108,6 +108,7 @@ export function DollProvider({ children }: DollProviderProps) {
       partnerStateKnown,
       setPartnerState,
       dndEnabled,
+      missPending,
       brightnessPercent,
       setMyState,
       setBrightnessPercent,

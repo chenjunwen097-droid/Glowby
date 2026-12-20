@@ -72,8 +72,8 @@ export function AppProviders({ children }: AppProvidersProps) {
                       <DeviceProvider>
                         <StatusCardProvider>
                           <CapsuleProvider>
-                            <CommonMemoriesProvider>
-                              <PartnerChatProvider>
+                            <PartnerChatProvider>
+                              <CommonMemoriesProvider>
                                 <GuardReviewProvider>
                                   <RoomProvider>
                                     {children}
@@ -87,8 +87,8 @@ export function AppProviders({ children }: AppProvidersProps) {
                                     />
                                   </RoomProvider>
                                 </GuardReviewProvider>
-                              </PartnerChatProvider>
-                            </CommonMemoriesProvider>
+                              </CommonMemoriesProvider>
+                            </PartnerChatProvider>
                           </CapsuleProvider>
                         </StatusCardProvider>
                       </DeviceProvider>

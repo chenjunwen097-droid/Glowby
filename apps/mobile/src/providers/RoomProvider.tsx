@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { getConfiguredAuthClient } from '../auth/authClient';
 import type { RoomAtmosphere } from '../contracts/api';
+import type { DollLightState } from '../theme/tokens';
 import {
   POLAROID_NOTE_MAX_CHARS,
   applyRoomRealtimeEvent,
@@ -24,7 +26,30 @@ import {
 import { unixSecondsToIso } from '../transport/contract';
 import { useAuth } from './AuthProvider';
 import { useCouple } from './CoupleProvider';
+import { useDoll } from './DollProvider';
 import { useGlobalRealtime } from './GlobalRealtimeProvider';
+
+function mapServerDollState(raw: unknown): DollLightState | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (s === 'bedtime') return 'presleep';
+  if (s === 'offline') return 'lost';
+  if (s === 'waiting') return 'idle';
+  if (s === 'night') return 'dnd';
+  if (
+    s === 'home' ||
+    s === 'out' ||
+    s === 'presleep' ||
+    s === 'sleep' ||
+    s === 'miss' ||
+    s === 'lost' ||
+    s === 'idle' ||
+    s === 'dnd'
+  ) {
+    return s;
+  }
+  return null;
+}
 
 function mapRoomPhotoRow(row: Record<string, unknown>, coupleId: string): RoomPrintDto | null {
   const slotIndex = Number(row.wall_slot_index ?? row.slot_index ?? row.slotIndex);
@@ -75,6 +100,7 @@ export interface RoomProviderProps {
 export function RoomProvider({ children }: RoomProviderProps) {
   const { user, tier } = useAuth();
   const { couple, isPaired } = useCouple();
+  const { setPartnerState } = useDoll();
   const { subscribe } = useGlobalRealtime();
 
   const authClient = getConfiguredAuthClient();
@@ -88,6 +114,32 @@ export function RoomProvider({ children }: RoomProviderProps) {
   );
   const [selfInRoom, setSelfInRoom] = useState(false);
   const [warmPulseToken, setWarmPulseToken] = useState(0);
+  const photoUrlCacheRef = useRef<Map<number, string>>(new Map());
+
+  const resolvePrintPhotoUrl = useCallback(
+    async (slotIndex: number) => {
+      if (!liveEnabled || !authClient) return;
+      try {
+        const res = await authClient.apiClient.request<{ url?: string }>({
+          method: 'POST',
+          path: '/api/v1/media/presign',
+          body: { wall_slot_index: slotIndex },
+        });
+        const signedUrl = typeof res?.url === 'string' && res.url.trim() ? res.url.trim() : null;
+        if (!signedUrl) return;
+        photoUrlCacheRef.current.set(slotIndex, signedUrl);
+        setSnapshot((prev) => ({
+          ...prev,
+          prints: prev.prints.map((p) =>
+            p.slotIndex === slotIndex ? { ...p, photoUrl: signedUrl } : p,
+          ),
+        }));
+      } catch {
+        // Keep current cached/placeholder photo on transient failure.
+      }
+    },
+    [liveEnabled, authClient],
+  );
 
   const refreshRoom = useCallback(async () => {
     if (!liveEnabled || !authClient || !couple) return;
@@ -95,10 +147,22 @@ export function RoomProvider({ children }: RoomProviderProps) {
       const data = await authClient.apiClient.request<{
         state?: Record<string, unknown> | null;
         photos?: Array<Record<string, unknown>>;
+        lights?: Array<Record<string, unknown>>;
       }>({
         method: 'GET',
         path: '/api/v1/room',
       });
+      // Hydrate partner doll lamp state from room snapshot.
+      if (Array.isArray(data?.lights) && user) {
+        for (const row of data.lights) {
+          const ownerId = String(row.user_id ?? row.userId ?? '');
+          if (!ownerId || ownerId === user.id) continue;
+          const mappedState = mapServerDollState(row.state);
+          if (mappedState) {
+            setPartnerState(mappedState);
+          }
+        }
+      }
       const stateRow = data?.state ?? null;
       const atmosphere = (
         typeof stateRow?.atmosphere === 'string' ? stateRow.atmosphere : 'warm_lamp'
@@ -116,6 +180,10 @@ export function RoomProvider({ children }: RoomProviderProps) {
         ? data.photos
             .map((row) => mapRoomPhotoRow(row, couple.id))
             .filter((item): item is RoomPrintDto => item !== null)
+            .map((item) => {
+              const cached = photoUrlCacheRef.current.get(item.slotIndex) ?? null;
+              return cached ? { ...item, photoUrl: cached } : item;
+            })
         : [];
       setSnapshot((prev) => ({
         ...prev,
@@ -124,10 +192,15 @@ export function RoomProvider({ children }: RoomProviderProps) {
         lastLampLitAt: lampAt,
         prints,
       }));
+      for (const p of prints) {
+        if (!p.photoUrl) {
+          void resolvePrintPhotoUrl(p.slotIndex);
+        }
+      }
     } catch {
       // Keep current snapshot on transient failure.
     }
-  }, [liveEnabled, authClient, couple]);
+  }, [liveEnabled, authClient, couple, user, setPartnerState, resolvePrintPhotoUrl]);
 
   // Reset room state on identity change so guest sandbox data never migrates on login.
   useEffect(() => {
@@ -143,11 +216,22 @@ export function RoomProvider({ children }: RoomProviderProps) {
     }
   }, [user?.id, tier, liveEnabled, refreshRoom]);
 
-  // Subscribe to `/room/live` compatible events on the shared realtime bus.
+  // Subscribe to `/room/live` compatible events AND `doll_light` updates on the shared realtime bus.
   useEffect(() => {
     return subscribe((event) => {
       if ((event.type as string) === 'resync' && liveEnabled) {
         void refreshRoom();
+        return;
+      }
+      if ((event.type as string) === 'doll_light' && user) {
+        const payload = event.payload as Record<string, unknown> | null;
+        const ownerId = String(payload?.userId ?? payload?.user_id ?? '');
+        if (ownerId && ownerId !== user.id) {
+          const mappedState = mapServerDollState(payload?.state);
+          if (mappedState) {
+            setPartnerState(mappedState);
+          }
+        }
         return;
       }
       if (!event.type.startsWith('room.')) return;
@@ -156,7 +240,7 @@ export function RoomProvider({ children }: RoomProviderProps) {
         setWarmPulseToken((n) => n + 1);
       }
     });
-  }, [subscribe, liveEnabled, refreshRoom]);
+  }, [subscribe, liveEnabled, refreshRoom, user, setPartnerState]);
 
   const enterRoom = useCallback(() => {
     setSelfInRoom(true);
@@ -217,11 +301,48 @@ export function RoomProvider({ children }: RoomProviderProps) {
         authorId: user?.id ?? (isPaired ? 'me' : 'guest-sandbox'),
       });
       if (result.status === 'added' || result.status === 'replaced') {
+        const slotIndex = result.print.slotIndex;
+        if (input.photoUrl) {
+          photoUrlCacheRef.current.set(slotIndex, input.photoUrl);
+        }
         setSnapshot((prev) => ({ ...prev, prints: result.nextPrints }));
+        if (liveEnabled && authClient && input.photoUrl) {
+          const localUri = input.photoUrl;
+          void (async () => {
+            try {
+              const blob = await (await fetch(localUri)).blob();
+              const ext = (localUri.split('?')[0].split('.').pop() ?? 'jpg').toLowerCase();
+              const safeExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
+              const presigned = await authClient.apiClient.request<{
+                object_key?: string;
+                url?: string;
+              }>({
+                method: 'POST',
+                path: '/api/v1/media/presign',
+                body: { kind: 'image', filename: `print.${safeExt}`, size: blob.size },
+              });
+              if (!presigned?.object_key || !presigned?.url) return;
+              const put = await fetch(presigned.url, { method: 'PUT', body: blob });
+              if (!put.ok) return;
+              await authClient.apiClient.request({
+                method: 'POST',
+                path: '/api/v1/room/prints',
+                body: {
+                  wall_slot_index: slotIndex,
+                  source_type: input.sourceType,
+                  photo_object_key: presigned.object_key,
+                  note: input.note ?? '',
+                },
+              });
+            } catch {
+              // Keep optimistic local print visible; next refresh reconciles.
+            }
+          })();
+        }
       }
       return result;
     },
-    [snapshot.prints, user?.id, isPaired],
+    [snapshot.prints, user?.id, isPaired, liveEnabled, authClient],
   );
 
   const removeWallPrint = useCallback(
