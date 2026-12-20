@@ -98,8 +98,10 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
   const [draft, setDraft] = useState<StatusCardDraft | null>(null);
   const photoUrlCacheRef = useRef<Map<string, string>>(new Map());
 
+  const userId = user?.id ?? null;
   const authClient = getConfiguredAuthClient();
-  const liveEnabled = Boolean(authClient && tier === 'paired' && user);
+  const liveEnabled = Boolean(authClient && tier === 'paired' && userId);
+  const prevSessionKeyRef = useRef<string | null>(null);
 
   const resolveCardPhotoUrl = useCallback(
     async (cardId: string, isOwn: boolean) => {
@@ -143,7 +145,7 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
   );
 
   const refreshStatusCards = useCallback(async () => {
-    if (!liveEnabled || !authClient || !user) return;
+    if (!liveEnabled || !authClient || !userId) return;
     try {
       const rows = await authClient.apiClient.request<Array<Record<string, unknown>>>({
         method: 'GET',
@@ -155,7 +157,7 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
       for (const row of rows) {
         const mapped = mapStatusCardRow(row);
         if (!mapped) continue;
-        if (mapped.card.authorId === user.id) {
+        if (mapped.card.authorId === userId) {
           nextMine = mapped;
         } else {
           nextPartner = mapped;
@@ -168,22 +170,27 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
     } catch {
       // Keep current snapshot on transient failure.
     }
-  }, [liveEnabled, authClient, user, applyMappedCard]);
+  }, [liveEnabled, authClient, userId, applyMappedCard]);
 
-  // Clear cards and drafts on auth identity change so guest sandbox never migrates.
+  // Clear cards and drafts only when the actual auth identity or pairing mode
+  // changes (not when `user` gets a new object reference from refreshRelationship).
   useEffect(() => {
-    photoUrlCacheRef.current.clear();
-    setMyCard(null);
-    setPartnerCard(null);
-    setDraft(null);
+    const sessionKey = `${userId ?? ''}:${liveEnabled ? '1' : '0'}`;
+    if (prevSessionKeyRef.current !== sessionKey) {
+      prevSessionKeyRef.current = sessionKey;
+      photoUrlCacheRef.current.clear();
+      setMyCard(null);
+      setPartnerCard(null);
+      setDraft(null);
+    }
     if (liveEnabled) {
       void refreshStatusCards();
     }
-  }, [user?.id, liveEnabled, refreshStatusCards]);
+  }, [userId, liveEnabled, refreshStatusCards]);
 
   // Live partner/self status card updates over WS (`#69`).
   useEffect(() => {
-    if (!liveEnabled || !user) return;
+    if (!liveEnabled || !userId) return;
     return subscribe((event) => {
       if ((event.type as string) === 'resync') {
         void refreshStatusCards();
@@ -194,15 +201,15 @@ export function StatusCardProvider({ children }: StatusCardProviderProps) {
       if (!payload) return;
       const ownerId = String(payload.userId ?? payload.user_id ?? '');
       if (payload.removed === true) {
-        if (ownerId === user.id) setMyCard(null);
+        if (ownerId === userId) setMyCard(null);
         else if (ownerId) setPartnerCard(null);
         return;
       }
       const mapped = mapStatusCardRow(payload);
       if (!mapped) return;
-      applyMappedCard(mapped, mapped.card.authorId === user.id);
+      applyMappedCard(mapped, mapped.card.authorId === userId);
     });
-  }, [liveEnabled, user, subscribe, refreshStatusCards, applyMappedCard]);
+  }, [liveEnabled, userId, subscribe, refreshStatusCards, applyMappedCard]);
 
   const publishCard = useCallback(
     (input: StatusCardDraft): StatusCardDto => {
