@@ -1,6 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from '@jest/globals';
 import {
-  buildLocalRelaySuggestions,
   createConfirmedMediationMessage,
   initialMediationState,
   reduceMediation,
@@ -20,7 +21,7 @@ describe('bilateral mediation state machine (ADR-0002)', () => {
     expect(step.state.phase).toBe('requesting');
     state = step.state;
 
-    const relay = buildLocalRelaySuggestions(state.draft);
+    const relay = { valence: 'tense_or_hurt' as const, gentleDraft: '我想慢慢跟你说。', empathyDraft: '我知道你也不容易，我们慢慢聊。', originalText: state.draft };
     step = reduceMediation(state, { type: 'RELAY_READY', relay });
     expect(step.sendEffect).toBeNull();
     expect(step.state.phase).toBe('choosing');
@@ -62,7 +63,7 @@ describe('bilateral mediation state machine (ADR-0002)', () => {
     const premature = reduceMediation(state, { type: 'CONFIRM_SEND' });
     expect(premature.sendEffect).toBeNull();
 
-    const relay = buildLocalRelaySuggestions(state.draft);
+    const relay = { valence: 'tense_or_hurt' as const, gentleDraft: '我想慢慢跟你说。', empathyDraft: '我知道你也不容易，我们慢慢聊。', originalText: state.draft };
     state = reduceMediation(state, { type: 'RELAY_READY', relay }).state;
     state = reduceMediation(state, { type: 'SELECT_OPTION', optionId: 'empathy' }).state;
     state = reduceMediation(state, {
@@ -87,7 +88,7 @@ describe('bilateral mediation state machine (ADR-0002)', () => {
     state = reduceMediation(state, { type: 'SET_DRAFT', text: '你好' }).state;
     state = reduceMediation(state, {
       type: 'RELAY_READY',
-      relay: buildLocalRelaySuggestions('你好'),
+      relay: { valence: 'warm_or_neutral' as const, gentleDraft: '你好呀', empathyDraft: '你好，今天怎么样？', originalText: '你好' },
     }).state;
     state = reduceMediation(state, { type: 'SELECT_OPTION', optionId: 'original' }).state;
     state = reduceMediation(state, { type: 'UPDATE_OPTION_TEXT', optionId: 'original', text: '   ' }).state;
@@ -116,13 +117,10 @@ describe('bilateral mediation state machine (ADR-0002)', () => {
     expect(canEditMessage(msg, 'me', nowMs + 15 * 60 * 1000 + 1)).toBe(false);
   });
 
-  test('local relay keeps same-person perspective and never outputs numeric scores', () => {
-    const relay = buildLocalRelaySuggestions('你总是忽略我，真的很烦');
-    expect(relay.gentleDraft.length).toBeGreaterThan(0);
-    expect(relay.empathyDraft.length).toBeGreaterThan(0);
-    expect(relay.originalText).toBe('你总是忽略我，真的很烦');
-    expect(relay.gentleDraft).not.toMatch(/\d+\s*%|分/);
-    expect(relay.empathyDraft).not.toMatch(/\d+\s*%|分/);
-    expect(['warm_or_neutral', 'tense_or_hurt', 'harsh_or_blaming']).toContain(relay.valence);
+  test('mediation screen requests real backend relay, never local template polish', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, '..', 'app/mediation.tsx'), 'utf8');
+    expect(source).toContain('polishRelay');
+    expect(source).not.toContain('buildLocalRelaySuggestions');
+    expect(source).not.toContain('本机预览润色');
   });
 });

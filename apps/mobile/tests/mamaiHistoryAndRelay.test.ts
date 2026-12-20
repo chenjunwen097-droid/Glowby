@@ -44,12 +44,17 @@ describe('createMaMaiHistoryAndRelayClient (#70)', () => {
     const calls: ApiRequestOptions[] = [];
     const api = createFakeApi((opts) => {
       calls.push(opts);
-      return { content: '我想和你温柔地聊聊这件事。', client_request_id: 'relay-1' };
+      return {
+        valence: 'tense_or_hurt',
+        gentle_draft: '我现在很难受，想慢慢跟你说。',
+        empathy_draft: '我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？',
+        client_request_id: 'relay-1',
+      };
     });
 
     const client = createMaMaiHistoryAndRelayClient(api);
     const res = await client.polishRelay({
-      content: '你每次都这样！',
+      content: '我好难受，我恨你',
       clientRequestId: 'relay-1',
     });
     expect(calls[0]).toMatchObject({
@@ -57,10 +62,13 @@ describe('createMaMaiHistoryAndRelayClient (#70)', () => {
       path: '/api/v1/mamai/bilateral-relay',
       idempotent: true,
       idempotencyKey: 'relay-1',
-      body: { content: '你每次都这样！', client_request_id: 'relay-1' },
+      body: { content: '我好难受，我恨你', client_request_id: 'relay-1' },
     });
     expect(res).toEqual({
-      text: '我想和你温柔地聊聊这件事。',
+      text: '我现在很难受，想慢慢跟你说。',
+      gentleDraft: '我现在很难受，想慢慢跟你说。',
+      empathyDraft: '我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？',
+      valence: 'tense_or_hurt',
       clientRequestId: 'relay-1',
       safetyCard: false,
     });

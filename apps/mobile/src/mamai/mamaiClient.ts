@@ -268,7 +268,11 @@ export interface MaMaiHistoryEntry {
 }
 
 export interface MaMaiRelayResult {
+  /** Gentle draft, kept as `text` for older callers. */
   text: string;
+  gentleDraft: string;
+  empathyDraft: string;
+  valence: 'warm_or_neutral' | 'tense_or_hurt' | 'harsh_or_blaming' | null;
   clientRequestId: string;
   safetyCard: boolean;
 }
@@ -335,16 +339,32 @@ export function createMaMaiHistoryAndRelayClient(
         idempotent: true,
         idempotencyKey: clientRequestId,
       });
+      const safetyCard = data?.type === 'support' || data?.safety_card === true;
+      const gentleDraft =
+        typeof data?.gentle_draft === 'string'
+          ? data.gentle_draft.trim()
+          : typeof data?.content === 'string'
+            ? data.content.trim()
+            : '';
+      const empathyDraft =
+        typeof data?.empathy_draft === 'string' ? data.empathy_draft.trim() : '';
+      if (!safetyCard && (!gentleDraft || !empathyDraft)) {
+        // Never surface empty/template options as if MaMai rewrote the text.
+        throw new Error('MaMai relay returned no drafts');
+      }
       return {
-        text:
-          typeof data?.content === 'string'
-            ? data.content
-            : typeof data?.text === 'string'
-              ? data.text
-              : '',
+        text: gentleDraft,
+        gentleDraft,
+        empathyDraft,
+        valence:
+          data?.valence === 'warm_or_neutral' ||
+          data?.valence === 'tense_or_hurt' ||
+          data?.valence === 'harsh_or_blaming'
+            ? data.valence
+            : null,
         clientRequestId:
           typeof data?.client_request_id === 'string' ? data.client_request_id : clientRequestId,
-        safetyCard: data?.type === 'support' || data?.safety_card === true,
+        safetyCard,
       };
     },
   };
