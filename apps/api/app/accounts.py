@@ -76,10 +76,14 @@ def auth(action,data,ip,after_commit):
         if purpose=='verify':
             if user and user['email_verified_at']: return result
             if user:
-                # Unverified re-registration: the newly typed password/nickname
-                # replace the abandoned first attempt (AUDIT-08 F-3), otherwise
-                # verification succeeds but login with the new password fails.
-                run('update users set password_hash=?,nickname=? where email=? and email_verified_at is null',password(data['password']),data.get('nickname','')[:48],email)
+                # Unverified re-registration only resends the code; it must
+                # not overwrite password/nickname. Otherwise anyone could
+                # re-register a victim's unverified email with their own
+                # password and own the account once the victim enters the
+                # freshest emailed code (account pre-hijack). A user who
+                # forgot the first password verifies first, then resets it
+                # via forgot/reset, which proves mailbox ownership.
+                check(isinstance(data['password'],str) and 8<=len(data['password'])<=256)
             else:
                 run('insert into users(id,email,password_hash,nickname) values(?,?,?,?)',uid(),email,password(data['password']),data.get('nickname','')[:48])
         elif not user: return result
