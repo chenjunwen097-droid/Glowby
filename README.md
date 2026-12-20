@@ -1,6 +1,6 @@
 # Glowby
 
-![Glowby 沉浸房间封面](apps/mobile/assets/room/room-overview-cover.webp)
+![Glowby 封面](docs/assets/glowby-cover.png)
 
 **Glowby** 是一款面向异地恋情侣的情感陪伴与沟通协同应用（Android 首发），并预留 ESP32-S3 智能玩偶硬件扩展。它不做亲密度打分、不做在线/已读监控，而是用克制的光效、封存的信件和一位 AI 助手「麦麦（MaMai）」，帮两个人把话说得更温和、把想念传得更具体。
 
