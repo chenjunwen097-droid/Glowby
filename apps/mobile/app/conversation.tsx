@@ -93,6 +93,10 @@ export default function ConversationScreen() {
     replaceMessage,
     refreshMessages,
     sendTextMessage,
+    sendMediaMessage,
+    editMessageLive,
+    recallMessageLive,
+    favoriteMessageLive,
     sendBilateralInviteMessage,
   } = usePartnerChat();
   const isLive = Boolean(process.env.EXPO_PUBLIC_API_BASE_URL?.trim() && tier === 'paired' && couple);
@@ -147,6 +151,14 @@ export default function ConversationScreen() {
         setNotice('已超过 15 分钟编辑时限，这条消息不能再编辑。');
       } else {
         replaceMessage(edited);
+        if (isLive && !editingTarget.id.startsWith('local-')) {
+          void editMessageLive(editingTarget.id, text).then((ok) => {
+            if (!ok) {
+              replaceMessage(editingTarget);
+              setNotice('编辑同步失败，已恢复原消息，请稍后重试。');
+            }
+          });
+        }
         setNotice(null);
       }
       setEditingTarget(null);
@@ -180,13 +192,28 @@ export default function ConversationScreen() {
   };
 
   const handleSendVoice = (voice: ComposerVoiceResult) => {
+    const durationSec = Math.max(1, Math.round(voice.durationMs / 1000));
+    const replyToId = quoteTarget?.id ?? null;
+    if (isLive) {
+      setNotice('语音发送中…');
+      void sendMediaMessage({
+        kind: 'voice',
+        uri: voice.uri,
+        durationSec,
+        replyToId,
+      }).then((ok) => {
+        setNotice(ok ? null : '语音上传或发送失败，请稍后重试。');
+      });
+      setQuoteTarget(null);
+      return;
+    }
     appendMessage({
       ...baseMessage(),
       id: nextLocalId('local-voice'),
       messageType: 'voice',
       content: null,
       mediaUrl: voice.uri,
-      voiceDurationSec: Math.max(1, Math.round(voice.durationMs / 1000)),
+      voiceDurationSec: durationSec,
       transcript: null,
     });
     setQuoteTarget(null);
@@ -239,10 +266,30 @@ export default function ConversationScreen() {
       if (!asset?.uri) {
         return;
       }
+      const kind = asset.type === 'video' ? 'video' : 'image';
+      const replyToId = quoteTarget?.id ?? null;
+      if (isLive) {
+        setNotice(kind === 'video' ? '视频发送中…' : '图片发送中…');
+        void sendMediaMessage({
+          kind,
+          uri: asset.uri,
+          filename: asset.fileName ?? undefined,
+          durationSec:
+            kind === 'video' && typeof asset.duration === 'number'
+              ? Math.max(1, Math.min(60, Math.round(asset.duration / 1000)))
+              : undefined,
+          fileSizeBytes: asset.fileSize ?? null,
+          replyToId,
+        }).then((ok) => {
+          setNotice(ok ? null : '媒体上传或发送失败，请稍后重试。');
+        });
+        setQuoteTarget(null);
+        return;
+      }
       appendMessage({
         ...baseMessage(),
         id: nextLocalId('local-media'),
-        messageType: asset.type === 'video' ? 'video' : 'image',
+        messageType: kind,
         content: null,
         mediaUrl: asset.uri,
       });
@@ -269,6 +316,21 @@ export default function ConversationScreen() {
       const maxBytes = 20 * 1024 * 1024;
       if (typeof asset.size === 'number' && asset.size > maxBytes) {
         setNotice('文件超过 20 MB 上限，请压缩后再发送。');
+        return;
+      }
+      const replyToId = quoteTarget?.id ?? null;
+      if (isLive) {
+        setNotice('文件发送中…');
+        void sendMediaMessage({
+          kind: 'file',
+          uri: asset.uri,
+          filename: asset.name,
+          fileSizeBytes: asset.size ?? null,
+          replyToId,
+        }).then((ok) => {
+          setNotice(ok ? null : '文件上传或发送失败，请稍后重试。');
+        });
+        setQuoteTarget(null);
         return;
       }
       appendMessage({
@@ -345,14 +407,33 @@ export default function ConversationScreen() {
         setEditingTarget(message);
         setDraft(message.content ?? '');
         break;
-      case 'favorite':
-        replaceMessage(toggleFavoriteMessage(message, now));
+      case 'favorite': {
+        const nextFav = toggleFavoriteMessage(message, now);
+        const enableFav = !message.favoriteAt;
+        replaceMessage(nextFav);
+        if (isLive && !message.id.startsWith('local-')) {
+          void favoriteMessageLive(message.id, enableFav).then((ok) => {
+            if (!ok) {
+              replaceMessage(message);
+              setNotice('收藏同步失败，请稍后重试。');
+            }
+          });
+        }
         setNotice(message.favoriteAt ? '已取消收藏。' : '已收藏到共同回忆。');
         break;
+      }
       case 'recall': {
         const recalled = recallMessage(message, viewerId, now);
         if (recalled) {
           replaceMessage(recalled);
+          if (isLive && !message.id.startsWith('local-')) {
+            void recallMessageLive(message.id).then((ok) => {
+              if (!ok) {
+                replaceMessage(message);
+                setNotice('撤回同步失败，请稍后重试。');
+              }
+            });
+          }
           setNotice(null);
         } else {
           setNotice(
