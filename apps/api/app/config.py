@@ -10,6 +10,12 @@ def validate(env):
         raise RuntimeError("JWT_SECRET must be a random secret of at least 32 characters")
     if env.get("DEV_CODES", "0") != "0":
         raise RuntimeError("DEV_CODES must be 0 in production")
+    # Unauthenticated debug surfaces must never ride along into production:
+    # DOLL_GUEST_DEBUG exposes device control/alerts without login, and
+    # TIMEMATE_CORS_DEV opens wildcard CORS. Refuse to start if either is on.
+    for field in ("DOLL_GUEST_DEBUG", "TIMEMATE_CORS_DEV"):
+        if env.get(field, "").strip().lower() in ("1", "true", "yes", "on"):
+            raise RuntimeError(f"{field} must be off in production")
     for field in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "DATABASE_URL"):
         if not env.get(field, "").strip():
             raise RuntimeError(f"{field} required in production")

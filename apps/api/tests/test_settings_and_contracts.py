@@ -30,6 +30,34 @@ class SettingsAndContractsTest(unittest.TestCase):
         )
         validate(env)  # 不抛错即通过
 
+    def _valid_production_env(self) -> dict:
+        return {
+            "ENVIRONMENT": "production",
+            "JWT_SECRET": "x7Kp9Qm2WzR4vN8bT5yH3jF6dS1aGcLe",
+            "DATABASE_URL": "postgresql://u:p@db:5432/timemate",
+            "SMTP_HOST": "smtp.example.com",
+            "SMTP_USER": "noreply@example.com",
+            "SMTP_PASSWORD": "smtp-secret",
+            "S3_PUBLIC_ENDPOINT": "https://media.example.org",
+        }
+
+    def test_production_rejects_guest_debug_and_dev_cors(self) -> None:
+        for key in ("DOLL_GUEST_DEBUG", "TIMEMATE_CORS_DEV"):
+            for value in ("1", "true", "yes", "on"):
+                env = self._valid_production_env()
+                env[key] = value
+                with self.assertRaises(RuntimeError, msg=f"{key}={value}"):
+                    validate(env)
+
+    def test_production_allows_debug_switches_off(self) -> None:
+        env = self._valid_production_env()
+        env.update(DOLL_GUEST_DEBUG="0", TIMEMATE_CORS_DEV="false")
+        validate(env)  # 不抛错即通过
+
+    def test_non_production_allows_guest_debug(self) -> None:
+        validate({"ENVIRONMENT": "test", "DOLL_GUEST_DEBUG": "1",
+                  "TIMEMATE_CORS_DEV": "1"})
+
     def test_health_dependencies_contract(self) -> None:
         # spec §401: database / object_storage 均返回 ready（Redis 已移除，口径待定）
         import os

@@ -34,16 +34,20 @@ def guest_doll(path, d):
         slots = [r['slot'] for r in rows(
             'select slot from doll_bindings where couple_id=? and slot in (?,?)',
             binding['couple_id'], 'A', 'B')]
-        published = get_default_bridge().publish_breathing(
+        bridge = get_default_bridge()
+        published = bridge.publish_breathing(
             binding['couple_id'], slots, d['active'])
-        return dict(active=d['active'], published=published)
+        return dict(active=d['active'], published=published,
+                    **bridge.degraded_fields())
 
     if path == 'recording' and d is not None:
         check(isinstance(d.get('active'), bool), 400)
         binding = check(debug_binding(), 409, 'Bind a device first')
-        published = get_default_bridge().publish_recording(
+        bridge = get_default_bridge()
+        published = bridge.publish_recording(
             binding['couple_id'], binding['slot'], d['active'])
-        return dict(active=d['active'], published=published)
+        return dict(active=d['active'], published=published,
+                    **bridge.degraded_fields())
 
     if path == 'conflict-alerts' and d is None:
         binding = debug_binding()
