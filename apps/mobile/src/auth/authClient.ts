@@ -22,6 +22,12 @@ export interface AuthSession {
   userId: string;
 }
 
+export interface RelationshipPartnerState {
+  id: string;
+  nickname: string;
+  avatarKey?: string | null;
+}
+
 export interface RelationshipState {
   coupleId: string;
   unlinkedAt: string | null;
@@ -29,6 +35,7 @@ export interface RelationshipState {
   monitoringConsentAt: string | null;
   partnerMonitoringConsentAt: string | null;
   undo: boolean;
+  partner?: RelationshipPartnerState | null;
 }
 
 export interface MeResult {
@@ -116,7 +123,19 @@ function toRelationship(data: unknown): RelationshipState {
     monitoringConsentAt: number | null;
     partnerMonitoringConsentAt?: number | null;
     undo: number | boolean;
+    partner?: { id?: string; nickname?: string; avatarKey?: string | null } | null;
   }>(data);
+  const partner =
+    rel.partner && typeof rel.partner.id === 'string' && rel.partner.id.trim()
+      ? {
+          id: rel.partner.id.trim(),
+          nickname:
+            typeof rel.partner.nickname === 'string' && rel.partner.nickname.trim()
+              ? rel.partner.nickname.trim()
+              : 'TA',
+          avatarKey: rel.partner.avatarKey ?? null,
+        }
+      : null;
   return {
     coupleId: rel.coupleId,
     unlinkedAt: unixSecondsToIso(rel.unlinkedAt),
@@ -124,14 +143,13 @@ function toRelationship(data: unknown): RelationshipState {
     monitoringConsentAt: unixSecondsToIso(rel.monitoringConsentAt),
     partnerMonitoringConsentAt: unixSecondsToIso(rel.partnerMonitoringConsentAt ?? null),
     undo: rel.undo === true || rel.undo === 1,
+    ...(partner ? { partner } : {}),
   };
 }
 
 /**
- * Maps a backend relationship onto the existing CoupleInfo UI shape.
- * The backend relationship payload carries no partner profile, so partner
- * fields are preserved from the previous value when available and left
- * neutral otherwise (never fabricated as a real partner identity).
+ * Maps a backend relationship onto the existing CoupleInfo UI shape,
+ * preferring the server's partner profile when provided.
  */
 export function relationshipToCoupleInfo(
   relationship: RelationshipState,
@@ -140,8 +158,8 @@ export function relationshipToCoupleInfo(
   const cooling = relationship.unlinkedAt !== null;
   return {
     id: relationship.coupleId,
-    partnerId: previous?.partnerId ?? '',
-    partnerNickname: previous?.partnerNickname ?? 'TA',
+    partnerId: relationship.partner?.id || previous?.partnerId || '',
+    partnerNickname: relationship.partner?.nickname || previous?.partnerNickname || 'TA',
     partnerAvatarUrl: previous?.partnerAvatarUrl ?? null,
     myMonitoringConsentAt: relationship.monitoringConsentAt,
     partnerMonitoringConsentAt: relationship.partnerMonitoringConsentAt,

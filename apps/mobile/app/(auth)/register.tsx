@@ -95,27 +95,10 @@ export default function RegisterScreen() {
       const session = await client.verify(trimmedEmail, code.trim());
       await client.persistSession(session);
       const me = await client.me();
-      let user = me.user;
-      let relationship = me.relationship;
-      if (!user.vocalEmotionEnabled) {
-        try {
-          const updated = await client.updateProfile({ vocalEmotionEnabled: true });
-          user = updated.user;
-        } catch {
-          // Non-blocking.
-        }
-      }
-      if (relationship && !relationship.monitoringConsentAt) {
-        try {
-          relationship = await client.setMonitoringConsent(true);
-        } catch {
-          // Non-blocking.
-        }
-      }
       await signIn(
-        user,
+        me.user,
         session.tokens,
-        relationship ? relationshipToCoupleInfo(relationship) : null,
+        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
     } catch (err) {

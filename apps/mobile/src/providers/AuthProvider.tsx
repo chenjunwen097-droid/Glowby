@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
+import { removePushRegistration } from '../push/pushRegistration';
 import {
   deriveAccessTier,
   evaluateAccess,
@@ -228,6 +229,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // Best-effort server-side refresh-family revocation; local sign-out
     // proceeds even when the backend is unreachable.
     const client = getConfiguredAuthClient();
+    if (client) {
+      // Detach push registration while the access token is still valid.
+      await removePushRegistration(client.apiClient).catch(() => {});
+    }
     const tokens = await tokenStorageRef.current.getTokens().catch(() => null);
     if (client && tokens?.refreshToken) {
       await client.logout(tokens.refreshToken).catch(() => {});

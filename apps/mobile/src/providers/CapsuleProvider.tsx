@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getConfiguredAuthClient } from '../auth/authClient';
+import type { EmotionKey } from '../assets/placeholderSpec';
 import {
   canCancelScheduledCapsule,
   createCapsuleFromDraft,
@@ -17,7 +18,49 @@ import {
   type CapsuleRecord,
 } from '../state/capsule';
 import { buildCapsuleMessageBody } from '../state/capsuleSend';
+import { unixSecondsToIso } from '../transport/contract';
 import { useAuth } from './AuthProvider';
+
+function mapServerCapsuleRow(
+  row: Record<string, unknown>,
+  viewerId: string,
+  partnerLabel: string,
+): CapsuleRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const senderId = String(row.sender_id ?? row.senderId ?? '');
+  if (!id || !senderId) return null;
+  const toIso = (val: unknown): string | null => {
+    if (typeof val === 'number') return unixSecondsToIso(val);
+    if (typeof val === 'string' && val.trim()) return val;
+    return null;
+  };
+  const createdAt = toIso(row.created_at ?? row.createdAt) ?? new Date().toISOString();
+  const isSent = senderId === viewerId;
+  const emotionRaw = row.capsule_emotion ?? row.capsuleEmotion;
+  const audioDurRaw = row.capsule_audio_duration_sec ?? row.capsuleAudioDurationSec;
+  return {
+    id,
+    senderId,
+    recipientId: String(row.recipient_id ?? row.recipientId ?? ''),
+    direction: isSent ? 'sent' : 'received',
+    senderLabel: isSent ? '我' : partnerLabel,
+    emotion: typeof emotionRaw === 'string' ? (emotionRaw as EmotionKey) : null,
+    content: typeof row.content === 'string' ? row.content : null,
+    audioUrl: null,
+    audioDurationSec: typeof audioDurRaw === 'number' ? audioDurRaw : null,
+    transcript:
+      typeof (row.capsule_transcript ?? row.capsuleTranscript) === 'string'
+        ? String(row.capsule_transcript ?? row.capsuleTranscript)
+        : null,
+    scheduledDeliverAt: toIso(row.scheduled_deliver_at ?? row.scheduledDeliverAt),
+    deliveredAt: toIso(row.delivered_at ?? row.deliveredAt),
+    capsuleOpenedAt: toIso(row.capsule_opened_at ?? row.capsuleOpenedAt),
+    capsuleArchivedAt: toIso(row.capsule_archived_at ?? row.capsuleArchivedAt),
+    createdAt,
+    isWelcomeDemo: false,
+    isLocalSimulated: false,
+  };
+}
 
 export interface CapsuleContextValue {
   capsules: CapsuleRecord[];
@@ -43,11 +86,57 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
   );
   const [draft, setDraft] = useState<CapsuleDraft | null>(null);
 
-  // Welcome demo capsule is strictly guest-only (`#69`); never seed for paired accounts.
+  // Welcome demo capsule is strictly guest-only (`#69`); paired accounts hydrate from backend.
   useEffect(() => {
-    setCapsules(tier === 'guest' ? [createWelcomeDemoCapsule()] : []);
     setDraft(null);
-  }, [user?.id, tier]);
+    if (tier === 'guest') {
+      setCapsules([createWelcomeDemoCapsule()]);
+      return;
+    }
+    setCapsules([]);
+    const authClient = getConfiguredAuthClient();
+    if (tier !== 'paired' || !authClient || !user) return;
+    let cancelled = false;
+    const partnerLabel = couple?.partnerNickname?.trim() || 'TA';
+    void Promise.all([
+      authClient.apiClient
+        .request<Array<Record<string, unknown>>>({
+          method: 'GET',
+          path: '/api/v1/messages?limit=100',
+        })
+        .catch(() => []),
+      authClient.apiClient
+        .request<Array<Record<string, unknown>>>({
+          method: 'GET',
+          path: '/api/v1/capsules/pending',
+        })
+        .catch(() => []),
+    ]).then(([msgRows, pendingRows]) => {
+      if (cancelled) return;
+      const byId = new Map<string, CapsuleRecord>();
+      if (Array.isArray(msgRows)) {
+        for (const row of msgRows) {
+          const type = row.message_type ?? row.messageType;
+          if (type !== 'capsule') continue;
+          const mapped = mapServerCapsuleRow(row, user.id, partnerLabel);
+          if (mapped) byId.set(mapped.id, mapped);
+        }
+      }
+      if (Array.isArray(pendingRows)) {
+        for (const row of pendingRows) {
+          const mapped = mapServerCapsuleRow(row, user.id, partnerLabel);
+          if (mapped) byId.set(mapped.id, mapped);
+        }
+      }
+      const hydrated = Array.from(byId.values()).sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      );
+      setCapsules(hydrated);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, tier, couple?.partnerNickname]);
 
   const sendDraft = useCallback(
     async (input?: CapsuleDraft): Promise<CapsuleRecord | null> => {
@@ -82,6 +171,7 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
             if (!put.ok) return null;
             audioObjectKey = presigned.object_key;
           }
+          const idempotencyKey = `cap-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
           const created = await authClient.apiClient.request<{
             id?: string;
             delivered_at?: number | null;
@@ -89,6 +179,8 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
           }>({
             method: 'POST',
             path: '/api/v1/messages',
+            idempotent: true,
+            idempotencyKey,
             body: buildCapsuleMessageBody(targetDraft, audioObjectKey),
           });
           if (!created?.id) return null;
@@ -129,6 +221,7 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
     (capsuleId: string) => {
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
+      const target = capsules.find((item) => item.id === capsuleId);
       setCapsules((prev) =>
         prev.map((item) => {
           if (item.id !== capsuleId) return item;
@@ -143,24 +236,64 @@ export function CapsuleProvider({ children }: CapsuleProviderProps) {
           };
         }),
       );
+      const authClient = getConfiguredAuthClient();
+      if (
+        tier === 'paired' &&
+        authClient &&
+        target &&
+        !target.isLocalSimulated &&
+        !target.isWelcomeDemo
+      ) {
+        void authClient.apiClient
+          .request({
+            method: 'POST',
+            path: `/api/v1/messages/${encodeURIComponent(capsuleId)}/open`,
+            body: {},
+          })
+          .catch(() => {
+            // Keep optimistic opened state; next refresh reconciles.
+          });
+      }
     },
-    [tier, guestSandbox],
+    [capsules, tier, guestSandbox],
   );
 
-  const archiveCapsule = useCallback((capsuleId: string) => {
-    const nowIso = new Date().toISOString();
-    setCapsules((prev) =>
-      prev.map((item) => {
-        if (item.id !== capsuleId || item.capsuleOpenedAt === null) {
-          return item;
-        }
-        return {
-          ...item,
-          capsuleArchivedAt: item.capsuleArchivedAt ?? nowIso,
-        };
-      }),
-    );
-  }, []);
+  const archiveCapsule = useCallback(
+    (capsuleId: string) => {
+      const nowIso = new Date().toISOString();
+      const target = capsules.find((item) => item.id === capsuleId);
+      setCapsules((prev) =>
+        prev.map((item) => {
+          if (item.id !== capsuleId || item.capsuleOpenedAt === null) {
+            return item;
+          }
+          return {
+            ...item,
+            capsuleArchivedAt: item.capsuleArchivedAt ?? nowIso,
+          };
+        }),
+      );
+      const authClient = getConfiguredAuthClient();
+      if (
+        tier === 'paired' &&
+        authClient &&
+        target &&
+        !target.isLocalSimulated &&
+        !target.isWelcomeDemo
+      ) {
+        void authClient.apiClient
+          .request({
+            method: 'POST',
+            path: `/api/v1/messages/${encodeURIComponent(capsuleId)}/archive`,
+            body: { enabled: true },
+          })
+          .catch(() => {
+            // Non-fatal; next refresh reconciles.
+          });
+      }
+    },
+    [capsules, tier],
+  );
 
   const cancelScheduledCapsule = useCallback(
     (capsuleId: string): boolean => {

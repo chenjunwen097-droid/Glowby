@@ -301,6 +301,59 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
       if (generation !== accountGenerationRef.current) {
         return;
       }
+      if (envelope.type === 'review.share_invited') {
+        const payload = (envelope.payload ?? {}) as { review_id?: string; reviewId?: string };
+        const reviewId = payload.reviewId ?? payload.review_id;
+        if (reviewId) {
+          setPendingShareInviteId(reviewId);
+        }
+        return;
+      }
+      if (envelope.type === 'review.share_accepted') {
+        const payload = (envelope.payload ?? {}) as { review_id?: string; reviewId?: string };
+        const reviewId = payload.reviewId ?? payload.review_id;
+        if (reviewId) {
+          setPendingShareInviteId(null);
+          setRealReviewDetails((prev) =>
+            prev.map((item) =>
+              item.id === reviewId
+                ? {
+                    ...item,
+                    visibility: 'shared',
+                    share: {
+                      ...item.share,
+                      status: 'accepted',
+                      canViewDualSeries: item.sufficientEvidence,
+                    },
+                  }
+                : item,
+            ),
+          );
+        }
+        return;
+      }
+      if (envelope.type === 'review.visibility_changed') {
+        const payload = (envelope.payload ?? {}) as {
+          review_id?: string;
+          reviewId?: string;
+          visibility?: string;
+        };
+        const reviewId = payload.reviewId ?? payload.review_id;
+        if (reviewId && payload.visibility === 'private') {
+          setRealReviewDetails((prev) =>
+            prev.map((item) =>
+              item.id === reviewId
+                ? {
+                    ...item,
+                    visibility: 'private',
+                    share: { ...item.share, status: 'revoked', canViewDualSeries: false },
+                  }
+                : item,
+            ),
+          );
+        }
+        return;
+      }
       if (guardStatus !== 'active') {
         return;
       }
@@ -340,46 +393,6 @@ export function GuardReviewProvider({ children }: { children: ReactNode }) {
           evaluationId: evalId,
           partnerName,
         });
-      } else if (envelope.type === 'review.share_invited') {
-        const payload = (envelope.payload ?? {}) as { review_id?: string };
-        if (payload.review_id) {
-          setPendingShareInviteId(payload.review_id);
-        }
-      } else if (envelope.type === 'review.share_accepted') {
-        const payload = (envelope.payload ?? {}) as { review_id?: string };
-        if (payload.review_id) {
-          setPendingShareInviteId(null);
-          setRealReviewDetails((prev) =>
-            prev.map((item) =>
-              item.id === payload.review_id
-                ? {
-                    ...item,
-                    visibility: 'shared',
-                    share: {
-                      ...item.share,
-                      status: 'accepted',
-                      canViewDualSeries: item.sufficientEvidence,
-                    },
-                  }
-                : item,
-            ),
-          );
-        }
-      } else if (envelope.type === 'review.visibility_changed') {
-        const payload = (envelope.payload ?? {}) as { review_id?: string; visibility?: string };
-        if (payload.review_id && payload.visibility === 'private') {
-          setRealReviewDetails((prev) =>
-            prev.map((item) =>
-              item.id === payload.review_id
-                ? {
-                    ...item,
-                    visibility: 'private',
-                    share: { ...item.share, status: 'revoked', canViewDualSeries: false },
-                  }
-                : item,
-            ),
-          );
-        }
       }
     });
   }, [subscribe, guardStatus, partnerName, user?.id]);

@@ -49,6 +49,7 @@ export default function ConflictReviewScreen() {
 
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
   const [icebreakerDrafts, setIcebreakerDrafts] = useState<Record<string, string>>({});
+  const [generating, setGenerating] = useState(false);
 
   if (tier !== 'paired') {
     return (
@@ -70,7 +71,6 @@ export default function ConflictReviewScreen() {
     );
   }
 
-  const [generating, setGenerating] = useState(false);
   const handleGenerate = async () => {
     if (generating) return;
     setGenerating(true);

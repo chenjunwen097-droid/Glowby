@@ -62,28 +62,12 @@ export default function LoginScreen() {
       const session = await client.login(trimmedEmail, password);
       await client.persistSession(session);
       const me = await client.me();
-      // Best-effort sync of the onboarding privacy & guard consent agreed above.
-      let user = me.user;
-      let relationship = me.relationship;
-      if (!user.vocalEmotionEnabled) {
-        try {
-          const updated = await client.updateProfile({ vocalEmotionEnabled: true });
-          user = updated.user;
-        } catch {
-          // Non-blocking: user can still adjust later in settings.
-        }
-      }
-      if (relationship && !relationship.monitoringConsentAt) {
-        try {
-          relationship = await client.setMonitoringConsent(true);
-        } catch {
-          // Non-blocking.
-        }
-      }
+      // Preserve the user's explicit toggle choices on sign-in (never silently
+      // re-enable guard or vocal emotion after they turned them off).
       await signIn(
-        user,
+        me.user,
         session.tokens,
-        relationship ? relationshipToCoupleInfo(relationship) : null,
+        me.relationship ? relationshipToCoupleInfo(me.relationship) : null,
       );
       router.replace((safeNext ?? '/(tabs)') as never);
     } catch (err) {
