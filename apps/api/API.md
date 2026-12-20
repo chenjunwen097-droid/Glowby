@@ -6,7 +6,7 @@
 
 | 请求 | 输入 | 成功结果 |
 |---|---|---|
-| POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code。未验证邮箱重注册语义：若该邮箱已注册但尚未验证，再次 register 会以本次提交的 password/nickname 覆盖未验证账号并重发验证码（验证码证明邮箱所有权后才生效）；已验证邮箱重注册不改变原密码、仅返回 accepted |
+| POST auth/register、forgot | email，注册时另传 password（8–256 字符）、可选 nickname | accepted 布尔值。仅本机开发模式可能包含 dev_code。未验证邮箱重注册语义：若该邮箱已注册但尚未验证，再次 register 只重发验证码，不覆盖首次注册的 password/nickname（防止他人抢先改密预劫持账号）；忘记首次密码时先凭验证码完成验证，再走 forgot/reset 重置。已验证邮箱重注册同样不改变原密码、仅返回 accepted 且不发信 |
 | POST auth/verify、login、reset、refresh | verify 用 email 和 code；login 用 email 和 password；reset 用 email、code、password（未验证邮箱也可凭码重置并完成验证）；refresh 用 refresh_token | access_token、refresh_token、user_id 字符串。刷新并发时第二次请求 409 |
 | GET 或 POST me | 可改 nickname（1–48 字符）、avatar_key（字符串或 null）、gender（female/male/other 或 null）、vocal_emotion_enabled、room_copresence_enabled（布尔值） | user 含 id、email、nickname、avatar_key、gender、两个开关 0/1。relationship 为关系对象或 null |
 | GET me/export | 可选 limit（1–500，默认 100）、offset，应用于 messages、private_chat、media | user、messages（本人发送，未拆胶囊仍隐藏）、private_chat、preferences、status、media（对象键列表）。不包含原始文件 |
