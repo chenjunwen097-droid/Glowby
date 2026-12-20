@@ -173,7 +173,21 @@ export default function DollLightScreen() {
     if (state === 'miss') {
       if (next.missPulseActive) {
         triggerWarmScatter();
-        setNotice('已触发 8 秒双脉想念灯语');
+        if (isLivePaired) {
+          const authClient = getConfiguredAuthClient();
+          if (authClient) {
+            void authClient.apiClient
+              .request({
+                method: 'POST',
+                path: '/api/v1/doll/light',
+                body: { state: 'miss', brightness_percent: brightnessPercent },
+              })
+              .then(() => setNotice('已向 TA 发送想念双脉灯语'))
+              .catch(() => setNotice('想念发送失败，请检查网络后重试'));
+            return;
+          }
+        }
+        setNotice('已触发 8 秒双脉想念灯语（本机演示）');
       } else {
         // 守夜中想念寄存，关守夜后补呈现，不当场丢弃。
         setNotice('守夜中：想念已寄存，关闭守夜后补呈现双脉');

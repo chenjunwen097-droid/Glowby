@@ -18,6 +18,7 @@ import {
 } from '../state/commonMemories';
 import { useAuth } from './AuthProvider';
 import { useCapsules } from './CapsuleProvider';
+import { usePartnerChat } from './PartnerChatProvider';
 import { useStatusCards } from './StatusCardProvider';
 
 export interface CommonMemoriesContextValue {
@@ -37,16 +38,35 @@ export function CommonMemoriesProvider({ children }: CommonMemoriesProviderProps
   const { user, tier } = useAuth();
   const { myCard, partnerCard } = useStatusCards();
   const { capsules } = useCapsules();
+  const { messages: partnerMessages, partnerName, viewerId } = usePartnerChat();
 
-  const [favoriteMessages, setFavoriteMessages] = useState<FavoriteMessageInput[]>(() =>
+  const [demoFavorites, setDemoFavorites] = useState<FavoriteMessageInput[]>(() =>
     tier === 'guest' ? createDemoFavoriteMessages() : [],
   );
   const [removedMemoryIds, setRemovedMemoryIds] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setRemovedMemoryIds({});
-    setFavoriteMessages(tier === 'guest' ? createDemoFavoriteMessages() : []);
+    setDemoFavorites(tier === 'guest' ? createDemoFavoriteMessages() : []);
   }, [user?.id, tier]);
+
+  // For paired accounts, derive favorites directly from the live shared partner chat timeline
+  // so favoriting a message immediately reflects in Common Memories and persists across restarts.
+  const favoriteMessages = useMemo<FavoriteMessageInput[]>(() => {
+    if (tier === 'guest') {
+      return demoFavorites;
+    }
+    return partnerMessages
+      .filter((m) => m.favoriteAt && !m.recalledAt && (m.content ?? '').trim().length > 0)
+      .map((m) => ({
+        id: m.id,
+        senderLabel: m.senderId === viewerId ? '我' : partnerName,
+        content: (m.content ?? '').trim(),
+        createdAt: m.createdAt,
+        favoriteAt: m.favoriteAt,
+        memoryRemovedAt: removedMemoryIds[`fav:${m.id}`] ?? null,
+      }));
+  }, [tier, demoFavorites, partnerMessages, viewerId, partnerName, removedMemoryIds]);
 
   const items = useMemo(() => {
     const statusCards = [
@@ -74,12 +94,12 @@ export function CommonMemoriesProvider({ children }: CommonMemoriesProviderProps
       ...prev,
       [memoryItem.id]: nowIso,
     }));
-    if (memoryItem.kind === 'favorite_message') {
-      setFavoriteMessages((prev) =>
+    if (memoryItem.kind === 'favorite_message' && tier === 'guest') {
+      setDemoFavorites((prev) =>
         markFavoriteMessageRemovedFromMemories(prev, memoryItem.sourceId, nowIso),
       );
     }
-  }, []);
+  }, [tier]);
 
   const value = useMemo<CommonMemoriesContextValue>(
     () => ({
