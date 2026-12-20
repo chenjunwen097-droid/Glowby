@@ -44,6 +44,17 @@ export interface PartnerChatContextValue {
     replyToId?: string | null;
     idempotencyKey?: string;
   }) => Promise<SendMessageOutcome | null>;
+  sendMediaMessage: (input: {
+    kind: 'voice' | 'image' | 'video' | 'file';
+    uri: string;
+    filename?: string;
+    durationSec?: number;
+    fileSizeBytes?: number | null;
+    replyToId?: string | null;
+  }) => Promise<boolean>;
+  editMessageLive: (messageId: string, content: string) => Promise<boolean>;
+  recallMessageLive: (messageId: string) => Promise<boolean>;
+  favoriteMessageLive: (messageId: string, enabled: boolean) => Promise<boolean>;
   markMessageRead: (messageId: string) => Promise<void>;
   sendConfirmedMediationMessage: (input: {
     content: string;
@@ -288,8 +299,149 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       capsule: null,
     };
     setMessages((prev) => [...prev, msg]);
+    if (liveEnabled && authClient) {
+      void authClient.apiClient
+        .request({
+          method: 'POST',
+          path: '/api/v1/bilateral/invite',
+          idempotent: true,
+          idempotencyKey: `bilat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          body: {},
+        })
+        .catch(() => {
+          // Keep local invite bubble visible; partner WS may reconcile on retry.
+        });
+    }
     return msg;
-  }, [coupleId, viewerId]);
+  }, [coupleId, viewerId, liveEnabled, authClient]);
+
+  const sendMediaMessage = useCallback(
+    async (input: {
+      kind: 'voice' | 'image' | 'video' | 'file';
+      uri: string;
+      filename?: string;
+      durationSec?: number;
+      fileSizeBytes?: number | null;
+      replyToId?: string | null;
+    }): Promise<boolean> => {
+      if (!liveEnabled || !authClient) {
+        return false;
+      }
+      const extFromName = (input.filename ?? input.uri.split('?')[0])
+        .split('.')
+        .pop()
+        ?.toLowerCase();
+      const defaultExt =
+        input.kind === 'voice'
+          ? 'm4a'
+          : input.kind === 'video'
+            ? 'mp4'
+            : input.kind === 'file'
+              ? 'pdf'
+              : 'jpg';
+      const safeExt =
+        extFromName && /^[a-z0-9]{2,5}$/.test(extFromName) ? extFromName : defaultExt;
+      const filename = input.filename?.trim() || `${input.kind}.${safeExt}`;
+      try {
+        const blob = await (await fetch(input.uri)).blob();
+        const presigned = await authClient.apiClient.request<{
+          object_key?: string;
+          url?: string;
+        }>({
+          method: 'POST',
+          path: '/api/v1/media/presign',
+          body: {
+            kind: input.kind,
+            filename,
+            size: input.fileSizeBytes ?? blob.size,
+            ...(input.kind === 'voice' || input.kind === 'video'
+              ? { duration: Math.max(1, Math.min(60, Math.round(input.durationSec ?? 1))) }
+              : {}),
+          },
+        });
+        if (!presigned?.object_key || !presigned?.url) return false;
+        const put = await fetch(presigned.url, { method: 'PUT', body: blob });
+        if (!put.ok) return false;
+        const created = await authClient.apiClient.request<Record<string, unknown>>({
+          method: 'POST',
+          path: '/api/v1/messages',
+          idempotent: true,
+          idempotencyKey: `media-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          body: {
+            message_type: input.kind,
+            content: presigned.object_key,
+            ...(input.replyToId ? { reply_to_id: input.replyToId } : {}),
+          },
+        });
+        if (!created || created.type === 'support') return false;
+        const mapped = mapApiMessageToChatMessage(created);
+        if (mapped) {
+          appendMessage({
+            ...mapped,
+            mediaUrl: input.uri,
+            ...(input.durationSec ? { voiceDurationSec: input.durationSec } : {}),
+            ...(input.filename ? { fileName: input.filename } : {}),
+            ...(input.fileSizeBytes ? { fileSizeBytes: input.fileSizeBytes } : {}),
+          });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [liveEnabled, authClient, appendMessage],
+  );
+
+  const editMessageLive = useCallback(
+    async (messageId: string, content: string): Promise<boolean> => {
+      if (!liveEnabled || !authClient) return false;
+      try {
+        await authClient.apiClient.request({
+          method: 'POST',
+          path: `/api/v1/messages/${encodeURIComponent(messageId)}/edit`,
+          body: { content },
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [liveEnabled, authClient],
+  );
+
+  const recallMessageLive = useCallback(
+    async (messageId: string): Promise<boolean> => {
+      if (!liveEnabled || !authClient) return false;
+      try {
+        await authClient.apiClient.request({
+          method: 'POST',
+          path: `/api/v1/messages/${encodeURIComponent(messageId)}/recall`,
+          body: {},
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [liveEnabled, authClient],
+  );
+
+  const favoriteMessageLive = useCallback(
+    async (messageId: string, enabled: boolean): Promise<boolean> => {
+      if (!liveEnabled || !authClient) return false;
+      try {
+        await authClient.apiClient.request({
+          method: 'POST',
+          path: `/api/v1/messages/${encodeURIComponent(messageId)}/favorite`,
+          body: { enabled },
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [liveEnabled, authClient],
+  );
 
   const value = useMemo<PartnerChatContextValue>(
     () => ({
@@ -304,6 +456,10 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       replaceMessage,
       refreshMessages,
       sendTextMessage,
+      sendMediaMessage,
+      editMessageLive,
+      recallMessageLive,
+      favoriteMessageLive,
       markMessageRead,
       sendConfirmedMediationMessage,
       sendBilateralInviteMessage,
@@ -320,6 +476,10 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       replaceMessage,
       refreshMessages,
       sendTextMessage,
+      sendMediaMessage,
+      editMessageLive,
+      recallMessageLive,
+      favoriteMessageLive,
       markMessageRead,
       sendConfirmedMediationMessage,
       sendBilateralInviteMessage,
