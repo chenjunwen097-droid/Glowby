@@ -132,10 +132,28 @@ class Handshake3(unittest.TestCase):
         self.assertNotIn('content',rest[0])
 
     def test_bilateral_relay_two_drafts(self):
-        r=self.post('mamai/bilateral-relay',self.a,dict(content='你总是这样，我很失望'))
-        self.assertTrue(r['gentle_draft'])
-        self.assertTrue(r['empathy_draft'])
-        self.assertNotEqual(r['gentle_draft'],r['empathy_draft'])
+        # Drafts must come from the model rewriting the user's own words,
+        # never from a fixed template that ignores the input.
+        import httpx
+        req=httpx.Request('POST','https://example.test')
+        reply=httpx.Response(200,request=req,json=dict(
+            usage=dict(total_tokens=42),
+            choices=[dict(message=dict(content=(
+                '{"gentle_draft":"我现在很难受，想慢慢跟你说。",'
+                '"empathy_draft":"我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？"}'
+            )))]))
+        with patch.dict(os.environ,DEEPSEEK_API_KEY='test-key'),patch('httpx.post',return_value=reply) as post:
+            r=self.post('mamai/bilateral-relay',self.a,dict(content='我好难受，我恨你'))
+        self.assertEqual(r['gentle_draft'],'我现在很难受，想慢慢跟你说。')
+        self.assertEqual(r['empathy_draft'],'我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？')
+        prompt=str(post.call_args.kwargs['json']['messages'])
+        self.assertIn('我好难受',prompt)
+        self.assertIn('我恨你',prompt)
+
+    def test_bilateral_relay_unavailable_is_honest_503(self):
+        # No model key configured (bootstrap clears them): the endpoint must
+        # fail honestly instead of returning template drafts.
+        self.post('mamai/bilateral-relay',self.a,dict(content='我好难受，我恨你'),503)
 
     def test_presign_quota(self):
         s3=MagicMock(); s3.generate_presigned_url.return_value='https://mock.test/'

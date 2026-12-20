@@ -304,7 +304,8 @@ class Flow(unittest.TestCase):
             history=str(model.call_args.args[2])
             self.assertIn('private A',history)
             self.assertNotIn('private B',history)
-        self.assertEqual(self.post('mamai/bilateral-relay',self.a,dict(content='你总是迟到'))['valence'],'harsh_or_blaming')
+        with patch('app.guard.relay_drafts',return_value=dict(gentle_draft='迟到时我会担心，下次提前跟我说好吗？',empathy_draft='我知道你可能忙，迟到时我有点不安。')):
+            self.assertEqual(self.post('mamai/bilateral-relay',self.a,dict(content='你总是迟到'))['valence'],'harsh_or_blaming')
         invite=self.post('bilateral/invite',self.a)
         self.assertEqual(self.get('bilateral/invitations',self.b)[0]['id'],invite['invitation_id'])
         self.post('bilateral/accept',self.a,invite,409)

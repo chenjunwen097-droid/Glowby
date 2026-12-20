@@ -6,7 +6,8 @@ import type { ChatMessage } from './partnerChat';
  * Strictly enforces:
  * - No turn-taking lock (`canCompose` is always available).
  * - Zero partner-facing typing / polishing state.
- * - Drafts and MaMai rewrite choices stay 100% local until explicit `CONFIRM_SEND`.
+ * - Rewrite drafts come from the backend MaMai relay (real model rewrite of
+ *   the user's own words); choices stay private until explicit `CONFIRM_SEND`.
  * - Confirmed messages write directly into the shared partner main chat stream
  *   with `source: 'mediation'` and identical 2m recall / 15m edit rules.
  * - `valence` is strictly internal (never rendered as a numeric score or partner emotion tag).
@@ -79,46 +80,6 @@ export function mediationSubtitle(mode: MediationMode): string {
   return mode === 'solo'
     ? '自己先用 · 发送前只你可见'
     : '双边同屏 · 帮把刺去掉、留住真实心意';
-}
-
-const HARSH_MARKERS = ['总是', '永远', '每次都', '别再', '烦死', '敷衍', '根本不', '滚', '受够'];
-const TENSE_MARKERS = ['忽略', '委屈', '失望', '担心', '难过', '生气', '不想', '为什么'];
-
-/**
- * Local rule-based fallback relay used until backend `bilateral-relay` connects
- * (`INT-M1-02`). Always preserves same-person `我 -> 你` perspective and never
- * outputs numeric relationship scores or clinical labels (ADR-0005).
- */
-export function buildLocalRelaySuggestions(rawText: string): MediationRelayResult {
-  const originalText = rawText.trim();
-  const isHarsh = HARSH_MARKERS.some((kw) => originalText.includes(kw));
-  const isTense = TENSE_MARKERS.some((kw) => originalText.includes(kw));
-  const valence: MediationValence = isHarsh
-    ? 'harsh_or_blaming'
-    : isTense
-      ? 'tense_or_hurt'
-      : 'warm_or_neutral';
-
-  const coreTopic = originalText
-    .replace(/你总是|你每次都|别每次都|永远|根本不/g, '')
-    .replace(/[！!]+$/g, '')
-    .trim() || '这件事';
-
-  if (valence === 'warm_or_neutral') {
-    return {
-      valence,
-      gentleDraft: `想和你慢慢说说：${originalText}`,
-      empathyDraft: `我挺在意你的想法，${coreTopic}，我们一起看看怎么聊更舒服？`,
-      originalText,
-    };
-  }
-
-  return {
-    valence,
-    gentleDraft: `我刚才有点着急，其实想到「${coreTopic}」我心里会有点不安。方便听我慢慢说完吗？`,
-    empathyDraft: `我知道你可能也很累，我不是想指责你，只是想让你知道关于「${coreTopic}」我挺在意的，想被认真接住。`,
-    originalText,
-  };
 }
 
 export function reduceMediation(
