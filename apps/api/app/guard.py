@@ -68,6 +68,7 @@ def assistant(u,d,key,relay,headers):
     started=time.monotonic()
     card=None
     if relay:
+        limit('relay:'+u,30)  # same budget as assistant chat
         check(not injection.search(text))
         harsh=bool(re.search('总是|从不|讨厌|never|hate',text))
         valence='harsh_or_blaming' if harsh else 'tense_or_hurt' if tense.search(text) else 'warm_or_neutral'

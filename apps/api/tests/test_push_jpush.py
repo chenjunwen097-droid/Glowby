@@ -122,12 +122,55 @@ class PushFlow(unittest.TestCase):
         self.sent.clear()
         self.post('doll/light', self.a, dict(state='home'))
         self.post('doll/light', self.a, dict(state='home'))
+        # Simulate the 60s light-push cooldown expiring.
+        run("delete from limits where bucket like 'push-light:%'")
+        db.commit()
         self.post('doll/light', self.a, dict(state='out'))
         kinds = [p[1]['notification']['android']['extras']['kind'] for p in self.sent]
         self.assertEqual(kinds, ['light', 'light'])
         bodies = [p[1]['notification']['android']['alert'] for p in self.sent]
         self.assertIn('在家', bodies[0])
         self.assertIn('出门', bodies[1])
+
+    def seed_limit(self, bucket, count):
+        from app.accounts import now
+        for _ in range(count):
+            run('insert into limits values(?,?)', bucket, now())
+        db.commit()
+
+    def test_core_write_rate_limits(self):
+        a_id = self.user_id(self.a)
+        self.seed_limit('messages:' + a_id, 600)
+        self.post('messages', self.a, dict(content='spam'), status=429)
+        self.seed_limit('status-cards:' + a_id, 30)
+        self.post('status-cards', self.a, dict(note='spam'), status=429)
+        self.seed_limit('doll-light:' + a_id, 180)
+        self.post('doll/light', self.a, dict(state='home'), status=429)
+        self.seed_limit('relay:' + a_id, 30)
+        self.post('mamai/bilateral-relay', self.a,
+                  dict(content='我想好好说'), status=429)
+
+    def test_miss_and_light_push_cooldown(self):
+        self.register(self.b)
+        self.post('doll/light', self.a, dict(state='miss'))
+        self.post('doll/light', self.a, dict(state='miss'))
+        kinds = [p[1]['notification']['android']['extras']['kind']
+                 for p in self.sent]
+        self.assertEqual(kinds, ['miss'])
+        self.sent.clear()
+        self.post('doll/light', self.a, dict(state='home'))
+        self.post('doll/light', self.a, dict(state='out'))
+        kinds = [p[1]['notification']['android']['extras']['kind']
+                 for p in self.sent]
+        self.assertEqual(kinds, ['light'])
+
+    def test_dnd_state_suppresses_without_flag(self):
+        self.register(self.b)
+        for state in ('dnd', 'night'):
+            self.post('doll/light', self.b, dict(state=state))
+            self.sent.clear()
+            self.post('messages', self.a, dict(content='are you awake'))
+            self.assertEqual(self.sent, [], state)
 
     def test_unconfigured_is_silent_noop(self):
         self.register(self.b)
