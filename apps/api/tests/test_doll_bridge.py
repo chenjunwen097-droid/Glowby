@@ -163,6 +163,64 @@ class BridgeMappingTests(unittest.TestCase):
                                 ExplodingPublisher())
         self.assertEqual(bridge.publish_breathing('pair-abc', ['A'], True), [])
 
+    def test_enabled_bridge_with_null_publisher_is_degraded_not_published(self):
+        bridge = DollMqttBridge(DollMqttSettings(enabled=True, host='broker.local'),
+                                NullPublisher())
+        self.assertEqual(bridge.publish_breathing('pair-abc', ['A'], True), [])
+        self.assertTrue(bridge.degraded)
+        fields = bridge.degraded_fields()
+        self.assertTrue(fields['degraded'])
+        self.assertTrue(fields['reason'])
+
+    def test_publish_nonzero_rc_is_not_reported_published(self):
+        class RcPublisher:
+            def publish(self, topic, payload, *, qos=1, retain=False):
+                return type('Info', (), {'rc': 4})()
+        bridge = DollMqttBridge(DollMqttSettings(enabled=True, host='broker.local'),
+                                RcPublisher())
+        self.assertEqual(bridge.publish_recording('pair-abc', 'A', True), [])
+        self.assertTrue(bridge.degraded)
+
+    def test_disconnected_publisher_is_not_reported_published(self):
+        class OfflinePublisher(RecordingPublisher):
+            def is_connected(self):
+                return False
+        publisher = OfflinePublisher()
+        bridge = DollMqttBridge(DollMqttSettings(enabled=True, host='broker.local'),
+                                publisher)
+        self.assertEqual(bridge.publish_breathing('pair-abc', ['A'], True), [])
+        self.assertEqual(publisher.published, [])
+        self.assertTrue(bridge.degraded)
+
+    def test_build_bridge_init_failure_is_degraded(self):
+        original = doll_bridge.create_paho_publisher
+        def boom(settings, bridge):
+            raise ImportError('No module named paho')
+        doll_bridge.create_paho_publisher = boom
+        try:
+            bridge = build_bridge(DollMqttSettings(enabled=True, host='broker.local'))
+        finally:
+            doll_bridge.create_paho_publisher = original
+        self.assertTrue(bridge.enabled)
+        self.assertTrue(bridge.degraded)
+        self.assertEqual(bridge.publish_breathing('pair-abc', ['A'], True), [])
+
+    def test_settings_from_env_bad_numbers_fall_back(self):
+        settings = bridge_settings_from_env({
+            'TIMEMATE_DOLL_MQTT_ENABLED': '1',
+            'TIMEMATE_DOLL_MQTT_HOST': 'broker.local',
+            'TIMEMATE_DOLL_MQTT_PORT': 'not-a-port',
+            'TIMEMATE_DOLL_MQTT_KEEPALIVE': 'soon',
+        })
+        self.assertEqual(settings.port, 1883)
+        self.assertEqual(settings.keepalive, 60)
+        out_of_range = bridge_settings_from_env({
+            'TIMEMATE_DOLL_MQTT_PORT': '99999',
+            'TIMEMATE_DOLL_MQTT_KEEPALIVE': '-5',
+        })
+        self.assertEqual(out_of_range.port, 1883)
+        self.assertEqual(out_of_range.keepalive, 60)
+
     def test_handle_message_dispatches_and_rejects_malformed(self):
         events, states = [], []
         bridge = DollMqttBridge(

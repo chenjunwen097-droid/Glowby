@@ -52,8 +52,8 @@ room/live 使用独立序号。事件格式为 type、seq、data，resync 只有
 
 - POST doll/bind 传 device_id（[A-Za-z0-9._-]，1–64 字符）、device_label（必须可解析为 A/B，如 A、B、doll-a、conflict-node-b、玩偶A）。返回 binding（couple_id、user_id、device_id、device_label、slot、online、breathing、dnd、last_seen_at、bound_at）。同一 slot 重新绑定会替换旧持有者。
 - GET doll/device 返回本人 binding 或 {"binding":null}。
-- POST doll/breathing 传 active 布尔值，向本关系已绑定的 A/B 两个 slot 发布 breathing 命令，返回 active 与 published（topic 数组）。
-- POST doll/recording 传 active 布尔值，只向本人 slot 发布 recording 命令；未绑定返回 409。
+- POST doll/breathing 传 active 布尔值，向本关系已绑定的 A/B 两个 slot 发布 breathing 命令，返回 active、published（实际已发布 topic 数组）与 degraded/reason。桥启用但 paho 缺失、初始化失败、断连或发布被拒时 published 为空、degraded=true 并带 reason，不假报已发布；桥未启用时 published 为空、degraded=false。
+- POST doll/recording 传 active 布尔值，只向本人 slot 发布 recording 命令；未绑定返回 409。返回字段同 breathing。
 - GET doll/conflict-alerts 返回本人未忽略的设备预警数组（id、event_id、device_id、slot、occurred_at、duration_ms、confidence、created_at；不存音频/转写，前端不展示 confidence）。
 - POST doll/conflict-alerts/{id}/dismiss 只能忽略自己的预警，非本人返回 404。
 - WebSocket /api/v1/users/live/{user_id}：user 级通道，仅 sub 等于该 user_id 可连；推送 device.state 与 device.tentative_alert，绝不进入 couple 通道。帧格式与 messages/live 相同。
@@ -69,7 +69,7 @@ room/live 使用独立序号。事件格式为 type、seq、data，resync 只有
 - POST doll/guest/conflict-alerts/{id}/dismiss → 忽略调试节点预警。
 - WebSocket /api/v1/doll/guest/live → 无需令牌，镜像 device.state 与 device.tentative_alert；帧格式与 users/live 相同。
 
-以上接口均无需 Authorization；关闭环境变量后全部返回 404（WS 关闭 4403）。正式环境必须保持关闭，避免未授权方读取设备预警或下发控制命令。
+以上接口均无需 Authorization；关闭环境变量后全部返回 404（WS 关闭 4403）。正式环境必须保持关闭，避免未授权方读取设备预警或下发控制命令；`ENVIRONMENT=production` 时开启 `DOLL_GUEST_DEBUG` 或 `TIMEMATE_CORS_DEV` 会被配置校验拒绝启动。
 ## 房间事件 payload
 
 - room.copresence：partner_in_room 与 together（同值布尔，双方开启同在提示且都在房时为 true）。

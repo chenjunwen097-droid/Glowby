@@ -258,14 +258,14 @@ def shared(path,u,c,d,key,emit,params):
         # phone follows the node's echoed `device.state`, never a local timer.
         check(d is not None and isinstance(d.get('active'),bool))
         slots=[r['slot'] for r in rows('select slot from doll_bindings where couple_id=? and slot in (?,?)',c,'A','B')]
-        published=get_default_bridge().publish_breathing(c,slots,d['active'])
-        return dict(active=d['active'],published=published)
+        bridge=get_default_bridge();published=bridge.publish_breathing(c,slots,d['active'])
+        return dict(active=d['active'],published=published,**bridge.degraded_fields())
     if path=='doll/recording':
         # Own-phone local recording flag: only this user's slot, never the partner's.
         check(d is not None and isinstance(d.get('active'),bool))
         binding=check(one('select * from doll_bindings where user_id=?',u),409,'Bind a device first')
-        published=get_default_bridge().publish_recording(c,binding['slot'],d['active'])
-        return dict(active=d['active'],published=published)
+        bridge=get_default_bridge();published=bridge.publish_recording(c,binding['slot'],d['active'])
+        return dict(active=d['active'],published=published,**bridge.degraded_fields())
     if path=='doll/conflict-alerts' and d is None:
         # Device acoustic alerts are private to the bound owner (ADR-0005):
         # never surfaced on the couple channel and never scored.

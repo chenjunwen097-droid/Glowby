@@ -10,6 +10,10 @@ dependencies = [
   "psycopg[binary,pool]>=3.2,<4",
   "alembic>=1.14,<2",
   "boto3>=1.35,<2",
+  # Hardware bridge MQTT client. Declared (not an extra) so the production
+  # image built by `pip install .` always contains it; import stays lazy
+  # and the bridge remains off unless TIMEMATE_DOLL_MQTT_ENABLED=1.
+  "paho-mqtt>=2,<3",
 ]
 
 [project.optional-dependencies]
