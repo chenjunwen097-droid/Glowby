@@ -1,6 +1,7 @@
 import { expect, test } from '@jest/globals';
 import {
   EDIT_WINDOW_MS,
+  MESSAGE_ACTION_LABELS,
   RECALL_WINDOW_MS,
   canDeleteForMe,
   canEditMessage,
@@ -210,21 +211,51 @@ test('unsealed or undelivered capsule is masked for recipient: no body, audio, t
 test('long-press actions respect ownership, windows, capsule and privacy rules', () => {
   const partnerText = textMsg({ senderId: PARTNER });
   const partnerActions = getMessageActions(partnerText, ME, NOW);
-  expect(partnerActions).toContain('mamai_chat');
-  expect(partnerActions).toContain('response_guidance');
-  expect(partnerActions).toContain('reply');
-  expect(partnerActions).toContain('copy');
-  expect(partnerActions).toContain('favorite');
-  expect(partnerActions).toContain('delete');
-  expect(partnerActions).toContain('understanding_feedback');
-  expect(partnerActions).not.toContain('edit');
-  expect(partnerActions).not.toContain('recall');
+  // Partner menu: quote/copy/favorite/delete, MaMai entry last. No
+  // response-guidance or understanding-feedback entries in the menu.
+  expect(partnerActions).toEqual([
+    'reply',
+    'copy',
+    'favorite',
+    'delete',
+    'mamai_chat',
+  ]);
 
   const ownActions = getMessageActions(textMsg(), ME, NOW);
-  expect(ownActions).toContain('edit');
-  expect(ownActions).toContain('recall');
-  expect(ownActions).not.toContain('mamai_chat');
-  expect(ownActions).not.toContain('understanding_feedback');
+  expect(ownActions).toEqual([
+    'reply',
+    'copy',
+    'favorite',
+    'edit',
+    'recall',
+    'delete',
+  ]);
+
+  // Voice messages offer transcription instead of copy, on both sides.
+  const partnerVoice = textMsg({
+    senderId: PARTNER,
+    messageType: 'voice',
+    content: null,
+    voiceDurationSec: 8,
+  });
+  expect(getMessageActions(partnerVoice, ME, NOW)).toEqual([
+    'reply',
+    'transcribe',
+    'favorite',
+    'delete',
+    'mamai_chat',
+  ]);
+  const ownVoice = textMsg({
+    messageType: 'voice',
+    content: null,
+    voiceDurationSec: 8,
+  });
+  expect(getMessageActions(ownVoice, ME, NOW)).toContain('transcribe');
+  expect(getMessageActions(ownVoice, ME, NOW)).not.toContain('copy');
+
+  expect(MESSAGE_ACTION_LABELS.reply).toBe('引用');
+  expect(MESSAGE_ACTION_LABELS.favorite).toBe('收藏');
+  expect(MESSAGE_ACTION_LABELS.transcribe).toBe('转文字');
 
   const oldOwn = getMessageActions(textMsg(), ME, NOW + EDIT_WINDOW_MS + 1);
   expect(oldOwn).not.toContain('edit');

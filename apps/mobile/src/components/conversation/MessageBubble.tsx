@@ -345,12 +345,11 @@ export function MessageBubble({
             </View>
           ) : null}
           {renderBody()}
-          {masked.editedAt || masked.favoriteAt || masked.understandingFeedback ? (
+          {masked.editedAt || masked.favoriteAt ? (
             <Text style={[styles.metaText, { color: tokens.textSecondary }]}>
               {[
                 masked.editedAt ? '已编辑' : null,
                 masked.favoriteAt ? '已收藏' : null,
-                masked.understandingFeedback ?? null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

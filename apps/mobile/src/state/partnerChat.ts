@@ -32,38 +32,28 @@ export interface ChatMessage extends Omit<MessageDto, 'messageType'> {
   fileName?: string | null;
   fileSizeBytes?: number | null;
   deletedForViewerIds?: readonly string[];
-  understandingFeedback?: string | null;
 }
 
 export type MessageAction =
-  | 'mamai_chat'
-  | 'response_guidance'
   | 'reply'
   | 'copy'
-  | 'edit'
+  | 'transcribe'
   | 'favorite'
+  | 'edit'
   | 'recall'
   | 'delete'
-  | 'understanding_feedback';
+  | 'mamai_chat';
 
 export const MESSAGE_ACTION_LABELS: Record<MessageAction, string> = {
-  mamai_chat: '跟麦麦聊这句',
-  response_guidance: '回应引导',
-  reply: '回复',
+  reply: '引用',
   copy: '复制',
+  transcribe: '转文字',
+  favorite: '收藏',
   edit: '编辑',
-  favorite: '收藏到共同回忆',
   recall: '撤回',
   delete: '删除',
-  understanding_feedback: '理解反馈',
+  mamai_chat: '跟麦麦聊这句',
 };
-
-/** Qualitative labels only — never a numeric score (ADR-0005). */
-export const UNDERSTANDING_FEEDBACK_LABELS = [
-  '我懂你的意思了',
-  '还想多听你说说',
-  '谢谢你告诉我',
-] as const;
 
 function parseMs(iso: string | null | undefined): number | null {
   if (!iso) {
@@ -285,18 +275,16 @@ export function getMessageActions(
   }
   const masked = maskMessageForViewer(message, viewerId, nowMs);
   const isOwn = message.senderId === viewerId;
-  const actions: MessageAction[] = [];
-  if (!isOwn && masked.messageType !== 'capsule') {
-    actions.push('mamai_chat', 'response_guidance');
-  }
-  actions.push('reply');
-  if (masked.messageType === 'text' && masked.content?.trim()) {
+  const actions: MessageAction[] = ['reply'];
+  if (masked.messageType === 'voice') {
+    actions.push('transcribe');
+  } else if (masked.messageType === 'text' && masked.content?.trim()) {
     actions.push('copy');
   }
+  actions.push('favorite');
   if (canEditMessage(message, viewerId, nowMs)) {
     actions.push('edit');
   }
-  actions.push('favorite');
   if (canRecallMessage(message, viewerId, nowMs)) {
     actions.push('recall');
   }
@@ -304,7 +292,7 @@ export function getMessageActions(
     actions.push('delete');
   }
   if (!isOwn && masked.messageType !== 'capsule') {
-    actions.push('understanding_feedback');
+    actions.push('mamai_chat');
   }
   return actions;
 }
