@@ -177,6 +177,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => sub.remove();
   }, [sessionUnreachable, user, guestSandbox]);
 
+  // Hydrate the short-lived presigned avatar URL whenever a signed-in user has
+  // an avatarKey without a resolved avatarUrl (e.g. cold start / sign-in).
+  const userId = user?.id ?? null;
+  const userAvatarKey = user?.avatarKey ?? null;
+  const userAvatarUrl = user?.avatarUrl ?? null;
+  useEffect(() => {
+    if (!userId || !userAvatarKey || userAvatarUrl) return;
+    const client = getConfiguredAuthClient();
+    if (!client) return;
+    let cancelled = false;
+    client
+      .fetchAvatarUrl()
+      .then((url) => {
+        if (cancelled || !url) return;
+        setUser((prev) =>
+          prev && prev.id === userId && prev.avatarKey === userAvatarKey
+            ? { ...prev, avatarUrl: url }
+            : prev,
+        );
+      })
+      .catch(() => {
+        // Keep letter fallback on transient presign failure.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, userAvatarKey, userAvatarUrl]);
+
   const tier = deriveAccessTier({
     isAuthenticated: user !== null,
     isPaired: couple !== null,
@@ -255,7 +283,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const nextCouple = me.relationship
         ? relationshipToCoupleInfo(me.relationship, coupleRef.current)
         : null;
-      setUser(me.user);
+      setUser((prev) => {
+        const preservedAvatarUrl =
+          prev &&
+          prev.id === me.user.id &&
+          prev.avatarKey === me.user.avatarKey &&
+          prev.avatarUrl
+            ? prev.avatarUrl
+            : me.user.avatarUrl;
+        return { ...me.user, avatarUrl: preservedAvatarUrl };
+      });
       setSessionUnreachable(false);
       setCouple(nextCouple);
       coupleRef.current = nextCouple;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import {
@@ -21,9 +21,9 @@ import { useThemeTokens } from '../../src/theme';
 /**
  * `/profile/mamai-settings` — 4-section layout (`spec.md` §2.3.6, ADR-0003, ADR-0005).
  *
- * 1. 麦麦沟通守护 (dual-consent switch + status pill + neutral pause notice)
+ * 1. 麦麦沟通守护 (default-enabled via login/register terms; explanatory text only)
  * 2. 隐私与能力边界说明
- * 3. 语音语气隐式感知 (internal only; never exposes emotion labels to partner)
+ * 3. 语音语气隐式感知 (default-enabled via terms; never exposes emotion labels to partner)
  * 4. 个人沟通偏好速览 (clear-all with inline confirm, per-item delete, link to 相处档案)
  */
 export default function MaMaiSettingsScreen() {
@@ -32,11 +32,7 @@ export default function MaMaiSettingsScreen() {
   const { tier, requestAccess } = useAuth();
   const {
     guardStatus,
-    myGuardEnabled,
-    vocalEmotionEnabled,
     guardNotice,
-    toggleMyGuard,
-    toggleVocalEmotion,
     preferences,
     preferenceError,
     deletePreference,
@@ -101,28 +97,15 @@ export default function MaMaiSettingsScreen() {
                     },
                   ]}
                 >
-                  {statusLabel}
+                  {isPaired ? statusLabel : '随条款默认开启'}
                 </Text>
               </View>
             </View>
-            <Switch
-              accessibilityLabel="麦麦沟通守护开关"
-              value={isPaired ? myGuardEnabled : false}
-              onValueChange={() => {
-                if (!isPaired) {
-                  requestAccess('communication_guard', '/profile/mamai-settings');
-                  return;
-                }
-                toggleMyGuard();
-              }}
-              trackColor={{ false: tokens.l1Border, true: tokens.textAccent }}
-              thumbColor={tokens.textPrimary}
-            />
           </View>
           <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
             {isPaired
-              ? '需双方同时开启才会激活情绪升温提醒与矛盾复盘；任一方关闭后立即暂停双方评估与悬浮提醒，并仅展示中性变更提示。'
-              : '完成伴侣配对后，可与 TA 共同授权开启沟通守护。'}
+              ? '你在登录/注册时已默认同意《隐私保护与沟通守护条款》，系统会在双方均完成授权后提供情绪升温提醒与矛盾复盘，无需在此手动开关。'
+              : '你在登录/注册时已默认同意《隐私保护与沟通守护条款》，完成伴侣配对后将自动适用沟通守护，无需在此手动开关。'}
           </Text>
           {guardNotice ? (
             <View
@@ -143,7 +126,7 @@ export default function MaMaiSettingsScreen() {
           <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>隐私与能力边界</Text>
           <View style={styles.bulletList}>
             <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
-              • 你已在登录/注册时阅读并同意《隐私保护与沟通守护条款》；如需暂时停用，可随时在此关闭对应开关。
+              • 你已在登录/注册时阅读并同意《隐私保护与沟通守护条款》，沟通守护与语音语气隐式感知默认启用，无需手动开关。
             </Text>
             <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
               • 双方开启沟通守护后，每 5 轮授权对话轻度感知情绪升温或摩擦，结果仅私密推送给你及「矛盾复盘」；绝不回溯历史。
@@ -163,16 +146,22 @@ export default function MaMaiSettingsScreen() {
             <Text style={[styles.cardTitle, { color: tokens.textPrimary }]}>
               语音语气隐式感知
             </Text>
-            <Switch
-              accessibilityLabel="语音语气隐式感知开关"
-              value={vocalEmotionEnabled}
-              onValueChange={toggleVocalEmotion}
-              trackColor={{ false: tokens.l1Border, true: tokens.textAccent }}
-              thumbColor={tokens.textPrimary}
-            />
+            <View
+              style={[
+                styles.statusPill,
+                {
+                  borderColor: tokens.l1Border,
+                  backgroundColor: tokens.surfaceL1Bg,
+                },
+              ]}
+            >
+              <Text style={[styles.statusPillText, { color: tokens.textSecondary }]}>
+                随条款默认开启
+              </Text>
+            </View>
           </View>
           <Text style={[styles.bodyText, { color: tokens.textSecondary }]}>
-            仅在麦麦对话与双边调解室发送语音时隐式参考声学语气，绝不向伴侣界面展示任何情绪标签；关闭后零等待跳过，不影响语音转文字。
+            仅在麦麦对话与双边调解室发送语音时隐式参考声学语气，绝不向伴侣界面展示任何情绪标签，不影响语音转文字。
           </Text>
         </GlassSurface>
 
