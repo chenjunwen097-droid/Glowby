@@ -172,11 +172,10 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.assertIsNotNone(dual_a['series']['partner_perspective'])
         self.assertIsNotNone(dual_b['series']['my_perspective'])
         self.assertIsNotNone(dual_b['series']['partner_perspective'])
-        # Invitee must not receive owner's private "my_perspective" verbatim as their own feeling.
-        self.assertNotEqual(
-            dual_a['review_card']['my_perspective']['feeling'],
-            dual_b['review_card']['my_perspective']['feeling'],
-        )
+        # Perspectives are labeled generic suggestions, never the owner's
+        # private feelings presented as analysis.
+        self.assertIn('通用建议', dual_a['review_card']['my_perspective']['feeling'])
+        self.assertIn('通用建议', dual_b['review_card']['my_perspective']['feeling'])
 
         # Common memory archive allowed once shared.
         self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'memory'})
@@ -193,6 +192,89 @@ class ConflictReviewsApiTests(unittest.TestCase):
         self.get(f"reviews/{rev['id']}", self.a, status=404)
         partner_after_del = self.get(f"reviews/{rev['id']}", self.b)
         self.assertTrue(partner_after_del['share']['can_view_dual_series'])
+
+    def seed_sufficient_and_generate(self, trigger='manual'):
+        self.enable_guard_both()
+        self.seed_conversation(
+            [
+                (self.uid_a, '今天晚上有点忙，刚看到你发的消息'),
+                (self.uid_b, '没关系，我就是有点期待早点聊聊天'),
+                (self.uid_a, '刚才觉得你总是忽略我的感受，有点生气'),
+                (self.uid_b, '听到你这么说我有点委屈，其实我从不觉得无所谓'),
+                (self.uid_a, '我们都先停一下吧，我怕语气太急了'),
+                (self.uid_b, '好，谢谢你愿意慢慢说，我在听你的感受'),
+                (self.uid_a, '抱歉刚才太着急了，我想确认我们还在同一边'),
+                (self.uid_b, '没关系，我理解你，我们一起温柔收尾'),
+                (self.uid_a, '嗯嗯，感觉现在平静很多了，谢谢你'),
+                (self.uid_b, '我也觉得舒服多了，今晚好好休息'),
+            ],
+            base_ts=now() + 5,
+        )
+        rev = self.post('reviews/generate', self.a, {'trigger_source': trigger})
+        self.assertTrue(rev['sufficient_evidence'])
+        return rev
+
+    def test_pending_invitee_sees_only_invite_metadata(self):
+        rev = self.seed_sufficient_and_generate()
+        self.post(f"reviews/{rev['id']}/share", self.a, {'action': 'invite'})
+
+        pending = self.get(f"reviews/{rev['id']}", self.b)
+        self.assertEqual(pending['share']['status'], 'pending')
+        self.assertEqual(pending['series']['combined'], [])
+        self.assertIsNone(pending['effectiveness'])
+        self.assertIsNone(pending['review_card'])
+        self.assertNotIn(rev['summary_text'], pending['summary_text'])
+        self.assertEqual(pending['evidence_counts'], {})
+
+        listed = [r for r in self.get('reviews', self.b) if r['id'] == rev['id']]
+        self.assertEqual(len(listed), 1)
+        self.assertIsNone(listed[0]['review_card'])
+        self.assertIsNone(listed[0]['effectiveness'])
+
+        # Actions are also gated until acceptance.
+        self.post(f"reviews/{rev['id']}/feedback", self.b, {'rating': 'helpful'}, status=403)
+        self.post(f"reviews/{rev['id']}/archive", self.b, {'target': 'capsule'}, status=403)
+        self.post(f"reviews/{rev['id']}/delete", self.b, status=403)
+
+        # Decline closes the door entirely.
+        self.post(f"reviews/{rev['id']}/share", self.b, {'action': 'decline'})
+        self.get(f"reviews/{rev['id']}", self.b, status=403)
+        self.assertEqual([r for r in self.get('reviews', self.b) if r['id'] == rev['id']], [])
+
+    def test_no_template_fabricated_guidance_or_perspectives(self):
+        rev = self.seed_sufficient_and_generate(trigger='guard_prompt')
+        eff = rev['effectiveness']
+        self.assertEqual(eff['guidance_offered_count'], 0)
+        self.assertEqual(eff['guidance_accepted_count'], 0)
+        self.assertEqual(eff['what_worked'], [])
+        self.assertEqual(eff['missed_items'], [])
+        pins = [p['pin_type'] for p in rev['series']['combined']]
+        self.assertNotIn('ai_intervention', pins)
+        for pt in rev['series']['combined']:
+            self.assertNotIn('采纳', pt['ai_action_text'] or '')
+        card = rev['review_card']
+        self.assertIn('通用建议', card['my_perspective']['feeling'])
+        self.assertIn('通用建议', card['partner_perspective']['possible_view'])
+        self.assertIn('通用建议', card['misunderstanding_point'])
+
+    def test_archive_memory_lands_in_common_memories_idempotently(self):
+        rev = self.seed_sufficient_and_generate()
+        # Capsule target before sharing: sender-only draft, partner sees nothing.
+        cap = self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'capsule'})
+        pending = self.get('capsules/pending', self.a)
+        self.assertIn(cap['archived_memory_id'], [m['id'] for m in pending])
+        self.assertEqual(self.get('common-memories', self.b), [])
+        partner_msgs = self.get('messages', self.b)
+        self.assertNotIn(cap['archived_memory_id'], [m['id'] for m in partner_msgs])
+
+        self.post(f"reviews/{rev['id']}/share", self.a, {'action': 'invite'})
+        self.post(f"reviews/{rev['id']}/share", self.b, {'action': 'accept'})
+        mem1 = self.post(f"reviews/{rev['id']}/archive", self.a, {'target': 'memory'})
+        mem2 = self.post(f"reviews/{rev['id']}/archive", self.b, {'target': 'memory'})
+        self.assertEqual(mem1['archived_memory_id'], mem2['archived_memory_id'])
+        memories = self.get('common-memories', self.b)
+        self.assertEqual([m['id'] for m in memories], [mem1['archived_memory_id']])
+        self.assertIn('矛盾复盘', memories[0]['content'])
 
     def test_delete_unshared_review_removes_row(self):
         self.enable_guard_both()

@@ -56,10 +56,13 @@ def _share_row(review_id):
 def _share_view(review, viewer_id, share):
     is_owner = review["requester_user_id"] == viewer_id
     status = share["status"] if share else "none"
+    inviter = one("select nickname from users where id=?", review["requester_user_id"])
     return {
         "status": status,
         "role": "owner" if is_owner else "invitee",
         "can_view_dual_series": bool(review["sufficient_evidence"] and status == "accepted"),
+        "inviter_nickname": (inviter or {}).get("nickname") or "",
+        "invited_at": share["invited_at"] if share else None,
     }
 
 
@@ -109,8 +112,55 @@ def _point_dto(row):
     }
 
 
+# No real perspective/guidance generation exists yet; anything in these fields
+# is generic advice and must say so instead of posing as this conversation's
+# analysis. Stored rows from before this change hold the same templates, so
+# the DTO sanitizes on read as well as at generation time.
+_GENERIC_MY_PERSPECTIVE = {
+    "feeling": "（通用建议，非本次分析）先说清自己的感受，再确认彼此仍站在同一边。",
+    "need": "（通用建议，非本次分析）希望先放慢节奏，各自把真实想法温和说完。",
+}
+_GENERIC_PARTNER_PERSPECTIVE = {
+    "possible_view": "（通用建议，非本次分析）对方也许想先给出解决方案，或没留意到语气变化。",
+    "uncertainty_note": "尚未生成基于本次对话的视角分析，以上为通用沟通建议，仅供参考。",
+}
+_GENERIC_MISUNDERSTANDING = (
+    "（通用建议，非本次分析）表达想被看见时，对方可能误听成立刻要解决；先确认彼此意图。"
+)
+
+
 def _review_dto(review, viewer_id, share, include_series=True):
     share_info = _share_view(review, viewer_id, share)
+    # Consent gate: an invitee who has not accepted sees invite metadata only —
+    # no series, summary, effectiveness, review card, or the owner's feelings.
+    if share_info["role"] == "invitee" and share_info["status"] != "accepted":
+        return {
+            "id": review["id"],
+            "evaluation_id": None,
+            "created_at": review["created_at"],
+            "expires_at": review["expires_at"],
+            "window_start_at": review["window_start_at"],
+            "window_end_at": review["window_end_at"],
+            "duration_sec": review["duration_sec"],
+            "trigger_source": review["trigger_source"],
+            "visibility": review["visibility"],
+            "share": share_info,
+            "sufficient_evidence": bool(review["sufficient_evidence"]),
+            "evidence_counts": {},
+            "evidence_gap_reasons": [],
+            "tension_mode": "band",
+            "peak_band": None,
+            "summary_text": "对方邀请你一起看一次矛盾复盘，接受后才能查看内容。",
+            "series": (
+                {"combined": [], "my_perspective": None, "partner_perspective": None}
+                if include_series
+                else None
+            ),
+            "effectiveness": None,
+            "review_card": None,
+            "my_feedback": None,
+            "archived_memory_id": None,
+        }
     sufficient = bool(review["sufficient_evidence"])
     feedback_row = one(
         "select rating from conflict_review_feedbacks where review_id=? and user_id=?",
@@ -142,34 +192,22 @@ def _review_dto(review, viewer_id, share, include_series=True):
     effectiveness = None
     review_card = None
     if sufficient:
+        # Guidance was never actually offered/accepted through a tracked
+        # pipeline, and what_worked/missed were fixed templates. Report zeros
+        # and empty lists (shape kept for the client) instead of fake counts.
         effectiveness = {
             "cooldown_label": review["cooldown_label"] or "逐步缓和",
             "recovery_minutes": review["recovery_minutes"],
-            "guidance_offered_count": review["guidance_offered_count"],
-            "guidance_accepted_count": review["guidance_accepted_count"],
-            "what_worked": _loads(review["what_worked_json"], []),
-            "missed_items": _loads(review["missed_items_json"], []),
+            "guidance_offered_count": 0,
+            "guidance_accepted_count": 0,
+            "what_worked": [],
+            "missed_items": [],
         }
-        owner_my = _loads(review["my_perspective_json"], None)
-        owner_partner = _loads(review["partner_perspective_json"], None)
-        if share_info["role"] == "owner":
-            viewer_my = owner_my
-            viewer_partner = owner_partner
-        else:
-            # Never display the owner's private "my feeling" verbatim as the invitee's own perspective.
-            viewer_my = {
-                "feeling": "在这段互动中，也可能有未被及时听见的压力或期待。",
-                "need": "希望先放慢节奏，各自把真实想法温和说完。",
-            }
-            viewer_partner = {
-                "possible_view": (owner_my or {}).get("feeling")
-                or "可能正担心自己的在意没有被接住。",
-                "uncertainty_note": "基于对方共享视角与已授权对话的温和整理，仅供参考。",
-            }
         review_card = {
-            "my_perspective": viewer_my,
-            "partner_perspective": viewer_partner,
-            "misunderstanding_point": review["misunderstanding_point"],
+            "my_perspective": dict(_GENERIC_MY_PERSPECTIVE),
+            "partner_perspective": dict(_GENERIC_PARTNER_PERSPECTIVE),
+            "misunderstanding_point": _GENERIC_MISUNDERSTANDING,
+            # Icebreakers are editable generic suggestions, not analysis claims.
             "icebreakers": _loads(review["icebreakers_json"], []),
         }
 
@@ -279,7 +317,7 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
 
     peak_idx = max(range(len(sampled)), key=lambda i: _BAND_RANK[sampled[i]["band"]])
     peak_band = sampled[peak_idx]["band"]
-    ai_idx = min(peak_idx + 1, len(sampled) - 1) if len(sampled) > 1 else 0
+    ai_idx = min(peak_idx + 1, len(sampled) - 1) if len(sampled) > 1 else 0  # recovery timing anchor only
     turning_idx = next(
         (i for i in range(peak_idx + 1, len(sampled)) if _BAND_RANK[sampled[i]["band"]] < _BAND_RANK[peak_band]),
         None,
@@ -316,24 +354,15 @@ def _build_points(review_id, turns, requester_id, partner_id, trigger_source):
             pin_type = "peak"
             pin_label = "情绪顶峰"
             tags = ["焦急", "委屈"] if peak_band == "heated" else ["起伏", "在意"]
-            summary_text = "对话节奏变快，双方更容易听出防御感，建议先留出缓冲。"
+            summary_text = "这一段对话节奏较快（按文本语气分档估算）。"
             duration_hint = max(60, turn["end_at"] - turn["start_at"])
-        elif seq == ai_idx and trigger_source != "manual":
-            pin_type = "ai_intervention"
-            pin_label = "玩偶暂停提示" if trigger_source == "doll_tap_pause" else "麦麦温和提示"
-            tags = ["缓冲", "暂停"]
-            summary_text = (
-                "通过玩偶轻拍触发暂停，双方暂缓回复。"
-                if trigger_source == "doll_tap_pause"
-                else "麦麦给出轻声停顿提醒，鼓励先听清感受。"
-            )
-            ai_action_text = "切换柔和暖黄灯语，并建议各自先冷静片刻。"
+        # No ai_intervention pin: trigger_source is a client claim, not a
+        # verified record that guidance was actually shown or accepted.
         elif turning_idx is not None and seq == turning_idx:
             pin_type = "turning_point"
-            pin_label = "表达方式转换"
-            tags = ["缓和", "被听见"]
-            summary_text = "从防御或猜测语气，逐渐转为直接表达自己的感受与需要。"
-            ai_action_text = "双方采纳了温和开场句建议。"
+            pin_label = "节奏回落"
+            tags = ["缓和"]
+            summary_text = "这一段之后对话节奏较峰值有所回落（按文本语气分档估算）。"
 
         points.append(
             {
@@ -491,30 +520,23 @@ def handle_reviews(path, u, c, d, key, emit, params):
             points, peak_band, cooldown_label, recovery_minutes, pin_count = _build_points(
                 review_id, turns, u, partner, trigger
             )
-            offered = 2 if trigger == "manual" else 3
-            accepted = max(1, offered - 1)
+            # No tracked guidance pipeline: counts stay zero, no template
+            # effectiveness/perspective claims are stored as analysis.
+            offered = 0
+            accepted = 0
             turning_count = sum(
                 1 for p in points if p["series"] == "combined" and p["pin_type"] == "turning_point"
             )
             summary_text = (
-                f"本次对话{cooldown_label}，期间共识别到 {turning_count or 1} 个关键转折点。"
-                if pin_count
-                else "本次对话整体节奏平稳，双方保持了基本回应。"
+                f"本次对话{cooldown_label}，期间识别到 {turning_count} 处节奏回落（按文本语气分档估算）。"
+                if turning_count
+                else "本次对话整体节奏平稳（按文本语气分档估算）。"
             )
-            worked = [
-                "在沟通升温前给出了轻柔的缓冲提醒，有助于放慢回复节奏。",
-                "用试探性提问帮助双方把注意力放回真实感受与需要上。",
-            ]
-            missed = ["首轮引导切入略显直接，已诚实记录为可改进节点。"]
-            my_p = {
-                "feeling": "希望先被接住真实感受，而不是立刻被讲道理打断。",
-                "need": "确认彼此仍站在同一边。",
-            }
-            partner_p = {
-                "possible_view": "也许一时想先给出解决方案，或是在匆忙中没留意到语气变化。",
-                "uncertainty_note": "仅基于近 7 天已授权对话的温和推测，并非定论。",
-            }
-            misunderstanding = "一方在表达“想被看见”，另一方可能误解为“在催促立刻解决”。"
+            worked = []
+            missed = []
+            my_p = dict(_GENERIC_MY_PERSPECTIVE)
+            partner_p = dict(_GENERIC_PARTNER_PERSPECTIVE)
+            misunderstanding = _GENERIC_MISUNDERSTANDING
             icebreakers = [
                 "刚才我其实不是想指责你，只是有点想确认我们还在同一边。",
                 "等你有空的时候，能不能先听我慢慢说完感受，我们再一起想办法？",
@@ -627,6 +649,11 @@ def handle_reviews(path, u, c, d, key, emit, params):
             updated = one("select * from conflict_reviews where id=?", review_id)
             return _share_response(updated, u, _share_row(review_id))
 
+        # Invitee actions unlock only after accepting the share; pending may
+        # only accept/decline (handled above).
+        if action in ("feedback", "archive", "delete") and not is_owner:
+            check(share and share["status"] == "accepted", 403, "Share not accepted")
+
         if action == "feedback":
             rating = d.get("rating")
             check(rating in VALID_RATINGS, 422, "Invalid feedback rating")
@@ -647,15 +674,53 @@ def handle_reviews(path, u, c, d, key, emit, params):
             check(target in VALID_ARCHIVE_TARGETS, 422, "Invalid archive target")
             if target == "memory":
                 check(review["visibility"] == "shared", 403, "Mutual share required for common memory")
-            archived_id = review["archived_memory_id"] or f"{target}_{uid()}"
-            if not review["archived_memory_id"]:
+            # True landing: common-memories reads opened capsule messages, so
+            # archive materializes one. target=capsule creates a sender-only
+            # undelivered draft (never auto-delivered: scheduled is null);
+            # target=memory delivers+opens it (converting the draft if any).
+            # Legacy fake ids (no such message) are replaced with a real row.
+            existing = (
+                one("select * from messages where id=? and couple_id=?", review["archived_memory_id"], c)
+                if review["archived_memory_id"]
+                else None
+            )
+            if existing and target == "memory" and existing["delivered_at"] and existing["capsule_opened_at"]:
+                return {"review_id": review_id, "target": target, "archived_memory_id": existing["id"]}
+            if existing and target == "capsule":
+                return {"review_id": review_id, "target": target, "archived_memory_id": existing["id"]}
+            if existing:
+                archived_id = existing["id"]
+                run(
+                    "update messages set delivered_at=?,capsule_opened_at=? where id=?",
+                    t,
+                    t,
+                    archived_id,
+                )
+            else:
+                archived_id = uid()
+                run(
+                    """insert into messages(id,couple_id,sender_id,content,message_type,
+                       metadata_json,idempotency_key,created_at,scheduled_deliver_at,
+                       delivered_at,capsule_opened_at)
+                       values(?,?,?,?,'capsule',?,?,?,?,?,?)""",
+                    archived_id,
+                    c,
+                    u,
+                    f"矛盾复盘：{review['summary_text']}",
+                    json.dumps({"source": "review_archive", "review_id": review_id}),
+                    f"review-archive:{review_id}",
+                    t,
+                    None,
+                    t if target == "memory" else None,
+                    t if target == "memory" else None,
+                )
                 run(
                     "update conflict_reviews set archived_memory_id=? where id=?",
                     archived_id,
                     review_id,
                 )
-                if target == "memory":
-                    send("relationship.archive_updated", {"user_id": u})
+            if target == "memory":
+                send("relationship.archive_updated", {"user_id": u})
             return {"review_id": review_id, "target": target, "archived_memory_id": archived_id}
 
         if action == "delete":

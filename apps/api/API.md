@@ -80,14 +80,14 @@ room/live 使用独立序号。事件格式为 type、seq、data，resync 只有
 
 ## 冲突复盘（reviews）
 
-严格遵守 `ADR-0005` 离散分档模式（`calm` / `fluctuating` / `heated`），**绝不返回任何数值关系分数或百分比**；双边同意前仅发起方可见本人视角。
+严格遵守 `ADR-0005` 离散分档模式（`calm` / `fluctuating` / `heated`），**绝不返回任何数值关系分数或百分比**。被邀请方在接受共享（`accepted`）前只能看到邀请元信息（`share.status/role/inviter_nickname/invited_at`、时间与触发来源），读不到序列、摘要、效能与视角卡，`feedback`/`archive`/`delete` 同样 403；拒绝后详情与列表均不可见。引导计数无真实追踪管线，恒为 `0/0`，`what_worked`/`missed_items` 恒为空数组；视角与误解点文案明确标注为通用建议、非本次分析。
 
 | 请求 | 输入 | 成功结果 |
 |---|---|---|
-| GET reviews | 可选 `before`（上页末项 ID）、`limit` | 复盘列表（按 `created_at` 倒序），含分享状态与离散结论 |
-| POST reviews/generate | 需 `Idempotency-Key`；可选 `trigger_source`（`manual`/`doll_tap_pause`/`conflict_prompt`）与窗口参数 | 生成或幂等返回复盘 DTO；证据不足返回 `sufficient_evidence=false` 与 `gaps` |
-| GET reviews/{id} | 无 | 复盘详情（含时间线节点、个人/双边序列，按同意状态裁剪） |
-| POST reviews/{id}/share | `action` 三选一：`invite` / `accept` / `decline` | 发起或响应双边共享邀请；同意后双方解锁双视角曲线 |
-| POST reviews/{id}/feedback | `helpful` 布尔或枚举反馈 | 更新 AI 介入有效性投票 |
-| POST reviews/{id}/archive | `target`（`private` / `memory`） | 归档复盘（归档到共同回忆要求双方已同意共享，否则 403） |
-| POST reviews/{id}/delete | 空对象 | 删除复盘记录（仅发起方可删；共享场景遵循单方隔离策略） |
+| GET reviews | 可选 `before`（上页末项 ID）、`limit` | 复盘列表（按 `created_at` 倒序）；pending 被邀请方仅得邀请元信息 |
+| POST reviews/generate | 需 `Idempotency-Key`；可选 `trigger_source`（`manual`/`doll_tap_pause`/`guard_prompt`）与窗口参数 | 生成或幂等返回复盘 DTO；证据不足返回 `sufficient_evidence=false` 与 `evidence_gap_reasons` |
+| GET reviews/{id} | 无 | 复盘详情（含时间线节点、个人/双边序列，按同意状态裁剪；pending 仅邀请元信息） |
+| POST reviews/{id}/share | `action` 四选一：`invite` / `accept` / `decline` / `revoke` | 发起或响应双边共享邀请；同意后双方解锁双视角曲线 |
+| POST reviews/{id}/feedback | `rating` 枚举：`helpful` / `neutral` / `intrusive` | 更新反馈投票（被邀请方需已接受共享） |
+| POST reviews/{id}/archive | 需 `Idempotency-Key`；`target`（`capsule` / `memory`） | 真落库：`capsule` 生成仅发送者可见的未投递胶囊草稿（可在 `capsules/pending` 查到、不会自动投递）；`memory` 要求双方已同意共享（否则 403），把该胶囊投递并拆封，可在 `common-memories` 查到，首次落库才发 `relationship.archive_updated`。重复调用幂等返回同一 `archived_memory_id`（即该胶囊消息 id） |
+| POST reviews/{id}/delete | 空对象 | 删除复盘记录（未共享时发起方真删；已共享时仅隐藏本人副本；pending 被邀请方 403） |
