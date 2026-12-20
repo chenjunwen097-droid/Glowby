@@ -218,7 +218,24 @@ class Audit62Contracts(unittest.TestCase):
         self.assertEqual(len(revisions), len(paths), revisions)
         heads = set(revisions) - downs
         self.assertEqual(len(heads), 1, revisions)
-        self.assertEqual(revisions[heads.pop()], '0004')
+        head = heads.pop()
+        self.assertEqual(head, '0006')
+        self.assertEqual(revisions[head], '0005')
+
+    def test_0006_creates_review_tables_idempotently(self):
+        # The five conflict-review tables were appended to schema.sql/0002.sql
+        # after production had already passed 0002, so existing databases
+        # never got them and GET /reviews 503s. 0006 must create them with
+        # IF NOT EXISTS so fresh databases (0001 replays schema.sql) also pass.
+        versions = Path(__file__).resolve().parents[1] / 'alembic' / 'versions'
+        migration = next(versions.glob('0006_*.py')).read_text()
+        for table in ('conflict_reviews', 'conflict_review_points',
+                      'conflict_review_shares', 'conflict_review_feedbacks',
+                      'conflict_review_deletions'):
+            self.assertIn(f'CREATE TABLE IF NOT EXISTS {table}', migration)
+        for index in ('ix_conflict_reviews_couple_owner',
+                      'ix_conflict_review_points_review'):
+            self.assertIn(f'CREATE INDEX IF NOT EXISTS {index}', migration)
 
 
 if __name__ == '__main__':

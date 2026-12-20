@@ -47,9 +47,23 @@ def main():
             cwd = Path(__file__).resolve().parents[1]
             # Upgrade twice: the second run must be a clean no-op at head.
             for args in (["-m", "alembic", "upgrade", "head"],
-                         ["-m", "alembic", "upgrade", "head"],
-                         ["-c", PROBE]):
+                         ["-m", "alembic", "upgrade", "head"]):
                 subprocess.run([sys.executable, *args], env=env, cwd=cwd, check=True)
+            # Simulate a pre-0006 production database: it passed 0002 before
+            # the conflict-review tables were appended to 0002.sql, so it is
+            # at 0005 without the five tables. 0006 must recreate them.
+            with psycopg.connect(url, autocommit=True) as conn:
+                conn.execute(sql.SQL("set search_path to {}").format(ident))
+                conn.execute(
+                    "drop table conflict_review_deletions, "
+                    "conflict_review_feedbacks, conflict_review_shares, "
+                    "conflict_review_points, conflict_reviews cascade")
+                conn.execute(
+                    "update alembic_version set version_num = '0005'")
+            subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],
+                           env=env, cwd=cwd, check=True)
+            subprocess.run([sys.executable, "-c", PROBE],
+                           env=env, cwd=cwd, check=True)
         finally:
             admin.execute(sql.SQL("drop schema {} cascade").format(ident))
     print("postgres migration smoke: OK")
@@ -84,11 +98,20 @@ with session():
         ('doll_bindings', 'bound_at'),
         ('device_tentative_alerts', 'event_id'),
         ('device_tentative_alerts', 'dismissed_at'),
+        # 0006 conflict-review tables (recreated after the drop above).
+        ('conflict_reviews', 'summary_text'),
+        ('conflict_reviews', 'archived_memory_id'),
+        ('conflict_review_points', 'pin_type'),
+        ('conflict_review_shares', 'status'),
+        ('conflict_review_feedbacks', 'rating'),
+        ('conflict_review_deletions', 'deleted_at'),
     ]:
         assert expected in columns, expected
     indexes = {r['indexname'] for r in rows(
         "select indexname from pg_indexes where schemaname = current_schema()")}
-    for expected in ['doll_bindings_user', 'doll_bindings_slot', 'device_alerts_owner']:
+    for expected in ['doll_bindings_user', 'doll_bindings_slot', 'device_alerts_owner',
+                     'ix_conflict_reviews_couple_owner',
+                     'ix_conflict_review_points_review']:
         assert expected in indexes, expected
 with TestClient(app) as client:
     def post(route, **data):
