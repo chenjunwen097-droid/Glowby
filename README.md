@@ -150,6 +150,7 @@ pio run                           # 构建 ESP32-S3 固件（需 PlatformIO）
 
 - 本项目以 **Apache License 2.0** 开源，见 [LICENSE](LICENSE)。
 - 主要开源组件、模型、素材来源与 AI 工具使用情况见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。第三方依赖以 MIT / Apache-2.0 / BSD / ISC 为主；少数例外（psycopg 与 Adafruit NeoPixel 为 LGPL-3.0、paho-mqtt 为 EPL-2.0/EDL-1.0 双许可）以库形式引用、不修改其源码，与 Apache-2.0 分发兼容，细节见该文件。
+- AI 工具使用：开发协作使用 DeepSeek、Codex、Antigravity、Muse；视觉素材由 Google Flow、Seedream 生成候选图并以 Figma 做设计排版；3D 资产由 Tripo、腾讯混元生成基础模型后人工修整。产品设计、审查与验收由团队成员负责；麦麦运行时的模型服务（DeepSeek / 智谱 GLM API）与开发期工具为两回事，详见该文件。
 
 ## 已知限制
 
