@@ -11,12 +11,16 @@ const readApp = (rel: string) =>
   readFileSync(join(__dirname, '..', rel), 'utf8');
 
 describe('MaMai wiring (FE-07 host + FE-08 content)', () => {
-  test('conversation mounts MaMaiChatContent sheet variant with initialDraft', () => {
+  test('conversation mounts MaMaiChatContent sheet variant with anchor preview', () => {
     const source = readApp('app/conversation.tsx');
     expect(source).toContain("from '../src/mamai'");
     expect(source).toContain('<MaMaiChatContent');
     expect(source).toContain('variant="sheet"');
-    expect(source).toContain("initialDraft={maMaiContext ?? ''}");
+    // Long-press context is shown as an anchor bar, never prefilled into
+    // the MaMai composer draft.
+    expect(source).toContain('anchorPreview={maMaiContext}');
+    expect(source).not.toContain('initialDraft');
+    expect(source).not.toContain('跟麦麦聊这句：');
     expect(source).not.toContain('麦麦对话内容区由 FE-08 接入');
     // Content renders its own header (avatar/新话题/守护与偏好); the host
     // title row must not duplicate it inside the drawer.

@@ -110,8 +110,8 @@ export default function ConversationScreen() {
   const [maMaiSheetVisible, setMaMaiSheetVisible] = useState(false);
   const [maMaiContext, setMaMaiContext] = useState<string | null>(null);
   const [maMaiAnchorId, setMaMaiAnchorId] = useState<string | null>(null);
-  // Remount sheet content per open so initialDraft (long-press context)
-  // is applied deterministically on every open, not only first mount.
+  // Remount sheet content per open so the long-press anchor preview is
+  // applied deterministically on every open, not only first mount.
   const [maMaiSheetSeq, setMaMaiSheetSeq] = useState(0);
   const [mediationSheetVisible, setMediationSheetVisible] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -381,16 +381,14 @@ export default function ConversationScreen() {
     const now = Date.now();
     switch (action) {
       case 'mamai_chat':
-        openMaMaiSheet(
-          `跟麦麦聊这句：${quotePreviewFor(message, viewerId, now)}`,
-          message.id,
-        );
+        openMaMaiSheet(quotePreviewFor(message, viewerId, now), message.id);
         break;
-      case 'response_guidance':
-        openMaMaiSheet(
-          `回应引导：${quotePreviewFor(message, viewerId, now)}`,
-          message.id,
-        );
+      case 'transcribe':
+        if (message.transcript) {
+          setNotice('这条语音已有转文字，点气泡下的「转文字」可查看。');
+        } else {
+          handleRequestTranscript(message);
+        }
         break;
       case 'reply':
         setEditingTarget(null);
@@ -445,10 +443,10 @@ export default function ConversationScreen() {
         break;
       }
       case 'delete':
+        // No server-side delete endpoint yet: this only hides the message
+        // on this device, and the notice says so.
         replaceMessage(deleteMessageForMe(message, viewerId));
-        setNotice('已为你删除这条消息，对方不受影响。');
-        break;
-      case 'understanding_feedback':
+        setNotice('已在本机隐藏这条消息，对方仍能看到，刷新后可能恢复。');
         break;
     }
   };
@@ -644,13 +642,14 @@ export default function ConversationScreen() {
         showHeader={false}
         onClose={() => setMaMaiSheetVisible(false)}
       >
-        {/* FE-08 content in the FE-07 host slot. The quoted context only
-            prefills the private MaMai draft; it is never sent to the
-            partner, and Safety cards stay inside this session (ADR-0003). */}
+        {/* FE-08 content in the FE-07 host slot. The quoted context is
+            shown as an anchor bar in the private MaMai session; it is never
+            sent to the partner, and Safety cards stay inside this session
+            (ADR-0003). */}
         <MaMaiChatContent
           key={maMaiSheetSeq}
           variant="sheet"
-          initialDraft={maMaiContext ?? ''}
+          anchorPreview={maMaiContext}
           anchorMessageId={maMaiAnchorId}
           onClose={() => setMaMaiSheetVisible(false)}
           onOpenPreferences={() => {
@@ -670,12 +669,6 @@ export default function ConversationScreen() {
           setActionAnchor(null);
         }}
         onAction={handleAction}
-        onUnderstandingFeedback={(label, message) => {
-          replaceMessage({ ...message, understandingFeedback: label });
-          setActionTarget(null);
-          setActionAnchor(null);
-          setNotice('已记录你的理解反馈。');
-        }}
       />
 
       <MediaPreviewModal

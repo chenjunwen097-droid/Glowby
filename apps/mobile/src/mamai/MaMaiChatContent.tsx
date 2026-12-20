@@ -49,8 +49,12 @@ export interface MaMaiChatContentProps {
   client?: MaMaiClient;
   /** Voice-to-text hook; defaults to backend cloud STT when not injected. */
   transcribeVoice?: (voice: ComposerVoiceResult) => Promise<string>;
-  /** Prefilled draft, e.g. from long-press「跟麦麦聊这句」in partner chat. */
-  initialDraft?: string;
+  /**
+   * Preview of the partner message this session is anchored to (long-press
+   * 「跟麦麦聊这句」). Shown in the anchor bar only; the composer starts
+   * empty so the user describes their own feelings.
+   */
+  anchorPreview?: string | null;
   /** Source partner message ID when opened from a chat bubble long-press (`#68`). */
   anchorMessageId?: string | null;
 }
@@ -84,7 +88,7 @@ export function MaMaiChatContent({
   onOpenPreferences,
   client: injectedClient,
   transcribeVoice,
-  initialDraft = '',
+  anchorPreview = null,
   anchorMessageId = null,
 }: MaMaiChatContentProps) {
   const tokens = useThemeTokens();
@@ -99,7 +103,7 @@ export function MaMaiChatContent({
   const [conversation, setConversation] = useState<MaMaiConversationState>(initialMaMaiConversation);
   const conversationRef = useRef(conversation);
   conversationRef.current = conversation;
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const topicGenRef = useRef(0);
@@ -336,13 +340,13 @@ export function MaMaiChatContent({
         <SecondaryButton compact label="守护与偏好" onPress={handleOpenPreferences} />
       </View>
 
-      {variant === 'sheet' && anchorMessageId ? (
+      {variant === 'sheet' && anchorPreview ? (
         <View style={[styles.anchorBar, { borderColor: tokens.l1Border }]}>
           <Text
             numberOfLines={1}
             style={[styles.anchorText, { color: tokens.textSecondary }]}
           >
-            已关联当前聊天气泡 · 仅你可见
+            围绕这句聊：{anchorPreview}
           </Text>
         </View>
       ) : null}

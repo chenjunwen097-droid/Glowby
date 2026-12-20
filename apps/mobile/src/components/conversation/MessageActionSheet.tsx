@@ -10,7 +10,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MESSAGE_ACTION_LABELS,
-  UNDERSTANDING_FEEDBACK_LABELS,
   getMessageActions,
   type ChatMessage,
   type MessageAction,
@@ -30,7 +29,6 @@ export interface MessageActionSheetProps {
   nowMs?: number;
   onClose: () => void;
   onAction: (action: MessageAction, message: ChatMessage) => void;
-  onUnderstandingFeedback: (label: string, message: ChatMessage) => void;
 }
 
 const DEFAULT_MENU_WIDTH = 264;
@@ -49,7 +47,6 @@ export function MessageActionSheet({
   nowMs,
   onClose,
   onAction,
-  onUnderstandingFeedback,
 }: MessageActionSheetProps) {
   const tokens = useThemeTokens();
   const insets = useSafeAreaInsets();
@@ -62,8 +59,8 @@ export function MessageActionSheet({
 
   const now = nowMs ?? Date.now();
   const actions = message ? getMessageActions(message, viewerId, now) : [];
-  const showFeedback = actions.includes('understanding_feedback');
-  const rowActions = actions.filter((a) => a !== 'understanding_feedback');
+  const rowActions = actions.filter((a) => a !== 'mamai_chat');
+  const showMaMaiRow = actions.includes('mamai_chat');
 
   const menuWidth = Math.min(DEFAULT_MENU_WIDTH, Math.max(220, screen.width - 24));
   const position =
@@ -158,35 +155,16 @@ export function MessageActionSheet({
               })}
             </View>
 
-            {showFeedback ? (
-              <View style={[styles.feedbackWrap, { borderTopColor: tokens.l1Border }]}>
-                <Text style={[styles.feedbackLabel, { color: tokens.textSecondary }]}>
-                  理解反馈
+            {showMaMaiRow ? (
+              <Pressable
+                accessibilityLabel={MESSAGE_ACTION_LABELS.mamai_chat}
+                onPress={() => onAction('mamai_chat', message)}
+                style={[styles.mamaiRow, { borderTopColor: tokens.l1Border }]}
+              >
+                <Text style={[styles.actionText, { color: tokens.textPrimary }]}>
+                  {MESSAGE_ACTION_LABELS.mamai_chat}
                 </Text>
-                <View style={styles.feedbackRow}>
-                  {UNDERSTANDING_FEEDBACK_LABELS.map((label) => (
-                    <Pressable
-                      key={label}
-                      accessibilityLabel={label}
-                      onPress={() => onUnderstandingFeedback(label, message)}
-                      style={[
-                        styles.feedbackChip,
-                        {
-                          borderColor: tokens.l1Border,
-                          backgroundColor:
-                            message.understandingFeedback === label
-                              ? tokens.tabBarActiveBg
-                              : tokens.surfaceL1Bg,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.feedbackText, { color: tokens.textAccent }]}>
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
+              </Pressable>
             ) : null}
 
             {position?.placement === 'above' ? (
@@ -259,29 +237,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  feedbackWrap: {
-    gap: 6,
-    paddingTop: 8,
+  mamaiRow: {
     borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  feedbackLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  feedbackRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  feedbackChip: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  feedbackText: {
-    fontSize: 11,
-    fontWeight: '600',
+    paddingTop: 10,
+    paddingBottom: 2,
+    alignItems: 'center',
   },
   arrow: {
     position: 'absolute',
