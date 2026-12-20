@@ -209,7 +209,7 @@ export function micPermissionNotice(permission: MicPermissionState): string | nu
   }
   return permission.canAskAgain
     ? '需要麦克风权限才能录制语音，点按住说话时请允许授权。'
-    : '麦克风权限已被关闭，请到系统设置里为 TimeMate 打开麦克风权限后再试。';
+    : '麦克风权限已被关闭，请到系统设置里为 Glowby 打开麦克风权限后再试。';
 }
 
 export interface TextSelectionRange {
