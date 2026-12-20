@@ -26,6 +26,15 @@ export default function AccountSecurityScreen() {
   const router = useRouter();
   const { user, tier, requestAccess, signOut } = useAuth();
 
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
   // Route guard (#64): guest deep-link must not reach account security.
   const guard = evaluateRouteAccess(tier, '/profile/account');
   if (guard && guard.outcome !== 'allow' && guard.outcome !== 'sandbox') {
@@ -43,15 +52,6 @@ export default function AccountSecurityScreen() {
       </Screen>
     );
   }
-
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [deletePassword, setDeletePassword] = useState('');
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const clientOrError = () => {
     const client = getConfiguredAuthClient();
