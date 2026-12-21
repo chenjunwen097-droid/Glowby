@@ -17,5 +17,5 @@ def validate_request(data: dict) -> None:
         if field in ("code","email","password","idempotency_key","refresh_token",
                      "content","client_request_id","message_type","source","photo_object_key",
                      "nickname","atmosphere","note","reply_to_id","message_id","invitation_id",
-                     "trigger_source","action","rating","target"):
+                     "trigger_source","action","rating","target","anchor_message_id"):
             check(isinstance(value,str),422)
