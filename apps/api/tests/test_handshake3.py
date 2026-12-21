@@ -139,16 +139,55 @@ class Handshake3(unittest.TestCase):
         reply=httpx.Response(200,request=req,json=dict(
             usage=dict(total_tokens=42),
             choices=[dict(message=dict(content=(
-                '{"gentle_draft":"我现在很难受，想慢慢跟你说。",'
+                '{"emotion_detected":"这句话里带着憋住的委屈，其实是想被认真听见",'
+                '"gentle_draft":"我现在很难受，想慢慢跟你说。",'
                 '"empathy_draft":"我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？"}'
             )))]))
         with patch.dict(os.environ,DEEPSEEK_API_KEY='test-key'),patch('httpx.post',return_value=reply) as post:
             r=self.post('mamai/bilateral-relay',self.a,dict(content='我好难受，我恨你'))
         self.assertEqual(r['gentle_draft'],'我现在很难受，想慢慢跟你说。')
         self.assertEqual(r['empathy_draft'],'我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？')
+        # Emotion reading comes from the model, labels follow the valence,
+        # and harsh words are never flagged as fine to send as-is.
+        self.assertEqual(r['emotion_detected'],'这句话里带着憋住的委屈，其实是想被认真听见')
+        self.assertEqual(r['gentle_label'],'推荐版本一 · 去刺留心意')
+        self.assertEqual(r['empathy_label'],'推荐版本二 · 共情软着陆')
+        self.assertIs(r['can_send_original_directly'],False)
         prompt=str(post.call_args.kwargs['json']['messages'])
         self.assertIn('我好难受',prompt)
         self.assertIn('我恨你',prompt)
+        self.assertIn('emotion_detected',prompt)
+
+    def test_bilateral_relay_warm_words_can_send_original(self):
+        import httpx
+        req=httpx.Request('POST','https://example.test')
+        reply=httpx.Response(200,request=req,json=dict(
+            usage=dict(total_tokens=42),
+            choices=[dict(message=dict(content=(
+                '{"emotion_detected":"这句话本身很温暖，表达着想靠近对方的心意",'
+                '"gentle_draft":"突然好想你，想抱抱你。",'
+                '"empathy_draft":"这会儿满脑子都是你，忙完了多说会儿话好不好？"}'
+            )))]))
+        with patch.dict(os.environ,DEEPSEEK_API_KEY='test-key'),patch('httpx.post',return_value=reply):
+            r=self.post('mamai/bilateral-relay',self.a,dict(content='突然好想你'))
+        self.assertEqual(r['valence'],'warm_or_neutral')
+        self.assertEqual(r['gentle_label'],'推荐版本一 · 更细腻温暖')
+        self.assertEqual(r['empathy_label'],'推荐版本二 · 更自然俏皮')
+        self.assertIs(r['can_send_original_directly'],True)
+
+    def test_bilateral_relay_missing_emotion_is_honest_503(self):
+        # A model reply without the emotion reading is unusable; the
+        # endpoint must fail honestly instead of inventing one.
+        import httpx
+        req=httpx.Request('POST','https://example.test')
+        reply=httpx.Response(200,request=req,json=dict(
+            usage=dict(total_tokens=42),
+            choices=[dict(message=dict(content=(
+                '{"gentle_draft":"我现在很难受，想慢慢跟你说。",'
+                '"empathy_draft":"我知道你可能也不好受，我们慢慢聊好吗？"}'
+            )))]))
+        with patch.dict(os.environ,DEEPSEEK_API_KEY='test-key'),patch('httpx.post',return_value=reply):
+            self.post('mamai/bilateral-relay',self.a,dict(content='我好难受'),503)
 
     def test_bilateral_relay_unavailable_is_honest_503(self):
         # No model key configured (bootstrap clears them): the endpoint must

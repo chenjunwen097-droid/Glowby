@@ -361,7 +361,11 @@ export default function ConversationScreen() {
 
   const sendBilateralInvite = () => {
     setMediationSheetVisible(false);
-    sendBilateralInviteMessage();
+    void sendBilateralInviteMessage().then((ok) => {
+      if (!ok) {
+        setNotice('双边沟通邀请没能发出，请稍后重试。');
+      }
+    });
     router.push('/mediation?mode=bilateral' as never);
   };
 

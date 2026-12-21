@@ -56,11 +56,17 @@ export interface PartnerChatContextValue {
   recallMessageLive: (messageId: string) => Promise<boolean>;
   favoriteMessageLive: (messageId: string, enabled: boolean) => Promise<boolean>;
   markMessageRead: (messageId: string) => Promise<void>;
+  /**
+   * Resolves only after the server confirms (`sent`), in local demo mode
+   * (`demo`), or honestly reports `failed` / `support` with the optimistic
+   * bubble removed — never claims a send the server did not accept.
+   */
   sendConfirmedMediationMessage: (input: {
     content: string;
     mediationSessionId: string;
-  }) => ChatMessage;
-  sendBilateralInviteMessage: () => ChatMessage;
+    idempotencyKey?: string;
+  }) => Promise<'sent' | 'demo' | 'support' | 'failed'>;
+  sendBilateralInviteMessage: () => Promise<boolean>;
 }
 
 const PartnerChatContext = createContext<PartnerChatContextValue | null>(null);
@@ -245,7 +251,11 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
   );
 
   const sendConfirmedMediationMessage = useCallback(
-    (input: { content: string; mediationSessionId: string }): ChatMessage => {
+    async (input: {
+      content: string;
+      mediationSessionId: string;
+      idempotencyKey?: string;
+    }): Promise<'sent' | 'demo' | 'support' | 'failed'> => {
       const msg = createConfirmedMediationMessage({
         id: nextChatMsgId('local-med'),
         coupleId,
@@ -254,34 +264,41 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
         mediationSessionId: input.mediationSessionId,
       });
       setMessages((prev) => [...prev, msg]);
-      if (liveEnabled && chatClient) {
-        void chatClient
-          .sendMessage({
-            content: input.content,
-            messageType: 'text',
-            source: 'mediation',
-            confirmed: true,
-          })
-          .then((outcome) => {
-            if (outcome.kind === 'message') {
-              setMessages((prev) => {
-                const withoutOptimistic = prev.filter((m) => m.id !== msg.id);
-                const next = mergeMessagesById(withoutOptimistic, [outcome.message]);
-                void cacheRef.current.save(viewerId, coupleId, next);
-                return next;
-              });
-            }
-          })
-          .catch(() => {
-            // Keep optimistic bubble visible until retry/resync.
-          });
+      if (!liveEnabled || !chatClient) {
+        return 'demo';
       }
-      return msg;
+      try {
+        const outcome = await chatClient.sendMessage({
+          content: input.content,
+          messageType: 'text',
+          source: 'mediation',
+          confirmed: true,
+          idempotencyKey: input.idempotencyKey,
+        });
+        if (outcome.kind === 'message') {
+          setMessages((prev) => {
+            const withoutOptimistic = prev.filter((m) => m.id !== msg.id);
+            const next = mergeMessagesById(withoutOptimistic, [outcome.message]);
+            void cacheRef.current.save(viewerId, coupleId, next);
+            return next;
+          });
+          return 'sent';
+        }
+        // Safety support card: nothing was delivered to the partner.
+        setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+        return 'support';
+      } catch {
+        // Honest failure: remove the optimistic bubble so the stream never
+        // shows a message the partner did not receive. The caller keeps
+        // the private choice panel for retry (same idempotency key).
+        setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+        return 'failed';
+      }
     },
     [coupleId, viewerId, liveEnabled, chatClient],
   );
 
-  const sendBilateralInviteMessage = useCallback((): ChatMessage => {
+  const sendBilateralInviteMessage = useCallback(async (): Promise<boolean> => {
     const msg: ChatMessage = {
       id: nextChatMsgId('local-invite'),
       coupleId,
@@ -299,20 +316,24 @@ export function PartnerChatProvider({ children }: PartnerChatProviderProps) {
       capsule: null,
     };
     setMessages((prev) => [...prev, msg]);
-    if (liveEnabled && authClient) {
-      void authClient.apiClient
-        .request({
-          method: 'POST',
-          path: '/api/v1/bilateral/invite',
-          idempotent: true,
-          idempotencyKey: `bilat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-          body: {},
-        })
-        .catch(() => {
-          // Keep local invite bubble visible; partner WS may reconcile on retry.
-        });
+    if (!liveEnabled || !authClient) {
+      return true;
     }
-    return msg;
+    try {
+      await authClient.apiClient.request({
+        method: 'POST',
+        path: '/api/v1/bilateral/invite',
+        idempotent: true,
+        idempotencyKey: `bilat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        body: {},
+      });
+      return true;
+    } catch {
+      // Honest failure: the invite never reached the partner, so the
+      // "已发出邀请" bubble must not stay up.
+      setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+      return false;
+    }
   }, [coupleId, viewerId, liveEnabled, authClient]);
 
   const sendMediaMessage = useCallback(

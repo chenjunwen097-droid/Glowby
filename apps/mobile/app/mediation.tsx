@@ -81,6 +81,7 @@ export default function MediationScreen() {
   );
   const [mediaTarget, setMediaTarget] = useState<ChatMessage | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   const visibleMessages = useMemo(
     () =>
@@ -141,6 +142,10 @@ export default function MediationScreen() {
             valence: res.valence ?? 'warm_or_neutral',
             gentleDraft: res.gentleDraft,
             empathyDraft: res.empathyDraft,
+            emotionDetected: res.emotionDetected,
+            gentleLabel: res.gentleLabel,
+            empathyLabel: res.empathyLabel,
+            canSendOriginalDirectly: res.canSendOriginalDirectly,
             originalText: trimmed,
           },
         });
@@ -165,19 +170,58 @@ export default function MediationScreen() {
       .catch(() => setNotice('转文字暂时不可用，先打字让麦麦帮你整理表达吧。'));
   };
 
-  const handleConfirmSend = () => {
+  // Reuse the idempotency key when retrying the same confirmed text, so a
+  // send that actually landed but whose response was lost is not duplicated.
+  const sendAttemptRef = useRef<{ content: string; id: string } | null>(null);
+
+  const handleConfirmSend = async () => {
+    if (sending) {
+      return;
+    }
     const transition = reduceMediation(state, { type: 'CONFIRM_SEND' });
-    dispatch({ type: 'CONFIRM_SEND' });
-    if (transition.sendEffect) {
-      sendConfirmedMediationMessage({
-        content: transition.sendEffect.content,
-        mediationSessionId: transition.sendEffect.mediationSessionId,
+    if (!transition.sendEffect) {
+      dispatch({ type: 'CONFIRM_SEND' });
+      return;
+    }
+    const { content, mediationSessionId } = transition.sendEffect;
+    if (sendAttemptRef.current?.content !== content) {
+      sendAttemptRef.current = {
+        content,
+        id: `med-send-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      };
+    }
+    setSending(true);
+    setNotice('正在发送…');
+    try {
+      const outcome = await sendConfirmedMediationMessage({
+        content,
+        mediationSessionId,
+        idempotencyKey: sendAttemptRef.current.id,
       });
-      setNotice(
-        process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
-          ? '已确认发送给对方，回到聊天流继续慢慢聊。'
-          : '本机演示：已确认并写入本机演示流，不会同步给对方。',
-      );
+      if (outcome === 'sent' || outcome === 'demo') {
+        sendAttemptRef.current = null;
+        dispatch({ type: 'CONFIRM_SEND' });
+        setNotice(
+          outcome === 'sent'
+            ? '已确认发送给对方，回到聊天流继续慢慢聊。'
+            : '本机演示：已确认并写入本机演示流，不会同步给对方。',
+        );
+      } else if (outcome === 'support') {
+        setNotice(null);
+        dispatch({
+          type: 'SEND_FAILED',
+          error:
+            '麦麦先陪你一下：如果你现在很难受，请联系可信任的人或当地紧急服务。这条话没有发送给对方，选单还在。',
+        });
+      } else {
+        setNotice(null);
+        dispatch({
+          type: 'SEND_FAILED',
+          error: '这条话没有发出去，选单和修改都还在，可以再试一次。',
+        });
+      }
+    } finally {
+      setSending(false);
     }
   };
 
@@ -253,6 +297,16 @@ export default function MediationScreen() {
         <FlatList
           inverted
           data={visibleMessages}
+          ListEmptyComponent={
+            <View style={styles.emptyCard}>
+              <Text style={[styles.emptyTitle, { color: tokens.textPrimary }]}>
+                {mode === 'solo' ? '麦麦已就位，先由你慢慢写或说' : '麦麦已就位，双方都在这里'}
+              </Text>
+              <Text style={[styles.emptyBody, { color: tokens.textSecondary }]}>
+                有委屈或气话先写进或说进下方输入框，麦麦会先帮你温和整理，再由你决定怎么发给 {partnerName}
+              </Text>
+            </View>
+          }
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => (
@@ -300,16 +354,35 @@ export default function MediationScreen() {
               <GhostButton
                 compact
                 label="取消返回"
+                accessibilityLabel="取消传话确认"
                 color={tokens.textSecondary}
                 onPress={() => dispatch({ type: 'CANCEL_CHOICE' })}
               />
             </View>
+            {state.emotionDetected ? (
+              <View style={styles.emotionBlock}>
+                <Text style={[styles.emotionTitle, { color: tokens.textAccent }]}>
+                  麦麦帮你听见了底下的感受
+                </Text>
+                <Text style={[styles.emotionBody, { color: tokens.textSecondary }]}>
+                  {state.emotionDetected}
+                </Text>
+              </View>
+            ) : null}
+            {state.canSendOriginalDirectly ? (
+              <Text style={[styles.warmHint, { color: tokens.textSecondary }]}>
+                这句话本身已经很温暖，可以直接发送原话，或选一版更细腻的表达
+              </Text>
+            ) : null}
             <ScrollView style={styles.choiceScroll} contentContainerStyle={styles.choiceScrollInner}>
               {state.options.map((opt) => {
                 const selected = state.selectedOptionId === opt.id;
                 return (
                   <Pressable
                     key={opt.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={opt.label}
+                    accessibilityState={{ selected }}
                     onPress={() => dispatch({ type: 'SELECT_OPTION', optionId: opt.id })}
                     style={[
                       styles.optionCard,
@@ -328,6 +401,7 @@ export default function MediationScreen() {
                       {opt.label}
                     </Text>
                     <TextInput
+                      accessibilityLabel={`编辑${opt.label}`}
                       value={opt.text}
                       onFocus={() => dispatch({ type: 'SELECT_OPTION', optionId: opt.id })}
                       onChangeText={(text) =>
@@ -341,8 +415,10 @@ export default function MediationScreen() {
               })}
             </ScrollView>
             <PrimaryButton
-              label={`确认发送给 ${partnerName}`}
-              onPress={handleConfirmSend}
+              label={sending ? '发送中…' : `确认发送给 ${partnerName}`}
+              accessibilityLabel="确认发送所选版本"
+              disabled={sending}
+              onPress={() => void handleConfirmSend()}
             />
           </View>
         ) : (
@@ -408,6 +484,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   choiceTitle: { fontSize: 13, fontWeight: '700' },
+  // Counter the inverted list flip so the empty state reads upright.
+  emptyCard: {
+    paddingVertical: 28,
+    paddingHorizontal: 12,
+    gap: 8,
+    alignItems: 'center',
+    transform: [{ scaleY: -1 }],
+  },
+  emptyTitle: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  emptyBody: { fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  emotionBlock: { gap: 3 },
+  emotionTitle: { fontSize: 12, fontWeight: '700' },
+  emotionBody: { fontSize: 12, lineHeight: 18 },
+  warmHint: { fontSize: 12, lineHeight: 18 },
   choiceScroll: { maxHeight: 210 },
   choiceScrollInner: { gap: 8 },
   optionCard: {

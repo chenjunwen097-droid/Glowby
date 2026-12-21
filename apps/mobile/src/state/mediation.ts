@@ -28,6 +28,11 @@ export interface MediationRelayResult {
   gentleDraft: string;
   empathyDraft: string;
   originalText: string;
+  /** Sender-only emotion reading from the relay; null when unavailable. */
+  emotionDetected?: string | null;
+  gentleLabel?: string | null;
+  empathyLabel?: string | null;
+  canSendOriginalDirectly?: boolean;
 }
 
 export interface MediationSessionState {
@@ -37,6 +42,8 @@ export interface MediationSessionState {
   draft: string;
   selectedOptionId: MediationOptionId | null;
   options: MediationDraftOption[] | null;
+  emotionDetected: string | null;
+  canSendOriginalDirectly: boolean;
   error: string | null;
 }
 
@@ -48,6 +55,7 @@ export type MediationAction =
   | { type: 'SELECT_OPTION'; optionId: MediationOptionId }
   | { type: 'UPDATE_OPTION_TEXT'; optionId: MediationOptionId; text: string }
   | { type: 'CANCEL_CHOICE' }
+  | { type: 'SEND_FAILED'; error: string }
   | { type: 'CONFIRM_SEND' };
 
 export interface MediationSendEffect {
@@ -72,6 +80,8 @@ export function initialMediationState(
     draft: '',
     selectedOptionId: null,
     options: null,
+    emotionDetected: null,
+    canSendOriginalDirectly: false,
     error: null,
   };
 }
@@ -111,8 +121,16 @@ export function reduceMediation(
     }
     case 'RELAY_READY': {
       const options: MediationDraftOption[] = [
-        { id: 'gentle', label: '温和改写 A', text: action.relay.gentleDraft },
-        { id: 'empathy', label: '共情改写 B', text: action.relay.empathyDraft },
+        {
+          id: 'gentle',
+          label: action.relay.gentleLabel ?? '温和改写 A',
+          text: action.relay.gentleDraft,
+        },
+        {
+          id: 'empathy',
+          label: action.relay.empathyLabel ?? '共情改写 B',
+          text: action.relay.empathyDraft,
+        },
         { id: 'original', label: '坚持发原话', text: action.relay.originalText },
       ];
       return {
@@ -121,6 +139,8 @@ export function reduceMediation(
           phase: 'choosing',
           selectedOptionId: 'gentle',
           options,
+          emotionDetected: action.relay.emotionDetected ?? null,
+          canSendOriginalDirectly: action.relay.canSendOriginalDirectly ?? false,
           error: null,
         },
         sendEffect: null,
@@ -161,8 +181,20 @@ export function reduceMediation(
           phase: 'composing',
           selectedOptionId: null,
           options: null,
+          emotionDetected: null,
+          canSendOriginalDirectly: false,
           error: null,
         },
+        sendEffect: null,
+      };
+    case 'SEND_FAILED':
+      // The server never confirmed the send: keep the private choice panel
+      // and every edit intact so the user can retry, and say so honestly.
+      if (state.phase !== 'choosing') {
+        return { state, sendEffect: null };
+      }
+      return {
+        state: { ...state, error: action.error },
         sendEffect: null,
       };
     case 'CONFIRM_SEND': {
@@ -184,6 +216,8 @@ export function reduceMediation(
           draft: '',
           selectedOptionId: null,
           options: null,
+          emotionDetected: null,
+          canSendOriginalDirectly: false,
           error: null,
         },
         sendEffect: {

@@ -46,8 +46,12 @@ describe('createMaMaiHistoryAndRelayClient (#70)', () => {
       calls.push(opts);
       return {
         valence: 'tense_or_hurt',
+        emotion_detected: '这句话里带着憋住的委屈，其实是想被认真听见',
         gentle_draft: '我现在很难受，想慢慢跟你说。',
         empathy_draft: '我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？',
+        gentle_label: '推荐版本一 · 去刺留心意',
+        empathy_label: '推荐版本二 · 共情软着陆',
+        can_send_original_directly: false,
         client_request_id: 'relay-1',
       };
     });
@@ -69,8 +73,27 @@ describe('createMaMaiHistoryAndRelayClient (#70)', () => {
       gentleDraft: '我现在很难受，想慢慢跟你说。',
       empathyDraft: '我知道你可能也不好受，我心里很难受，我们慢慢聊好吗？',
       valence: 'tense_or_hurt',
+      emotionDetected: '这句话里带着憋住的委屈，其实是想被认真听见',
+      gentleLabel: '推荐版本一 · 去刺留心意',
+      empathyLabel: '推荐版本二 · 共情软着陆',
+      canSendOriginalDirectly: false,
       clientRequestId: 'relay-1',
       safetyCard: false,
     });
+  });
+
+  test('tolerates a cached relay result without emotion fields instead of inventing them', async () => {
+    const api = createFakeApi(() => ({
+      valence: 'warm_or_neutral',
+      gentle_draft: '突然好想你，想抱抱你。',
+      empathy_draft: '这会儿满脑子都是你，忙完了多说会儿话好不好？',
+      client_request_id: 'relay-old-cache',
+    }));
+    const client = createMaMaiHistoryAndRelayClient(api);
+    const res = await client.polishRelay({ content: '突然好想你', clientRequestId: 'relay-old-cache' });
+    expect(res.emotionDetected).toBeNull();
+    expect(res.gentleLabel).toBeNull();
+    expect(res.empathyLabel).toBeNull();
+    expect(res.canSendOriginalDirectly).toBe(false);
   });
 });

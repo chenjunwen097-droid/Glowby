@@ -112,7 +112,32 @@ def _parse_relay_drafts(answer):
         if injection.search(value) or risk.search(value): return None
         drafts.append(value)
     if drafts[0]==drafts[1]: return None
-    return dict(gentle_draft=drafts[0],empathy_draft=drafts[1])
+    emotion=data.get('emotion_detected')
+    if not isinstance(emotion,str): return None
+    emotion=''.join(c for c in emotion if unicodedata.category(c)!='Cf').strip()
+    if not 2<=len(emotion)<=120: return None
+    if re.search('[%<>]|亲密度',emotion): return None
+    if injection.search(emotion) or risk.search(emotion): return None
+    return dict(emotion_detected=emotion,gentle_draft=drafts[0],empathy_draft=drafts[1])
+
+def _relay_labels(valence):
+    # Version labels follow the valence only; the drafts and the emotion
+    # reading themselves always come from the model, never a template.
+    if valence=='warm_or_neutral':
+        return dict(gentle_label='推荐版本一 · 更细腻温暖',
+                    empathy_label='推荐版本二 · 更自然俏皮',
+                    can_send_original_directly=True)
+    return dict(gentle_label='推荐版本一 · 去刺留心意',
+                empathy_label='推荐版本二 · 共情软着陆',
+                can_send_original_directly=False)
+
+def _with_relay_labels(result):
+    # Cached relay results from before labels existed get them backfilled
+    # from their stored valence; a missing emotion reading stays missing
+    # rather than being invented.
+    if isinstance(result,dict) and result.get('valence') and 'gentle_label' not in result:
+        result={**result,**_relay_labels(result['valence'])}
+    return result
 
 def relay_drafts(text,usage=None):
     """Rewrite the user's own words into two sendable drafts via the model.
@@ -158,7 +183,9 @@ def assistant(u,d,key,relay,headers):
     check(text and len(text)<=4000 and key and len(key)<=128)
     req=('relay:' if relay else 'chat:')+key
     cached=one('select metadata_json from assistant_messages where user_id=? and request_id=?',u,req)
-    if cached: return json.loads(cached['metadata_json'])
+    if cached:
+        result=json.loads(cached['metadata_json'])
+        return _with_relay_labels(result) if relay else result
     if contains_safety_risk(text) and not risk.search(text):
         run("""insert into assistant_messages values(?,?,'system_card',?,?,?,?)
                on conflict(user_id,request_id) do nothing""",uid(),u,'请联系可信任的人或当地紧急服务寻求帮助。','{"type":"support"}',now(),'safety:'+req)
@@ -177,11 +204,12 @@ def assistant(u,d,key,relay,headers):
             usage=dict(calls=0,tokens=0,guardrail_hits=[])
             drafts=relay_drafts(text,usage)
             check(drafts,503,'MaMai relay unavailable')
-            result=dict(valence=valence,content=drafts['gentle_draft'],**drafts)
+            result=dict(valence=valence,content=drafts['gentle_draft'],**drafts,
+                        **_relay_labels(valence))
             with session(True):
                 check(identity(headers)==u,401)
                 cached=one('select metadata_json from assistant_messages where user_id=? and request_id=?',u,req)
-                if cached: return json.loads(cached['metadata_json'])
+                if cached: return _with_relay_labels(json.loads(cached['metadata_json']))
                 save(u,text,req,result,None,True,started,usage)
                 db.commit()
                 return result

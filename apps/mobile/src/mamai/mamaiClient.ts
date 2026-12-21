@@ -273,6 +273,11 @@ export interface MaMaiRelayResult {
   gentleDraft: string;
   empathyDraft: string;
   valence: 'warm_or_neutral' | 'tense_or_hurt' | 'harsh_or_blaming' | null;
+  /** Model's reading of the feeling underneath; sender-only, never sent. */
+  emotionDetected: string | null;
+  gentleLabel: string | null;
+  empathyLabel: string | null;
+  canSendOriginalDirectly: boolean;
   clientRequestId: string;
   safetyCard: boolean;
 }
@@ -352,6 +357,8 @@ export function createMaMaiHistoryAndRelayClient(
         // Never surface empty/template options as if MaMai rewrote the text.
         throw new Error('MaMai relay returned no drafts');
       }
+      const optionalText = (value: unknown): string | null =>
+        typeof value === 'string' && value.trim() ? value.trim() : null;
       return {
         text: gentleDraft,
         gentleDraft,
@@ -362,6 +369,12 @@ export function createMaMaiHistoryAndRelayClient(
           data?.valence === 'harsh_or_blaming'
             ? data.valence
             : null,
+        // Older cached relay results may lack these; stay null/false
+        // instead of inventing an emotion reading or label locally.
+        emotionDetected: optionalText(data?.emotion_detected),
+        gentleLabel: optionalText(data?.gentle_label),
+        empathyLabel: optionalText(data?.empathy_label),
+        canSendOriginalDirectly: data?.can_send_original_directly === true,
         clientRequestId:
           typeof data?.client_request_id === 'string' ? data.client_request_id : clientRequestId,
         safetyCard,
