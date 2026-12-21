@@ -310,8 +310,9 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="查看 TA 的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
-                style={[
+                style={({ pressed }) => [
                   styles.statusPill,
+                  pressed && styles.pillPressed,
                   {
                     backgroundColor: mode === 'light' ? '#FFFBF5' : tokens.surfaceL1Bg,
                     borderColor:
@@ -321,7 +322,7 @@ export default function HomeScreen() {
               >
                 <PillConvexGlass mode={mode} />
                 <DollGlowDot state={partnerLamp.dotState} size={8} />
-                <Text style={[styles.pillText, { color: tokens.textSecondary }]}>
+                <Text numberOfLines={1} style={[styles.pillText, { color: tokens.textSecondary }]}>
                   {partnerLamp.label}
                 </Text>
               </Pressable>
@@ -329,8 +330,9 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="查看我的灯语状态"
                 onPress={() => router.push('/doll/light' as never)}
-                style={[
+                style={({ pressed }) => [
                   styles.statusPill,
+                  pressed && styles.pillPressed,
                   {
                     backgroundColor: mode === 'light' ? '#FFFBF5' : tokens.surfaceL1Bg,
                     borderColor:
@@ -340,7 +342,7 @@ export default function HomeScreen() {
               >
                 <PillConvexGlass mode={mode} />
                 <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
-                <Text style={[styles.pillText, { color: tokens.textPrimary }]}>{myLampLabel}</Text>
+                <Text numberOfLines={1} style={[styles.pillText, { color: tokens.textPrimary }]}>{myLampLabel}</Text>
               </Pressable>
             </View>
 
@@ -860,9 +862,9 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 12,
     height: 30,
-    minWidth: 96,
     overflow: 'visible',
   },
+  pillPressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
   pillConvexHighlight: {
     position: 'absolute',
     left: 0,
