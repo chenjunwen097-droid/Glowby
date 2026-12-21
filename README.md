@@ -4,7 +4,6 @@
 
 **Glowby** 是一款面向异地恋情侣的情感陪伴与沟通协同应用（Android 首发），并预留 ESP32-S3 智能玩偶硬件扩展。它不做亲密度打分、不做在线/已读监控，而是用克制的光效、封存的信件和一位 AI 助手「麦麦（MaMai）」，帮两个人把话说得更温和、把想念传得更具体。
 
-> 仓库原名 TimeMate，2026-12-20 更名为 Glowby；应用显示名、推送标题统一为 Glowby，Android 包名仍为 `com.timemate.app`。
 
 ### 设计理念：Calm Technology（平静技术）
 
