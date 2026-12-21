@@ -21,8 +21,8 @@ import {
 } from '../src/components';
 import RoomScene3DDom from '../src/components/RoomScene3DDom';
 import { useAuth, useRoom } from '../src/providers';
-import type { BridgeGlbMessage, RoomActionKind } from '../src/room/bridgeProtocol';
-import { loadRoomAssetsForBridge } from '../src/room/loadRoomAssets';
+import type { RoomActionKind } from '../src/room/bridgeProtocol';
+import { createRoomGlbPullReader } from '../src/room/loadRoomAssets';
 import { ROOM_OVERVIEW_COVER } from '../src/room/roomAssets';
 import {
   ROOM_ATMOSPHERES,
@@ -53,8 +53,8 @@ export default function ImmersiveRoomScreen() {
   } = useRoom();
 
   const [stationId, setStationId] = useState<RoomStationId>('center');
-  const [glbMessages, setGlbMessages] = useState<BridgeGlbMessage[]>([]);
   const [sceneReady, setSceneReady] = useState(false);
+  const [sceneReloadToken, setSceneReloadToken] = useState(0);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [atmoSheetOpen, setAtmoSheetOpen] = useState(false);
@@ -69,22 +69,29 @@ export default function ImmersiveRoomScreen() {
     toastTimerRef.current = setTimeout(() => setToast(null), 2200);
   }, []);
 
-  // Load GLB chunks + dual-layer DoF window textures via Expo FileSystem Bridge
+  // Pull-based model bridge: the scene requests model chunks once it
+  // mounts, so host re-renders never re-serialize the model and station
+  // switches never rebuild the renderer.
+  const glbReaderRef = useRef<ReturnType<typeof createRoomGlbPullReader> | null>(null);
+  if (!glbReaderRef.current) {
+    glbReaderRef.current = createRoomGlbPullReader();
+  }
   useEffect(() => {
-    let active = true;
-    loadRoomAssetsForBridge(`room-${Date.now()}`)
-      .then((loaded) => {
-        if (!active) return;
-        setGlbMessages(loaded.glbMessages);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setSceneError(err instanceof Error ? err.message : '房间资源加载失败');
-      });
+    const reader = glbReaderRef.current;
     return () => {
-      active = false;
+      reader?.dispose();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
+  }, []);
+
+  const handleSceneError = useCallback((msg: string) => {
+    setSceneReady(false);
+    setSceneError(msg);
+  }, []);
+
+  const handleSceneRetry = useCallback(() => {
+    setSceneError(null);
+    setSceneReloadToken((n) => n + 1);
   }, []);
 
   // Strict lifecycle controller: immediate pause + single leaveRoom() + idempotent dispose()
@@ -228,28 +235,28 @@ export default function ImmersiveRoomScreen() {
         </View>
       ) : null}
 
-      {glbMessages.length > 0 && !sceneError ? (
-        <View style={StyleSheet.absoluteFill}>
-          <RoomScene3DDom
-            dom={{
-              matchContents: false,
-              scrollEnabled: false,
-              style: { flex: 1, backgroundColor: 'transparent' },
-            }}
-            glbMessages={glbMessages}
-            atmosphere={snapshot.atmosphere}
-            stationId={stationId}
-            paused={paused}
-            warmPulseToken={warmPulseToken}
-            partnerInRoom={snapshot.partnerInRoom}
-            prints={snapshot.prints}
-            activeSlotIndex={activeSlotIndex}
-            onNodeAction={handleNodeAction}
-            onReady={() => setSceneReady(true)}
-            onError={(msg) => setSceneError(msg)}
-          />
-        </View>
-      ) : null}
+      <View style={StyleSheet.absoluteFill}>
+        <RoomScene3DDom
+          dom={{
+            matchContents: false,
+            scrollEnabled: false,
+            style: { flex: 1, backgroundColor: 'transparent' },
+          }}
+          onInitGlbRead={glbReaderRef.current.initNativeGlbRead}
+          onReadGlbChunk={glbReaderRef.current.readNativeGlbChunk}
+          reloadToken={sceneReloadToken}
+          atmosphere={snapshot.atmosphere}
+          stationId={stationId}
+          paused={paused}
+          warmPulseToken={warmPulseToken}
+          partnerInRoom={snapshot.partnerInRoom}
+          prints={snapshot.prints}
+          activeSlotIndex={activeSlotIndex}
+          onNodeAction={handleNodeAction}
+          onReady={() => setSceneReady(true)}
+          onError={handleSceneError}
+        />
+      </View>
 
       {!sceneReady && !sceneError ? (
         <View pointerEvents="none" style={styles.loadingOverlay}>
@@ -264,6 +271,7 @@ export default function ImmersiveRoomScreen() {
         <View style={styles.errorCard}>
           <Text style={styles.errorTitle}>3D 房间暂未加载完成</Text>
           <Text style={styles.errorDesc}>{sceneError}</Text>
+          <PrimaryButton compact label="轻触重试" onPress={handleSceneRetry} />
           <PrimaryButton compact label="返回探索" onPress={() => router.back()} />
         </View>
       ) : null}

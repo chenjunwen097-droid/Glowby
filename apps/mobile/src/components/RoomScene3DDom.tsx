@@ -21,12 +21,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { RoomAtmosphere } from '../contracts/api';
-import {
-  ChunkedGlbAssembler,
-  resolveRoomNodeAction,
-  type BridgeGlbMessage,
-  type RoomActionKind,
-} from '../room/bridgeProtocol';
+import { resolveRoomNodeAction, type RoomActionKind } from '../room/bridgeProtocol';
+import { loadRoomGlbBuffer, type GlbPullMeta } from '../room/glbPullLoader';
 import {
   ROOM_ATMOSPHERES,
   ROOM_STATIONS,
@@ -43,7 +39,11 @@ import {
 
 export interface RoomScene3DDomProps {
   dom?: DOMProps;
-  glbMessages: BridgeGlbMessage[];
+  /** Pull-based model bridge: the scene asks the host for model chunks. */
+  onInitGlbRead?: (nativeUri: string) => Promise<GlbPullMeta>;
+  onReadGlbChunk?: (offset: number, length: number) => Promise<string>;
+  /** Bump to rebuild the scene after a load failure. */
+  reloadToken?: number;
   atmosphere: RoomAtmosphere;
   stationId: RoomStationId;
   paused: boolean;
@@ -69,13 +69,6 @@ interface PolaroidSlotEntry {
   backNoteRendered: string | null;
   frontTex: THREE.Texture | null;
   backTex: THREE.CanvasTexture | null;
-}
-
-function base64ToUint8(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -481,8 +474,20 @@ function paintSky(ctx: CanvasRenderingContext2D, mood: RoomAtmosphere, elapsed: 
 /* Scene component                                                     */
 /* ------------------------------------------------------------------ */
 
+function resolveGlbUrl(): string {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const asset = require('../../assets/room/immersive-room.glb');
+  if (typeof asset === 'string') return asset;
+  if (asset && typeof asset === 'object' && 'uri' in asset && typeof asset.uri === 'string') {
+    return asset.uri;
+  }
+  return String(asset);
+}
+
 export default function RoomScene3DDom({
-  glbMessages,
+  onInitGlbRead,
+  onReadGlbChunk,
+  reloadToken = 0,
   atmosphere,
   stationId,
   paused,
@@ -504,6 +509,8 @@ export default function RoomScene3DDom({
     onNodeAction,
     onReady,
     onError,
+    onInitGlbRead,
+    onReadGlbChunk,
   });
   stateRef.current = {
     atmosphere,
@@ -514,6 +521,8 @@ export default function RoomScene3DDom({
     onNodeAction,
     onReady,
     onError,
+    onInitGlbRead,
+    onReadGlbChunk,
   };
 
   const runtimeRef = useRef<{
@@ -527,7 +536,7 @@ export default function RoomScene3DDom({
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || glbMessages.length === 0) return undefined;
+    if (!host) return undefined;
 
     let disposed = false;
     let rafId = 0;
@@ -987,105 +996,117 @@ export default function RoomScene3DDom({
       return rawMat;
     };
 
-    try {
-      const assembler = new ChunkedGlbAssembler();
-      let assembled = null;
-      for (const msg of glbMessages) {
-        assembled = assembler.accept(msg, base64ToUint8) ?? assembled;
-      }
-      if (!assembled || !assembled.checksumOk) {
-        throw new Error('GLB chunked bridge checksum failed');
-      }
+    void loadRoomGlbBuffer({
+      resolvedUrl: resolveGlbUrl(),
+      pageHref: window.location.href,
+      initNativeGlbRead: (uri) => {
+        if (!stateRef.current.onInitGlbRead) {
+          return Promise.reject(new Error('Native GLB reader unavailable'));
+        }
+        return stateRef.current.onInitGlbRead(uri);
+      },
+      readNativeGlbChunk: (offset, length) => {
+        if (!stateRef.current.onReadGlbChunk) {
+          return Promise.reject(new Error('Native GLB chunk reader unavailable'));
+        }
+        return stateRef.current.onReadGlbChunk(offset, length);
+      },
+    })
+      .then((buffer) => {
+        if (disposed) return;
+        new GLTFLoader().parse(
+          buffer,
+          '',
+          (gltf) => {
+            if (disposed) return;
+            roomRoot = gltf.scene;
+            const seenMats = new Set<THREE.Material>();
 
-      new GLTFLoader().parse(
-        assembled.buffer,
-        '',
-        (gltf) => {
-          if (disposed) return;
-          roomRoot = gltf.scene;
-          const seenMats = new Set<THREE.Material>();
+            roomRoot.traverse((obj) => {
+              if (obj.name === 'Hero_AI01_SleepingCat') {
+                catNode = obj;
+                catBaseScaleY = obj.scale.y;
+              } else if (obj.name === 'Socket_Lamp_Bulb') {
+                const worldPos = new THREE.Vector3();
+                obj.getWorldPosition(worldPos);
+                lampPointLight.position.set(worldPos.x, worldPos.y - 0.05, worldPos.z);
+                lampHalo.position.set(worldPos.x, worldPos.y - 0.07, worldPos.z);
+              } else if (obj.name === 'LIB03_InnerCandleFlame') {
+                candleFlame = obj;
+                candleBaseScaleY = obj.scale.y;
+              } else if (obj.name.startsWith('Socket_Wall_Clip_')) {
+                clipPivots.push(obj);
+              } else if (obj.name === 'Outside_TreeCanopyArc') {
+                treeArc = obj;
+                treeArcBaseRotY = obj.rotation.y;
+              }
 
-          roomRoot.traverse((obj) => {
-            if (obj.name === 'Hero_AI01_SleepingCat') {
-              catNode = obj;
-              catBaseScaleY = obj.scale.y;
-            } else if (obj.name === 'Socket_Lamp_Bulb') {
-              const worldPos = new THREE.Vector3();
-              obj.getWorldPosition(worldPos);
-              lampPointLight.position.set(worldPos.x, worldPos.y - 0.05, worldPos.z);
-              lampHalo.position.set(worldPos.x, worldPos.y - 0.07, worldPos.z);
-            } else if (obj.name === 'LIB03_InnerCandleFlame') {
-              candleFlame = obj;
-              candleBaseScaleY = obj.scale.y;
-            } else if (obj.name.startsWith('Socket_Wall_Clip_')) {
-              clipPivots.push(obj);
-            } else if (obj.name === 'Outside_TreeCanopyArc') {
-              treeArc = obj;
-              treeArcBaseRotY = obj.rotation.y;
+              if (!(obj instanceof THREE.Mesh)) return;
+              clickableMeshes.push(obj);
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const upgraded = mats.map((m) => upgradeMaterial(m, seenMats));
+              obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
+
+              const pm = /^PolaroidPhoto_(\d{2})$/.exec(obj.name);
+              if (pm) {
+                const slotIndex = Number(pm[1]);
+                const planeGeo = new THREE.PlaneGeometry(0.146, 0.172);
+                const frontMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
+                const backMat = new THREE.MeshStandardMaterial({ color: 0xefe5d6, roughness: 0.88 });
+                obj.geometry.computeBoundingBox();
+                const bb = obj.geometry.boundingBox!;
+                const cy = (bb.min.y + bb.max.y) * 0.5;
+                const cz = (bb.min.z + bb.max.z) * 0.5;
+                const frontMesh = new THREE.Mesh(planeGeo, frontMat);
+                frontMesh.rotation.y = Math.PI / 2;
+                frontMesh.position.set(bb.max.x + 0.0015, cy, cz);
+                frontMesh.name = `PolaroidPhoto_${pm[1]}_Front`;
+                const backMesh = new THREE.Mesh(planeGeo, backMat);
+                backMesh.rotation.y = -Math.PI / 2;
+                backMesh.position.set(bb.min.x - 0.0015, cy, cz);
+                backMesh.name = `PolaroidPhoto_${pm[1]}_Back`;
+                obj.add(frontMesh);
+                obj.add(backMesh);
+                clickableMeshes.push(frontMesh, backMesh);
+                polaroidEntries.set(slotIndex, {
+                  slotIndex,
+                  pivot: obj,
+                  frontMesh,
+                  backMesh,
+                  baseRotY: obj.rotation.y,
+                  currentFlip: 0,
+                  targetFlip: 0,
+                  flipped: false,
+                  frontSignature: '',
+                  backNoteRendered: null,
+                  frontTex: null,
+                  backTex: null,
+                });
+                disposables.push(planeGeo, frontMat, backMat);
+              }
+            });
+
+            scene.add(roomRoot);
+            syncPrints(stateRef.current.prints);
+            applyAtmosphere(stateRef.current.atmosphere);
+            renderFrame(0, 0);
+            stateRef.current.onReady();
+            if (!stateRef.current.paused) startLoop();
+          },
+          (err) => {
+            if (!disposed) {
+              stateRef.current.onError(err instanceof Error ? err.message : 'GLTF parse failed');
             }
-
-            if (!(obj instanceof THREE.Mesh)) return;
-            clickableMeshes.push(obj);
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            const upgraded = mats.map((m) => upgradeMaterial(m, seenMats));
-            obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
-
-            const pm = /^PolaroidPhoto_(\d{2})$/.exec(obj.name);
-            if (pm) {
-              const slotIndex = Number(pm[1]);
-              const planeGeo = new THREE.PlaneGeometry(0.146, 0.172);
-              const frontMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 });
-              const backMat = new THREE.MeshStandardMaterial({ color: 0xefe5d6, roughness: 0.88 });
-              obj.geometry.computeBoundingBox();
-              const bb = obj.geometry.boundingBox!;
-              const cy = (bb.min.y + bb.max.y) * 0.5;
-              const cz = (bb.min.z + bb.max.z) * 0.5;
-              const frontMesh = new THREE.Mesh(planeGeo, frontMat);
-              frontMesh.rotation.y = Math.PI / 2;
-              frontMesh.position.set(bb.max.x + 0.0015, cy, cz);
-              frontMesh.name = `PolaroidPhoto_${pm[1]}_Front`;
-              const backMesh = new THREE.Mesh(planeGeo, backMat);
-              backMesh.rotation.y = -Math.PI / 2;
-              backMesh.position.set(bb.min.x - 0.0015, cy, cz);
-              backMesh.name = `PolaroidPhoto_${pm[1]}_Back`;
-              obj.add(frontMesh);
-              obj.add(backMesh);
-              clickableMeshes.push(frontMesh, backMesh);
-              polaroidEntries.set(slotIndex, {
-                slotIndex,
-                pivot: obj,
-                frontMesh,
-                backMesh,
-                baseRotY: obj.rotation.y,
-                currentFlip: 0,
-                targetFlip: 0,
-                flipped: false,
-                frontSignature: '',
-                backNoteRendered: null,
-                frontTex: null,
-                backTex: null,
-              });
-              disposables.push(planeGeo, frontMat, backMat);
-            }
-          });
-
-          scene.add(roomRoot);
-          syncPrints(stateRef.current.prints);
-          applyAtmosphere(stateRef.current.atmosphere);
-          renderFrame(0, 0);
-          stateRef.current.onReady();
-          if (!stateRef.current.paused) startLoop();
-        },
-        (err) => {
-          if (!disposed) {
-            stateRef.current.onError(err instanceof Error ? err.message : 'GLTF parse failed');
-          }
-        },
-      );
-    } catch (err) {
-      stateRef.current.onError(err instanceof Error ? err.message : 'GLB bridge error');
-      return undefined;
-    }
+          },
+        );
+      })
+      .catch((err) => {
+        if (!disposed) {
+          stateRef.current.onError(
+            err instanceof Error ? err.message : '房间模型加载失败，请轻触重试',
+          );
+        }
+      });
 
     /* ---------------- Gestures: drag look + tap props ---------------- */
     const raycaster = new THREE.Raycaster();
@@ -1384,7 +1405,7 @@ export default function RoomScene3DDom({
       composerRT?.dispose();
       renderer.dispose();
     };
-  }, [glbMessages]);
+  }, [reloadToken]);
 
   useEffect(() => {
     runtimeRef.current?.applyAtmosphere(atmosphere);

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -7,8 +8,30 @@ import {
   Text,
   TextInput,
   View,
+  type ViewStyle,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { Flashlight, Sun } from 'lucide-react-native';
+
+import {
+  DARKROOM_SNAP_LIFT_Y,
+  DARKROOM_TOGGLE_LIFT_Y,
+  clampDarkroomLiftY,
+  darkroomRevealForLift,
+  isHeldToWarmLight,
+  shouldSnapToWarmLight,
+} from '../room/darkroomReveal';
 
 import {
   POLAROID_NOTE_MAX_CHARS,
@@ -24,6 +47,18 @@ import { useCommonMemories, useStatusCards } from '../providers';
 import { useThemeTokens } from '../theme';
 import { PrimaryButton, SecondaryButton } from './Buttons';
 import { GlassSurface } from './GlassSurface';
+
+// Reanimated Animated.View JSX types recurse infinitely against this RN
+// version (same workaround as ConflictFloatingOverlay).
+const AnimatedStageView = (Animated as unknown as {
+  createAnimatedComponent: (component: unknown) => unknown;
+}).createAnimatedComponent(View) as ComponentType<{
+  style?: unknown;
+  children?: ReactNode;
+  pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only';
+}>;
+
+const SPROCKETS = [0, 1, 2, 3, 4, 5, 6];
 
 export interface DarkroomPrintSheetProps {
   visible: boolean;
@@ -51,13 +86,91 @@ export function DarkroomPrintSheet({
   const [note, setNote] = useState('');
   const [errorHint, setErrorHint] = useState<string | null>(null);
   const [fullWallChoice, setFullWallChoice] = useState<RoomPrintDto[] | null>(null);
+  const [developing, setDeveloping] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [heldToLight, setHeldToLight] = useState(false);
+
+  // Negative lift-to-warm-light stage: one reveal progress drives the
+  // negative/positive crossfade, frame lift and lamp halo together.
+  const reveal = useSharedValue(0);
+  const liftY = useSharedValue(0);
+  const developOpacity = useSharedValue(0);
+
+  const resetFrameLight = () => {
+    reveal.value = withTiming(0, { duration: 180 });
+    liftY.value = withSpring(0, { damping: 18, stiffness: 180 });
+    setHeldToLight(false);
+  };
 
   useEffect(() => {
     if (!visible) {
       setErrorHint(null);
       setFullWallChoice(null);
+      setDeveloping(false);
+      setStatusMessage(null);
+      reveal.value = 0;
+      liftY.value = 0;
+      developOpacity.value = 0;
+      setHeldToLight(false);
     }
-  }, [visible]);
+  }, [visible, reveal, liftY, developOpacity]);
+
+  const liftGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .onUpdate((e) => {
+          const clampedUp = clampDarkroomLiftY(e.translationY);
+          liftY.value = clampedUp;
+          const progress = darkroomRevealForLift(clampedUp);
+          reveal.value = progress;
+          runOnJS(setHeldToLight)(isHeldToWarmLight(progress));
+        })
+        .onEnd(() => {
+          if (shouldSnapToWarmLight(reveal.value)) {
+            reveal.value = withTiming(1, { duration: 220 });
+            liftY.value = withSpring(DARKROOM_SNAP_LIFT_Y, { damping: 16, stiffness: 160 });
+            runOnJS(setHeldToLight)(true);
+          } else {
+            reveal.value = withTiming(0, { duration: 220 });
+            liftY.value = withSpring(0, { damping: 16, stiffness: 180 });
+            runOnJS(setHeldToLight)(false);
+          }
+        }),
+    [liftY, reveal],
+  );
+
+  const toggleHoldToLight = () => {
+    const next = !heldToLight;
+    setHeldToLight(next);
+    reveal.value = withTiming(next ? 1 : 0, {
+      duration: 360,
+      easing: Easing.out(Easing.cubic),
+    });
+    liftY.value = withSpring(next ? DARKROOM_TOGGLE_LIFT_Y : 0, {
+      damping: 18,
+      stiffness: 170,
+    });
+  };
+
+  const liftedFrameStyle = useAnimatedStyle<ViewStyle>(() => ({
+    transform: [
+      { translateY: liftY.value },
+      { scale: interpolate(reveal.value, [0, 1], [0.96, 1.03]) },
+    ],
+  }));
+  const positiveLayerStyle = useAnimatedStyle<ViewStyle>(() => ({
+    opacity: reveal.value,
+  }));
+  const negativeLayerStyle = useAnimatedStyle<ViewStyle>(() => ({
+    opacity: interpolate(reveal.value, [0, 1], [1, 0]),
+  }));
+  const lightHaloStyle = useAnimatedStyle<ViewStyle>(() => ({
+    opacity: interpolate(reveal.value, [0, 1], [0.22, 0.88]),
+    transform: [{ scale: interpolate(reveal.value, [0, 1], [0.85, 1.18]) }],
+  }));
+  const safelightStyle = useAnimatedStyle<ViewStyle>(() => ({
+    opacity: interpolate(developOpacity.value, [0, 0.5, 1], [0.75, 0.45, 0]),
+  }));
 
   // Only show status cards that actually have a photo (darkroom prints require an image).
   const statusCardChoices = useMemo(
@@ -89,6 +202,7 @@ export function DarkroomPrintSheet({
         const mime = asset.mimeType || 'image/jpeg';
         setPhotoUrl(asset.base64 ? `data:${mime};base64,${asset.base64}` : asset.uri);
         setSelectedSourceId(null);
+        resetFrameLight();
         setRawDims({ width: asset.width || 1600, height: asset.height || 1200 });
       }
     } catch {
@@ -106,7 +220,8 @@ export function DarkroomPrintSheet({
     replaceSlotIndex,
   });
 
-  const handleCommit = (replaceSlotIndex?: number) => {
+  const handleCommit = async (replaceSlotIndex?: number) => {
+    if (developing) return;
     setErrorHint(null);
     if (replaceSlotIndex === undefined) {
       if (sourceType === 'upload' && !photoUrl) {
@@ -118,16 +233,33 @@ export function DarkroomPrintSheet({
         return;
       }
     }
-    const result = onSubmit(buildPayload(replaceSlotIndex));
-    if (result.status === 'full_requires_choice') {
-      setFullWallChoice(result.existingPrints);
-      return;
+    // Darkroom safelight developing beat before the print goes on the wall.
+    setDeveloping(true);
+    setStatusMessage('暗房安全灯显影中…');
+    developOpacity.value = 0;
+    developOpacity.value = withTiming(1, {
+      duration: 1200,
+      easing: Easing.inOut(Easing.quad),
+    });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 950));
+      const result = onSubmit(buildPayload(replaceSlotIndex));
+      if (result.status === 'full_requires_choice') {
+        setFullWallChoice(result.existingPrints);
+        setStatusMessage(null);
+        return;
+      }
+      setStatusMessage('已用木夹子挂上房间晾片墙');
+      setFullWallChoice(null);
+      setNote('');
+      setPhotoUrl(null);
+      setSelectedSourceId(null);
+      onClose();
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : '冲印失败，请稍后重试');
+    } finally {
+      setDeveloping(false);
     }
-    setFullWallChoice(null);
-    setNote('');
-    setPhotoUrl(null);
-    setSelectedSourceId(null);
-    onClose();
   };
 
   return (
@@ -181,7 +313,7 @@ export function DarkroomPrintSheet({
                         <PrimaryButton
                           compact
                           label="替换"
-                          onPress={() => handleCommit(item.slotIndex)}
+                          onPress={() => void handleCommit(item.slotIndex)}
                         />
                       </View>
                     </View>
@@ -212,6 +344,7 @@ export function DarkroomPrintSheet({
                           setPhotoUrl(null);
                           setRawDims({ width: 1600, height: 1200 });
                           setErrorHint(null);
+                          resetFrameLight();
                         }}
                         style={[
                           styles.tabChip,
@@ -301,6 +434,7 @@ export function DarkroomPrintSheet({
                             onPress={() => {
                               setSelectedSourceId(card.id);
                               setPhotoUrl(card.photoUrl);
+                              resetFrameLight();
                             }}
                             style={[
                               styles.choiceRow,
@@ -320,6 +454,82 @@ export function DarkroomPrintSheet({
                         );
                       })
                     )}
+                  </View>
+                ) : null}
+
+                {photoUrl ? (
+                  <View style={styles.lightStage}>
+                    <AnimatedStageView style={[styles.warmLampBeam, lightHaloStyle]}>
+                      <LinearGradient
+                        colors={['rgba(244, 184, 106, 0.55)', 'rgba(244, 184, 106, 0)']}
+                        style={StyleSheet.absoluteFill}
+                      />
+                    </AnimatedStageView>
+                    <View style={styles.lampHintRow}>
+                      <Sun size={14} color={tokens.textAccent} />
+                      <Text style={[styles.lampHintText, { color: tokens.textAccent }]}>
+                        {heldToLight
+                          ? '暖灯显影中 · 已还原正片色彩'
+                          : '向上拖起底片举向暖灯，查看负片转正片'}
+                      </Text>
+                    </View>
+
+                    <GestureDetector gesture={liftGesture}>
+                      <AnimatedStageView style={[styles.filmFrameCard, liftedFrameStyle]}>
+                        <View style={styles.sprocketRow}>
+                          {SPROCKETS.map((sp) => (
+                            <View key={`top-${sp}`} style={styles.sprocketHole} />
+                          ))}
+                        </View>
+                        <View style={styles.frameViewport}>
+                          {/* Negative layer: photo under the orange film mask */}
+                          <AnimatedStageView
+                            style={[StyleSheet.absoluteFill, negativeLayerStyle]}
+                          >
+                            <Image
+                              source={{ uri: photoUrl }}
+                              style={styles.frameImage}
+                              resizeMode="cover"
+                            />
+                            <View style={styles.negativeMask} />
+                          </AnimatedStageView>
+
+                          {/* Positive layer revealed under the warm light */}
+                          <AnimatedStageView
+                            style={[StyleSheet.absoluteFill, positiveLayerStyle]}
+                          >
+                            <Image
+                              source={{ uri: photoUrl }}
+                              style={styles.frameImage}
+                              resizeMode="cover"
+                            />
+                          </AnimatedStageView>
+
+                          {/* Darkroom red safelight developing overlay */}
+                          <AnimatedStageView
+                            pointerEvents="none"
+                            style={[styles.safelightOverlay, safelightStyle]}
+                          />
+                        </View>
+                        <View style={styles.sprocketRow}>
+                          {SPROCKETS.map((sp) => (
+                            <View key={`bot-${sp}`} style={styles.sprocketHole} />
+                          ))}
+                        </View>
+                      </AnimatedStageView>
+                    </GestureDetector>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={heldToLight ? '放回底片' : '举到暖灯下'}
+                      onPress={toggleHoldToLight}
+                      style={[styles.holdBtn, { borderColor: tokens.l1Border }]}
+                    >
+                      <Flashlight size={15} color={tokens.textAccent} />
+                      <Text style={[styles.holdBtnText, { color: tokens.textAccent }]}>
+                        {heldToLight ? '放回底片' : '举到暖灯下'}
+                      </Text>
+                    </Pressable>
                   </View>
                 ) : null}
 
@@ -344,9 +554,19 @@ export function DarkroomPrintSheet({
                   <Text style={[styles.errorHint, { color: tokens.textAccent }]}>{errorHint}</Text>
                 ) : null}
 
+                {statusMessage ? (
+                  <Text style={[styles.errorHint, { color: tokens.textAccent }]}>
+                    {statusMessage}
+                  </Text>
+                ) : null}
+
                 <View style={styles.actions}>
                   <SecondaryButton flex label="取消" onPress={onClose} />
-                  <PrimaryButton flex label="冲印上墙" onPress={() => handleCommit()} />
+                  <PrimaryButton
+                    flex
+                    label={developing ? '显影中…' : '冲印上墙'}
+                    onPress={() => void handleCommit()}
+                  />
                 </View>
               </>
             )}
@@ -442,6 +662,87 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: 'center',
     paddingVertical: 16,
+  },
+  lightStage: {
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 26,
+    overflow: 'visible',
+  },
+  warmLampBeam: {
+    position: 'absolute',
+    top: -8,
+    width: 220,
+    height: 150,
+    borderRadius: 110,
+    overflow: 'hidden',
+  },
+  lampHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  lampHintText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  filmFrameCard: {
+    width: '82%',
+    backgroundColor: '#17100B',
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  sprocketRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sprocketHole: {
+    width: 14,
+    height: 9,
+    borderRadius: 2,
+    backgroundColor: 'rgba(244, 220, 190, 0.85)',
+  },
+  frameViewport: {
+    height: 168,
+    borderRadius: 4,
+    overflow: 'hidden',
+    backgroundColor: '#241610',
+  },
+  frameImage: {
+    width: '100%',
+    height: '100%',
+  },
+  negativeMask: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(198, 96, 36, 0.58)',
+  },
+  safelightOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(190, 40, 26, 0.55)',
+  },
+  holdBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  holdBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   noteWrap: {
     gap: 4,
