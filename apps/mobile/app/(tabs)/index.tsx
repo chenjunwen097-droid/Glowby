@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, CircleX, Heart, PenLine, X } from 'lucide-react-native';
 import { EMOTION_ASSETS } from '../../src/assets/emotionAssets';
@@ -152,6 +153,56 @@ function QuickArtifact({
   );
 }
 
+function QuickSilkArc({ alt }: { alt?: boolean }) {
+  return (
+    <View pointerEvents="none" style={[styles.quickSilkArc, alt && styles.quickSilkArcAlt]}>
+      <LinearGradient
+        colors={
+          alt
+            ? ['rgba(255,248,242,0.56)', 'rgba(244,212,186,0.30)']
+            : ['rgba(255,245,240,0.58)', 'rgba(248,212,202,0.32)']
+        }
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
+function PillConvexGlass({ mode }: { mode: ThemeMode }) {
+  return (
+    <>
+      <LinearGradient
+        testID="doll-pill-convex-highlight"
+        colors={
+          mode === 'dark'
+            ? ['rgba(255, 240, 214, 0.42)', 'rgba(255, 240, 214, 0.10)', 'rgba(255, 240, 214, 0)']
+            : ['rgba(255, 255, 255, 0.85)', 'rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0)']
+        }
+        locations={[0, 0.45, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={styles.pillConvexHighlight}
+        pointerEvents="none"
+      />
+      <LinearGradient
+        testID="doll-pill-convex-reflect"
+        colors={
+          mode === 'dark'
+            ? ['rgba(245, 178, 78, 0)', 'rgba(245, 178, 78, 0.30)']
+            : ['rgba(217, 164, 65, 0)', 'rgba(217, 164, 65, 0.22)']
+        }
+        locations={[0, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={styles.pillConvexReflect}
+        pointerEvents="none"
+      />
+    </>
+  );
+}
+
 export default function HomeScreen() {
   const mode = useThemeMode();
   const tokens = useThemeTokens(mode);
@@ -268,6 +319,7 @@ export default function HomeScreen() {
                   },
                 ]}
               >
+                <PillConvexGlass mode={mode} />
                 <DollGlowDot state={partnerLamp.dotState} size={8} />
                 <Text style={[styles.pillText, { color: tokens.textSecondary }]}>
                   {partnerLamp.label}
@@ -286,6 +338,7 @@ export default function HomeScreen() {
                   },
                 ]}
               >
+                <PillConvexGlass mode={mode} />
                 <DollGlowDot state={myState} dndEnabled={dndEnabled} size={8} />
                 <Text style={[styles.pillText, { color: tokens.textPrimary }]}>{myLampLabel}</Text>
               </Pressable>
@@ -522,6 +575,7 @@ export default function HomeScreen() {
                 level="L2"
                 contentStyle={[styles.quickCardCompact, { height: quickHeight }]}
               >
+                {mode === 'light' ? <QuickSilkArc /> : null}
                 <View style={styles.quickCardLeft}>
                   <View style={styles.quickTitleRow}>
                     <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>
@@ -587,6 +641,7 @@ export default function HomeScreen() {
                 level="L2"
                 contentStyle={[styles.quickCardCompact, { height: quickHeight }]}
               >
+                {mode === 'light' ? <QuickSilkArc alt /> : null}
                 <View style={styles.quickCardLeft}>
                   <Text style={[styles.quickTitle, { color: tokens.textPrimary }]}>情感胶囊</Text>
                   <View
@@ -798,13 +853,53 @@ const styles = StyleSheet.create({
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'stretch',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    minHeight: 28,
+    borderRadius: 999,
+    paddingLeft: 10,
+    paddingRight: 12,
+    height: 30,
     minWidth: 96,
+    overflow: 'visible',
+  },
+  pillConvexHighlight: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: '62%',
+    borderTopLeftRadius: 999,
+    borderTopRightRadius: 999,
+  },
+  pillConvexReflect: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '45%',
+    borderBottomLeftRadius: 999,
+    borderBottomRightRadius: 999,
+  },
+  quickSilkArc: {
+    position: 'absolute',
+    right: -22,
+    bottom: -24,
+    width: 124,
+    height: 84,
+    borderTopLeftRadius: 78,
+    borderTopWidth: 1.5,
+    borderLeftWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.72)',
+    overflow: 'hidden',
+    opacity: 0.85,
+  },
+  quickSilkArcAlt: {
+    right: -28,
+    bottom: -18,
+    width: 132,
+    height: 76,
+    borderTopLeftRadius: 92,
   },
   pillText: { fontSize: 11, fontWeight: '600' },
   mamaiBtn: {

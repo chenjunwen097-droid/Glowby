@@ -75,7 +75,7 @@ export function getSurfaceStyleContract(
   const glowAlpha = opaque ? 0 : isL3 ? tokens.surfaceL3GlowAlpha : tokens.surfaceL2GlowAlpha;
   const borderGradient = isL3 ? tokens.l3BorderGradient : tokens.l2BorderGradient;
   const backgroundGradient = !opaque && isL3 ? tokens.l3Gradient : null;
-  const borderWidth = 0.75;
+  const borderWidth = mode === 'dark' ? 1 : 0.75;
   const innerRadius = Math.max(0, borderRadius - borderWidth);
 
   return {

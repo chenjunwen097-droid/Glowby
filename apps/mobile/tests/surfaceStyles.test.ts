@@ -105,9 +105,9 @@ test('dark surface layer parameters match dark glassmorphism spec', () => {
   const tokens = THEME_TOKENS.dark;
   expect(tokens.l2Bg).toBe('rgba(42,32,24,0.66)');
   expect(tokens.l2BorderGradient).toEqual([
-    'rgba(255,232,200,0.38)',
-    'rgba(255,218,176,0.10)',
-    'rgba(255,255,255,0.03)',
+    'rgba(240, 216, 184, 0.65)',
+    'rgba(210, 175, 130, 0.18)',
+    'rgba(255, 210, 150, 0.08)',
   ]);
   expect(tokens.l3Gradient).toEqual([
     'rgba(62,48,36,0.62)',
@@ -115,9 +115,9 @@ test('dark surface layer parameters match dark glassmorphism spec', () => {
     'rgba(28,22,17,0.82)',
   ]);
   expect(tokens.l3BorderGradient).toEqual([
-    'rgba(255,232,200,0.40)',
-    'rgba(255,218,176,0.12)',
-    'rgba(255,255,255,0.03)',
+    'rgba(240, 216, 184, 0.65)',
+    'rgba(210, 175, 130, 0.18)',
+    'rgba(255, 210, 150, 0.08)',
   ]);
   expect(tokens.cardRimHighlight).toBe('rgba(255,236,209,0.14)');
   expect(tokens.cardInnerShade).toEqual(['rgba(10,6,3,0)', 'rgba(10,6,3,0.22)']);
