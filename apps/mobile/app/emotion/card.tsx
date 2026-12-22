@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Image,
   Pressable,
   StyleSheet,
@@ -105,6 +106,36 @@ export default function StatusCardEditorScreen() {
     }
   };
 
+  const isDirty =
+    emotion !== (draft?.emotion ?? 'cozy') ||
+    note !== (draft?.note ?? '') ||
+    photoUrl !== (draft?.photoUrl ?? null);
+
+  const handleExit = () => {
+    if (!isDirty) {
+      router.back();
+      return;
+    }
+    Alert.alert('保留当前内容？', '这张状态卡还没有发送。', [
+      {
+        text: '不保留',
+        style: 'destructive',
+        onPress: () => {
+          setDraft(null);
+          router.back();
+        },
+      },
+      {
+        text: '保留当前内容',
+        onPress: () => {
+          setDraft({ emotion, note: note.trim(), photoUrl });
+          router.back();
+        },
+      },
+      { text: '继续编辑', style: 'cancel' },
+    ]);
+  };
+
   const handlePreview = () => {
     const validation = validateStatusCardNote(note);
     if (!validation.valid) {
@@ -132,7 +163,7 @@ export default function StatusCardEditorScreen() {
           <IconButton
             icon={ChevronLeft}
             label="返回"
-            onPress={() => router.back()}
+            onPress={handleExit}
             style={{ backgroundColor: backBtnBg, borderColor: tileBorder, borderRadius: 12 }}
           />
           <Text style={[styles.headerTitle, { color: primaryInk }]}>状态卡片</Text>
