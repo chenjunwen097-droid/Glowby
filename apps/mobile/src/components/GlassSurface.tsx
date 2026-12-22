@@ -87,6 +87,7 @@ export function GlassSurface({
     <View style={[contract.outerStyle, style]}>
       <LinearGradient
         colors={contract.borderGradient}
+        locations={[0, 0.38, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[

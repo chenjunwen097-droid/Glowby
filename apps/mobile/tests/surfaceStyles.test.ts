@@ -103,24 +103,24 @@ test('light L2/L3 layers cannot form a rectangular frame band or white strip (#7
 
 test('dark surface layer parameters match dark glassmorphism spec', () => {
   const tokens = THEME_TOKENS.dark;
-  expect(tokens.l2Bg).toBe('rgba(42,32,24,0.66)');
+  expect(tokens.l2Bg).toBe('rgba(48,35,23,0.80)');
   expect(tokens.l2BorderGradient).toEqual([
-    'rgba(255,232,200,0.38)',
-    'rgba(255,218,176,0.10)',
-    'rgba(255,255,255,0.03)',
+    'rgba(240, 216, 184, 0.65)',
+    'rgba(210, 175, 130, 0.18)',
+    'rgba(255, 210, 150, 0.08)',
   ]);
   expect(tokens.l3Gradient).toEqual([
-    'rgba(62,48,36,0.62)',
-    'rgba(42,32,24,0.72)',
-    'rgba(28,22,17,0.82)',
+    'rgba(69,51,35,0.84)',
+    'rgba(40,28,19,0.88)',
+    'rgba(94,66,39,0.74)',
   ]);
   expect(tokens.l3BorderGradient).toEqual([
-    'rgba(255,232,200,0.40)',
-    'rgba(255,218,176,0.12)',
-    'rgba(255,255,255,0.03)',
+    'rgba(240, 216, 184, 0.65)',
+    'rgba(210, 175, 130, 0.18)',
+    'rgba(255, 210, 150, 0.08)',
   ]);
-  expect(tokens.cardRimHighlight).toBe('rgba(255,236,209,0.14)');
-  expect(tokens.cardInnerShade).toEqual(['rgba(10,6,3,0)', 'rgba(10,6,3,0.22)']);
-  expect(tokens.surfaceL2GlowAlpha).toBe(0.16);
-  expect(tokens.surfaceL3GlowAlpha).toBe(0.28);
+  expect(tokens.cardRimHighlight).toBe('rgba(255,236,209,0)');
+  expect(tokens.cardInnerShade).toEqual(['rgba(10,6,3,0)', 'rgba(10,6,3,0)']);
+  expect(tokens.surfaceL2GlowAlpha).toBe(0.18);
+  expect(tokens.surfaceL3GlowAlpha).toBe(0.34);
 });
