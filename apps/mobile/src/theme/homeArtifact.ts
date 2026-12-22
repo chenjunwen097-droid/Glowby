@@ -19,6 +19,9 @@ import { BREATHING_CLOCK, type ThemeMode } from './tokens';
  */
 export const HOME_ARTIFACT = {
   iconSize: 72,
+  // 浅色小熊完整素材主体只占画布约六成（胶囊约四分之三），同为 72dp 时
+  // 视觉分量明显偏小；仅浅色小熊放大到 84dp，不重裁素材、其余资产不变。
+  lightBearIconSize: 84,
   backdropSize: 80,
   breathPeriodMs: BREATHING_CLOCK.periodMs,
   breathMinRatio: BREATHING_CLOCK.minOpacity,

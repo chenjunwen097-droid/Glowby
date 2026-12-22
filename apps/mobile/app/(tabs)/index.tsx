@@ -75,11 +75,13 @@ function QuickArtifact({
   mode,
   glowColor,
   delayMs,
+  size = HOME_ARTIFACT.iconSize,
 }: {
   source: ImageSourcePropType;
   mode: ThemeMode;
   glowColor: string;
   delayMs: number;
+  size?: number;
 }) {
   const visual = getHomeArtifactVisual(mode);
   const progress = useRef(new Animated.Value(0)).current;
@@ -148,7 +150,11 @@ function QuickArtifact({
         pointerEvents="none"
       />
       {/* No hard circular backdrop behind bear/capsule — soft warm ambient glow only. */}
-      <Image source={source} style={styles.artifactIcon} resizeMode="contain" />
+      <Image
+        source={source}
+        style={[styles.artifactIcon, { width: size, height: size }]}
+        resizeMode="contain"
+      />
     </View>
   );
 }
@@ -622,12 +628,18 @@ export default function HomeScreen() {
                     />
                   </View>
                 </View>
-                <View style={styles.quickArtifactSlot}>
+                <View
+                  style={[
+                    styles.quickArtifactSlot,
+                    mode === 'light' && { width: HOME_ARTIFACT.lightBearIconSize },
+                  ]}
+                >
                   <QuickArtifact
                     source={mode === 'dark' ? ARTIFACT_DOLL_DARK : ARTIFACT_DOLL_LIGHT}
                     mode={mode}
                     glowColor={tokens.glowWarmColor}
                     delayMs={0}
+                    size={mode === 'light' ? HOME_ARTIFACT.lightBearIconSize : undefined}
                   />
                 </View>
               </GlassSurface>
