@@ -106,7 +106,7 @@ export const THEME_TOKENS = {
     mamaiBtnBg: 'rgba(56,42,30,0.84)',
     ctaText: '#2B1A08',
     danger: '#F28B82',
-    dangerBg: 'rgba(242,139,130,0.14)',
+    dangerBg: '#3A1F1C',
     dangerBorder: 'rgba(242,139,130,0.55)',
   },
   light: {
@@ -145,7 +145,7 @@ export const THEME_TOKENS = {
     mamaiBtnBg: '#FBE6DA',
     ctaText: '#260F00',
     danger: '#B3261E',
-    dangerBg: 'rgba(179,38,30,0.08)',
+    dangerBg: '#FBE9E7',
     dangerBorder: 'rgba(179,38,30,0.45)',
   },
 } as const;

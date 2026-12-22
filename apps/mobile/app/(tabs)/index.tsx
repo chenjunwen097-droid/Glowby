@@ -409,14 +409,6 @@ export default function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: tokens.textPrimary }]}>你们的状态</Text>
-            <GhostButton
-              compact
-              label={isLivePaired ? '已连接 · 48 小时后下线' : '本机演示 · 不会同步 · 48 小时后下线'}
-              trailingIcon={ChevronRight}
-              color={tokens.textSecondary}
-              accessibilityLabel="写状态卡，48 小时后下线"
-              onPress={() => router.push('/emotion/card' as never)}
-            />
           </View>
 
           {layout === 'empty' ? (
@@ -473,7 +465,9 @@ export default function HomeScreen() {
                     </View>
                     {activeCard.photoUrl ? (
                       <Image source={{ uri: activeCard.photoUrl }} style={styles.singleThumb} />
-                    ) : null}
+                    ) : (
+                      <View style={styles.singleThumb} />
+                    )}
                   </GlassSurface>
                 </Pressable>
               );
@@ -516,7 +510,9 @@ export default function HomeScreen() {
                             source={{ uri: currentCard.photoUrl }}
                             style={styles.pairThumb}
                           />
-                        ) : null}
+                        ) : (
+                          <View style={styles.pairThumb} />
+                        )}
                       </View>
                       <Text style={[styles.statusRemaining, { color: tokens.textSecondary }]}>
                         {getRemainingHoursLabel(currentCard)}
@@ -978,6 +974,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 14, fontWeight: '600' },
   emptySub: { fontSize: 12 },
   singleStatusCard: {
+    height: 132,
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
@@ -985,7 +982,7 @@ const styles = StyleSheet.create({
   },
   statusEmotionIcon: { width: 40, height: 40 },
   singleStatusBody: { flex: 1, gap: 4 },
-  singleThumb: { width: 48, height: 48, borderRadius: 10 },
+  singleThumb: { width: 64, height: 64, borderRadius: 12 },
   statusTopLine: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1001,6 +998,7 @@ const styles = StyleSheet.create({
   },
   halfCardWrap: { flex: 1 },
   pairStatusCard: {
+    height: 132,
     padding: 14,
     gap: 8,
   },
@@ -1010,7 +1008,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pairNoteFlex: { flex: 1 },
-  pairThumb: { width: 38, height: 38, borderRadius: 8 },
+  pairThumb: { width: 56, height: 56, borderRadius: 10 },
   pairEmotionIcon: { width: 24, height: 24 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionAccentBar: { width: 3, height: 16, borderRadius: 2 },

@@ -11,18 +11,18 @@ function readSrc(relativePath: string): string {
 }
 
 describe('AUDIT-15 (#75) status card alignment with the old version', () => {
-  test('12 emotion assets are the 160px faced set, not 128px placeholder orbs', () => {
+  test('12 emotion assets are the 320px smoothed faced set, not 128px placeholder orbs', () => {
     const emotionSpecs = PLACEHOLDER_MANIFEST.filter((spec) => spec.kind === 'emotion');
     expect(emotionSpecs).toHaveLength(12);
     for (const key of EMOTION_KEYS) {
       const spec = emotionSpecs.find((s) => s.relativePath === `emotions/${key}.png`);
       expect(spec).toBeDefined();
-      expect(spec?.width).toBe(160);
-      expect(spec?.height).toBe(160);
+      expect(spec?.width).toBe(320);
+      expect(spec?.height).toBe(320);
       // IHDR width/height of the actual file on disk.
       const buf = readFileSync(join(MOBILE_ROOT, 'assets', `emotions/${key}.png`));
-      expect(buf.readUInt32BE(16)).toBe(160);
-      expect(buf.readUInt32BE(20)).toBe(160);
+      expect(buf.readUInt32BE(16)).toBe(320);
+      expect(buf.readUInt32BE(20)).toBe(320);
     }
     // The placeholder generator must no longer overwrite the faced assets.
     const generator = readSrc('scripts/generate-placeholders.mjs');
